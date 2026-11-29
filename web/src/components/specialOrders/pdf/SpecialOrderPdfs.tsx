@@ -72,7 +72,6 @@ import {
   SUBTLE,
   TitleBand,
   bandPageStyle,
-  formPageCount,
   caps,
   docStyles,
   isoDay,
@@ -726,9 +725,8 @@ export function kitchenOrderPages(
               <Text style={s.footerText}>
                 {orgName} · Kitchen order {order.number}
               </Text>
-              {/* THIS ORDER'S PAGES, not the print job's (Mark, 2026-11-29):
-                  in a packet "Page 2 of 13" said nothing about the sheet. */}
-              <Text style={s.footerText} render={(p) => `Page ${formPageCount(p)}`} />
+              {/* No page count: this order's "1 of 2" is in the title band's
+                  corner (Mark, 2026-11-29). */}
             </View>
           </Page>
     );

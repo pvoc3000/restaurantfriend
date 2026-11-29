@@ -35,7 +35,6 @@ import {
   TitleBand,
   bandPageStyle,
   continuedLabel,
-  formPageCount,
   caps,
   docStyles,
   isoDay,
@@ -303,7 +302,7 @@ function PacketFooter({
   /**
    * The org's day the packet came off the printer. It left the masthead with
    * the org's name and came back down here (Mark, 2026-11-29: "add the printed
-   * date in the footer"), beside the page count, where it costs no height.
+   * date in the footer"), where it costs no height.
    */
   printedOn: string;
   guide?: boolean;
@@ -311,11 +310,9 @@ function PacketFooter({
   return (
     <View style={guide ? styles.guideFooter : styles.footer} fixed>
       <Text style={styles.footerText}>{children}</Text>
-      <Text
-        style={styles.footerText}
-        // The FORM's pages, restarting at 1 for each sheet (Mark, 2026-11-29).
-        render={(p) => `Printed ${printedOn} · Page ${formPageCount(p)}`}
-      />
+      {/* NO PAGE COUNT HERE (Mark, 2026-11-29): the form's "1 of 2" is in
+          the title band's corner, so the footer says only when it printed. */}
+      <Text style={styles.footerText}>Printed {printedOn}</Text>
     </View>
   );
 }

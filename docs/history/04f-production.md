@@ -2348,3 +2348,7 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
     stranded there.
   - Checked by rendering: the `/forms` sample's three two-page guides and a long
     premade sheet.
+- **The footer's page count went the same day** (Mark: "remove the page
+  count in the footer now that it's in the header"). A packet sheet's footer is
+  its name on the left and "Printed YYYY-MM-DD" on the right. A kitchen order
+  sheet's footer is its name only. The count is in the band's corner.
