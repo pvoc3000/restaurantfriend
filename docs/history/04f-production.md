@@ -2356,3 +2356,10 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   donut count from the right side of the header to under the page title"):
   "1032 total donuts" under BAKER TRAY GUIDE. "For DF01, DF02" stays under the
   night at the right.
+- **The tray guides' band is two lines** (Mark: combine the line above the
+  title and date with the line below, and the donut count "looks different from
+  the other small text"). The small line now reads "KITCHEN DF01 · 1032 TOTAL
+  DONUTS" on the left and "FOR DF01, DF02 · 1 OF 2" on the right, all in the
+  band's kicker type. The count had been in `TitleBand`'s note style (8pt,
+  lighter grey, not capitals), which is why it read whiter. New `TitleBand`
+  prop: `asideKicker`, which goes before the page count.

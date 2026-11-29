@@ -271,6 +271,7 @@ function SheetHeading({
   notes,
   date,
   asideNotes,
+  asideKicker,
   inset,
 }: {
   kicker: string;
@@ -278,6 +279,7 @@ function SheetHeading({
   notes?: (string | null | undefined)[];
   date: string;
   asideNotes?: (string | null | undefined)[];
+  asideKicker?: string | null;
   inset?: number;
 }) {
   return (
@@ -287,6 +289,7 @@ function SheetHeading({
       notes={notes}
       aside={isoDay(date) || date}
       asideNotes={asideNotes}
+      asideKicker={asideKicker}
       inset={inset}
     />
   );
@@ -586,16 +589,16 @@ function TrayGuidePage({
   const total = totalDonuts(kitchen.lines);
   return (
     <Page size="LETTER" style={styles.page} wrap>
-      {/* The guide's name with the night's TOTAL under it (Mark, 2026-11-29:
-          moved from the right side to under the title), and the night at the
-          right. The shops under the date are the thing FileMaker could not
-          say: this kitchen is filling more than one shop's case tonight. */}
+      {/* TWO LINES (Mark, 2026-11-29): the small line above the title and
+          date carries everything the band says in small type — the kitchen and
+          the night's total on the left, the shops and the page count on the
+          right — so nothing sits under them. The shops are the thing FileMaker
+          could not say: this kitchen is filling more than one shop's case. */}
       <SheetHeading
-        kicker={`Kitchen ${kitchen.kitchenCode}`}
+        kicker={`Kitchen ${kitchen.kitchenCode} · ${fmt(total)} total donuts`}
         title={GUIDE_TITLE[grain]}
-        notes={[`${fmt(total)} total donuts`]}
         date={kitchen.date}
-        asideNotes={[kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null]}
+        asideKicker={kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null}
         inset={GUIDE_X}
       />
       <View style={styles.guideBody}>

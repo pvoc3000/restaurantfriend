@@ -262,6 +262,7 @@ export function TitleBand({
   aside,
   asideSize = 14,
   asideNotes = [],
+  asideKicker,
   inset = PAGE_X,
 }: {
   kicker: string;
@@ -271,6 +272,13 @@ export function TitleBand({
   aside: string;
   asideSize?: number;
   asideNotes?: (string | null | undefined)[];
+  /**
+   * Said on the page-count line, before the count: "For DF01, DF02 · 1 of 2".
+   * The tray guides fold their notes into the two kicker lines this way, so
+   * their band is two lines and every small line in it is the same type (Mark,
+   * 2026-11-29).
+   */
+  asideKicker?: string | null;
   /** The page's side margin — 40pt, or the tray guides' 19pt. */
   inset?: number;
 }) {
@@ -286,7 +294,10 @@ export function TitleBand({
         ))}
       </View>
       <View style={bandStyles.right}>
-        <Text style={bandStyles.kicker} render={formPageCount} />
+        <Text
+          style={bandStyles.kicker}
+          render={(p) => [asideKicker, formPageCount(p)].filter(Boolean).join(" · ")}
+        />
         <Text style={[bandStyles.aside, { fontSize: asideSize }]}>{aside}</Text>
         {asideNotes.filter(Boolean).map((n, i) => (
           <Text key={i} style={bandStyles.asideNote}>
