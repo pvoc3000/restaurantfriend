@@ -2352,3 +2352,7 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   count in the footer now that it's in the header"). A packet sheet's footer is
   its name on the left and "Printed YYYY-MM-DD" on the right. A kitchen order
   sheet's footer is its name only. The count is in the band's corner.
+- **The tray guides' total moved under the title** (Mark: "move the total
+  donut count from the right side of the header to under the page title"):
+  "1032 total donuts" under BAKER TRAY GUIDE. "For DF01, DF02" stays under the
+  night at the right.

@@ -586,18 +586,16 @@ function TrayGuidePage({
   const total = totalDonuts(kitchen.lines);
   return (
     <Page size="LETTER" style={styles.page} wrap>
-      {/* FileMaker's header, in the app's type: the guide's name with its one
-          sentence under it, the night and the night's total at the right. The
-          shops beside the total are the thing FileMaker could not say: this
-          kitchen is filling more than one shop's case tonight. */}
+      {/* The guide's name with the night's TOTAL under it (Mark, 2026-11-29:
+          moved from the right side to under the title), and the night at the
+          right. The shops under the date are the thing FileMaker could not
+          say: this kitchen is filling more than one shop's case tonight. */}
       <SheetHeading
         kicker={`Kitchen ${kitchen.kitchenCode}`}
         title={GUIDE_TITLE[grain]}
+        notes={[`${fmt(total)} total donuts`]}
         date={kitchen.date}
-        asideNotes={[
-          kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null,
-          `${fmt(total)} total donuts`,
-        ]}
+        asideNotes={[kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null]}
         inset={GUIDE_X}
       />
       <View style={styles.guideBody}>
