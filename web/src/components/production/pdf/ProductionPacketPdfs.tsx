@@ -10,8 +10,10 @@
 //
 // DRAWN IN THE APP'S OWN DESIGN LANGUAGE since 2026-09-25 (Mark: "now do the
 // production packet"), from the shared `components/pdf/appDocument` parts the
-// special-order documents and the PO use: the black masthead band, the sheet's
-// name as the page heading with the night's date beside it, type bands black
+// special-order documents and the PO use. Since 2026-11-29 the top of each
+// sheet is ONE black band holding its title (`TitleBand`: the kitchen, the
+// sheet's name and notes, the night at the right). The masthead above it, with
+// the org's name and the print date, is gone (Mark). Type bands are black
 // and size bands the light-grey group strip. The tally strip's and tray
 // ruler's filled cells are that same grey — the orange and green they wore
 // meant nothing in the app's palette, where colour is state. Every count,
@@ -30,10 +32,11 @@ import {
   MUTED,
   STRIP_FILL,
   SUBTLE,
+  TitleBand,
+  bandPageStyle,
   caps,
   docStyles,
   isoDay,
-  topGapDocStyles,
 } from "@/components/pdf/appDocument";
 import {
   countTotals,
@@ -95,11 +98,9 @@ const GUIDE_INDENT = 25;
 
 const styles = {
   ...docStyles,
-  ...topGapDocStyles,
+  // The title band sits in flow at the top — see `TitleBand`.
+  page: bandPageStyle,
   ...StyleSheet.create({
-    // The night, large, where a record's number sits on the other documents.
-    nightDate: { fontSize: 16, fontFamily: "Helvetica-Bold", marginTop: 3 },
-    blurb: { fontSize: 8, color: MUTED, marginTop: 6 },
 
     // A black band DELIMITS — the app's own rule for a group heading.
     typeBand: {
@@ -174,13 +175,8 @@ const styles = {
        fill are the app's; the measurements are the original's. The side
        margin is narrower than every other document's 40pt BECAUSE of the box:
        25 cells of 22pt plus the indent is 575pt, and a 40pt margin leaves 532. */
-    guideMasthead: { ...topGapDocStyles.masthead, paddingHorizontal: GUIDE_X },
     guideBody: { paddingHorizontal: GUIDE_X },
     guideFooter: { ...docStyles.footer, left: GUIDE_X, right: GUIDE_X },
-    guideTitle: { ...caps(18, -0.02), fontFamily: "Helvetica-Bold", marginTop: 2, lineHeight: 1.1 },
-    guideBlurb: { fontSize: 8, color: MUTED, marginTop: 2 },
-    guideDate: { fontSize: 13, fontFamily: "Helvetica-Bold", marginTop: 2 },
-    guideTotal: { fontSize: 8, color: MUTED, marginTop: 4 },
     guideTypeBand: {
       backgroundColor: INK,
       height: 15,
@@ -262,46 +258,37 @@ const styles = {
   }),
 };
 
-/** The packet's masthead band, on every page: the org, and what this is. */
-function PacketMasthead({ packet, guide }: { packet: PacketData; guide?: boolean }) {
-  return (
-    <View style={guide ? styles.guideMasthead : styles.masthead} fixed>
-      <Text style={styles.wordmark}>{packet.orgName}</Text>
-      <View style={styles.mastheadRight}>
-        <Text style={styles.mastheadLine}>Production packet</Text>
-        <Text style={styles.mastheadLine}>Printed {packet.printedOn}</Text>
-      </View>
-    </View>
-  );
-}
-
-/** A sheet's heading: the kitchen above the sheet's name, the night beside it. */
+/**
+ * A sheet's title band: the kitchen above the sheet's name, its notes under
+ * it, the night at the right. Since 2026-11-29 this IS the top of the page —
+ * the masthead above it (the org's name, "Production packet", the print date)
+ * went, and the title moved up into the black (`TitleBand`).
+ */
 function SheetHeading({
   kicker,
   title,
-  caption,
+  notes,
   date,
-  children,
+  asideNotes,
+  inset,
 }: {
   kicker: string;
   title: string;
-  caption?: string | null;
+  notes?: (string | null | undefined)[];
   date: string;
-  children?: React.ReactNode;
+  asideNotes?: (string | null | undefined)[];
+  inset?: number;
 }) {
   return (
-    <View style={styles.headingRow}>
-      <View style={{ flexGrow: 1, flexBasis: 0, paddingRight: 24 }}>
-        <Text style={styles.kicker}>{kicker}</Text>
-        <Text style={styles.h1}>{title}</Text>
-        {caption ? <Text style={styles.caption}>{caption}</Text> : null}
-        {children}
-      </View>
-      <View style={styles.numberBlock}>
-        <Text style={styles.kicker}>Night</Text>
-        <Text style={styles.nightDate}>{isoDay(date) || date}</Text>
-      </View>
-    </View>
+    <TitleBand
+      kicker={kicker}
+      title={title}
+      notes={notes}
+      asideKicker="Night"
+      aside={isoDay(date) || date}
+      asideNotes={asideNotes}
+      inset={inset}
+    />
   );
 }
 
@@ -351,17 +338,17 @@ export function ProductionPacketPdf({
 
       {want.has("premade")
         ? packet.schedules.map((s) => (
-            <PremadePage key={`p-${s.id}`} schedule={s} packet={packet} />
+            <PremadePage key={`p-${s.id}`} schedule={s} />
           ))
         : null}
 
       {packet.kitchens.map((k) => (
         <Fragmentish key={k.key}>
-          {want.has("baker") ? <TrayGuidePage kitchen={k} packet={packet} grain="subtype" /> : null}
-          {want.has("fryer") ? <TrayGuidePage kitchen={k} packet={packet} grain="finish" /> : null}
-          {want.has("decorator") ? <TrayGuidePage kitchen={k} packet={packet} grain="item" /> : null}
-          {want.has("donut") ? <DonutSheetPage kitchen={k} packet={packet} /> : null}
-          {want.has("weekly") ? <WeeklySheetPage kitchen={k} packet={packet} /> : null}
+          {want.has("baker") ? <TrayGuidePage kitchen={k} grain="subtype" /> : null}
+          {want.has("fryer") ? <TrayGuidePage kitchen={k} grain="finish" /> : null}
+          {want.has("decorator") ? <TrayGuidePage kitchen={k} grain="item" /> : null}
+          {want.has("donut") ? <DonutSheetPage kitchen={k} /> : null}
+          {want.has("weekly") ? <WeeklySheetPage kitchen={k} /> : null}
         </Fragmentish>
       ))}
     </Document>
@@ -376,15 +363,13 @@ function Fragmentish({ children }: { children: React.ReactNode }) {
 
 /* -- the premade schedule: the RECORD --------------------------------------- */
 
-function PremadePage({ schedule, packet }: { schedule: PacketSchedule; packet: PacketData }) {
+function PremadePage({ schedule }: { schedule: PacketSchedule }) {
   const rolled = rollUp(schedule.lines, "item");
 
   const { heading, subtitle } = premadeSheetTitle(schedule);
 
   return (
     <Page size="LETTER" style={styles.page} wrap>
-      <PacketMasthead packet={packet} />
-      <View style={styles.body}>
       {/* The order's own name, under the order's number. The NOTE below is a
           different fact somebody typed and is kept either way. The kitchen
           leads, as FileMaker's "*** KITCHEN: DF01 ***" did: it is the first
@@ -392,11 +377,10 @@ function PremadePage({ schedule, packet }: { schedule: PacketSchedule; packet: P
       <SheetHeading
         kicker={`Kitchen ${schedule.kitchenCode}`}
         title={heading}
-        caption={subtitle}
+        notes={[subtitle, schedule.note]}
         date={schedule.date}
-      >
-        {schedule.note ? <Text style={styles.blurb}>{schedule.note}</Text> : null}
-      </SheetHeading>
+      />
+      <View style={styles.body}>
 
       {rolled.length === 0 ? (
         <Text style={styles.emptyNote}>Nothing on this schedule.</Text>
@@ -569,42 +553,31 @@ const GUIDE_BLURB: Record<Grain, string> = {
 
 function TrayGuidePage({
   kitchen,
-  packet,
   grain,
 }: {
   kitchen: PacketKitchen;
-  packet: PacketData;
   grain: Grain;
 }) {
   const rolled = rollUp(kitchen.lines, grain);
   const total = totalDonuts(kitchen.lines);
   return (
     <Page size="LETTER" style={styles.page} wrap>
-      <PacketMasthead packet={packet} guide />
-      <View style={styles.guideBody}>
       {/* FileMaker's header, in the app's type: the guide's name with its one
           sentence under it, the night and the night's total at the right. The
           shops beside the total are the thing FileMaker could not say: this
           kitchen is filling more than one shop's case tonight. */}
-      <View style={styles.headingRow}>
-        <View style={{ flexGrow: 1, flexBasis: 0, paddingRight: 24 }}>
-          <Text style={styles.kicker}>Kitchen {kitchen.kitchenCode}</Text>
-          <Text style={styles.guideTitle}>{GUIDE_TITLE[grain]}</Text>
-          <Text style={styles.guideBlurb}>{GUIDE_BLURB[grain]}</Text>
-        </View>
-        <View style={styles.numberBlock}>
-          <Text style={styles.kicker}>Night</Text>
-          <Text style={styles.guideDate}>{isoDay(kitchen.date) || kitchen.date}</Text>
-          <Text style={styles.guideTotal}>
-            {[
-              kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null,
-              `${fmt(total)} total donuts`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
-        </View>
-      </View>
+      <SheetHeading
+        kicker={`Kitchen ${kitchen.kitchenCode}`}
+        title={GUIDE_TITLE[grain]}
+        notes={[GUIDE_BLURB[grain]]}
+        date={kitchen.date}
+        asideNotes={[
+          kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null,
+          `${fmt(total)} total donuts`,
+        ]}
+        inset={GUIDE_X}
+      />
+      <View style={styles.guideBody}>
 
       {rolled.length === 0 ? (
         <Text style={styles.emptyNote}>Nothing to make in this kitchen tonight.</Text>
@@ -742,20 +715,19 @@ function TrayRuler({ total, capacity }: { total: number; capacity: number }) {
 
 /* -- the element sheets ------------------------------------------------------ */
 
-function DonutSheetPage({ kitchen, packet }: { kitchen: PacketKitchen; packet: PacketData }) {
+function DonutSheetPage({ kitchen }: { kitchen: PacketKitchen }) {
   // Dough only: an element the night needs BATCHES of. The components come out
   // of the same roll-up but belong on the AB and weekly rhythms, which have
   // their own pars.
   const dough = kitchen.demand.filter((d) => d.batches !== null);
   return (
     <Page size="LETTER" style={styles.page} wrap>
-      <PacketMasthead packet={packet} />
-      <View style={styles.body}>
       <SheetHeader
         title="DONUT ELEMENT SHEET"
         kitchen={kitchen}
         blurb="Dough to make tonight, derived from every schedule this kitchen is filling"
       />
+      <View style={styles.body}>
 
       {dough.length === 0 ? (
         <Text style={styles.emptyNote}>
@@ -821,17 +793,16 @@ function DonutSheetPage({ kitchen, packet }: { kitchen: PacketKitchen; packet: P
 }
 
 /** The AB sheet beside it went with AB itself (Mark, 2026-09-30). */
-function WeeklySheetPage({ kitchen, packet }: { kitchen: PacketKitchen; packet: PacketData }) {
+function WeeklySheetPage({ kitchen }: { kitchen: PacketKitchen }) {
   const rows: SheetElement[] = kitchen.weekly;
   return (
     <Page size="LETTER" style={styles.page} wrap>
-      <PacketMasthead packet={packet} />
-      <View style={styles.body}>
       <SheetHeader
         title="WEEKLY ELEMENT SHEET"
         kitchen={kitchen}
         blurb="The standing rhythm for this kitchen and this day — stock up to par"
       />
+      <View style={styles.body}>
 
       {rows.length === 0 ? (
         <Text style={styles.emptyNote}>
@@ -888,11 +859,10 @@ function SheetHeader({
     <SheetHeading
       kicker={`Kitchen ${kitchen.kitchenCode}`}
       title={title}
-      caption={kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null}
+      notes={[blurb]}
       date={kitchen.date}
-    >
-      <Text style={styles.blurb}>{blurb}</Text>
-    </SheetHeading>
+      asideNotes={[kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null]}
+    />
   );
 }
 

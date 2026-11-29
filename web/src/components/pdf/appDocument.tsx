@@ -156,6 +156,100 @@ export const topGapDocStyles = {
   masthead: { ...docStyles.masthead, top: TOP_GAP },
 };
 
+/**
+ * THE KITCHEN'S PAPER WEARS ITS TITLE IN THE BAND (Mark, 2026-11-29: "I think
+ * the header is a waste of space … nothing in the header area would be missed
+ * if it were gone"). The production packet's sheets and the kitchen order sheet
+ * used to spend their top on the masthead — the org's name and when it printed
+ * — and then on a white title block under it. The title block now IS the band,
+ * and the org's name and the print stamp are gone: the shop knows whose paper
+ * it is, and the one date that matters on a kitchen sheet, AS OF, rides in the
+ * band's right side.
+ *
+ * Customer- and vendor-facing documents (quote, invoice, PO) keep the
+ * masthead — they leave the building, and there the org's name is the point.
+ *
+ * IN FLOW AND `fixed`, not absolute: the band's height depends on its content
+ * (a blurb, a note, a second line of shops), so the page cannot pad for it by a
+ * constant. A fixed element in flow repeats on every page AND reserves its own
+ * height there, so a sheet that runs to page 2 opens with its title again.
+ * The page's top padding is only `TOP_GAP`.
+ */
+export const bandPageStyle = { ...docStyles.page, paddingTop: TOP_GAP };
+
+const BAND_DIM = "#bdbdbd"; // a kicker on black — the band's SUBTLE
+const BAND_SOFT = "#dcdcdc"; // a note on black — the band's MUTED
+
+const bandStyles = StyleSheet.create({
+  band: {
+    backgroundColor: INK,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    paddingTop: 8,
+    paddingBottom: 9,
+    marginBottom: 12,
+  },
+  left: { flexGrow: 1, flexBasis: 0, paddingRight: 24 },
+  right: { alignItems: "flex-end" },
+  kicker: { ...caps(7, 0.12), color: BAND_DIM },
+  title: { fontFamily: "Helvetica-Bold", color: "#fff", marginTop: 2, lineHeight: 1.1 },
+  aside: { fontFamily: "Helvetica-Bold", color: "#fff", marginTop: 2 },
+  note: { fontSize: 8, color: BAND_SOFT, marginTop: 3 },
+  asideNote: { ...caps(6.5, 0.12), color: BAND_DIM, marginTop: 3 },
+});
+
+/**
+ * The black title band: what the sheet is on the left (kicker, title, notes),
+ * which night or which order on the right. Empty notes are skipped, so a caller
+ * passes `null` rather than branching.
+ */
+export function TitleBand({
+  kicker,
+  title,
+  titleSize = 18,
+  notes = [],
+  asideKicker,
+  aside,
+  asideSize = 14,
+  asideNotes = [],
+  inset = PAGE_X,
+}: {
+  kicker: string;
+  title: string;
+  titleSize?: number;
+  notes?: (string | null | undefined)[];
+  asideKicker: string;
+  aside: string;
+  asideSize?: number;
+  asideNotes?: (string | null | undefined)[];
+  /** The page's side margin — 40pt, or the tray guides' 19pt. */
+  inset?: number;
+}) {
+  return (
+    <View style={[bandStyles.band, { paddingHorizontal: inset }]} fixed>
+      <View style={bandStyles.left}>
+        <Text style={bandStyles.kicker}>{kicker}</Text>
+        <Text style={[bandStyles.title, caps(titleSize, -0.02)]}>{title}</Text>
+        {notes.filter(Boolean).map((n, i) => (
+          <Text key={i} style={bandStyles.note}>
+            {n}
+          </Text>
+        ))}
+      </View>
+      <View style={bandStyles.right}>
+        <Text style={bandStyles.kicker}>{asideKicker}</Text>
+        <Text style={[bandStyles.aside, { fontSize: asideSize }]}>{aside}</Text>
+        {asideNotes.filter(Boolean).map((n, i) => (
+          <Text key={i} style={bandStyles.asideNote}>
+            {n}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 /** Quantities print as integers where they are integers — "1", never "1.00". */
 export function qtyText(qty: number): string {
   return Number.isInteger(qty) ? String(qty) : String(Number(qty.toFixed(2)));

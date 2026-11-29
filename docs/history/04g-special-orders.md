@@ -6587,3 +6587,14 @@ at Download ▸ Quote (a printed quote is a sent one), "Send Anyway" /
 not ask. Status: 225 APPLIED 2026-11-10 (11 orders backfilled); `submit-inquiry`
 v26 DEPLOYED (--no-verify-jwt) 2026-11-10; the order screen selects the new
 column, which is why 225 had to land before the push.
+
+### The kitchen order sheet's title is the band (2026-11-29)
+
+With the production packet (see `04f-production.md`, same date): the kitchen
+order sheet dropped its masthead (org name, "Kitchen order N", As of) and its
+white heading block. `TitleBand` now carries "Kitchen order", the title and the
+shop on the left, and `No.`, the number and As of on the right. The title stays
+15pt, Mark's 2026-10-03 size. It is one layout everywhere the sheet prints: the
+order's Download and the packet. The footer still names the org. The /schedules
+packet now prints the checked nights' ready orders, the Tomorrow page's rule
+(`ordersForNights`).

@@ -21,6 +21,7 @@ import {
   pullReadiness,
   scheduleDraft,
   ordersForKitchen,
+  ordersForNights,
   ordersForPacket,
   scheduleKitchen,
   scheduleTitle,
@@ -414,6 +415,32 @@ test("ordersForPacket: only status 'order' is printed", () => {
   ];
   eq(ordersForPacket(night, "df01").map((o) => o.id), ["10096"], "df01");
   eq(ordersForPacket(night, "df02").map((o) => o.id), ["10053"], "df02");
+});
+
+test("ordersForNights: each night's own date AND kitchen, once per order", () => {
+  const orders = [
+    { id: "fri-df01", event_date: "2026-11-27", kind: "order", status: "order", kitchen_location_id: "df01", location_id: "df01" },
+    // Picked up at DF02 and made at DF01 — the kitchen decides.
+    { id: "fri-made-df01", event_date: "2026-11-27", kind: "order", status: "order", kitchen_location_id: "df01", location_id: "df02" },
+    // No kitchen: the pickup shop's kitchen makes it.
+    { id: "fri-fallback", event_date: "2026-11-27", kind: "order", status: "order", kitchen_location_id: null, location_id: "df01" },
+    { id: "fri-quote", event_date: "2026-11-27", kind: "order", status: "quote", kitchen_location_id: "df01", location_id: "df01" },
+    // DF01's Saturday: neither selected night is about it.
+    { id: "sat-df01", event_date: "2026-11-28", kind: "order", status: "order", kitchen_location_id: "df01", location_id: "df01" },
+    { id: "sat-df02", event_date: "2026-11-28", kind: "order", status: "order", kitchen_location_id: "df02", location_id: "df02" },
+  ];
+  const nights = [
+    { date: "2026-11-27", kitchenId: "df01" },
+    // A second schedule on the same night — one night, so no duplicates.
+    { date: "2026-11-27", kitchenId: "df01" },
+    { date: "2026-11-28", kitchenId: "df02" },
+  ];
+  eq(
+    ordersForNights(orders, nights).map((o) => o.id),
+    ["fri-df01", "fri-made-df01", "fri-fallback", "sat-df02"],
+    "Friday at DF01 and Saturday at DF02"
+  );
+  eq(ordersForNights(orders, []).length, 0, "nothing selected, nothing printed");
 });
 
 test("scheduleKitchen: kitchen, then pickup shop, then nothing", () => {

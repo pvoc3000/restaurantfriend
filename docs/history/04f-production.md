@@ -2281,3 +2281,31 @@ insert names `author_id` and no `author`. The migration also backfilled the 160
 lines `schedule_special_order` / `unschedule_special_order` had written that
 way since 2026-08-28. Verified after applying: trigger present, 0 unnamed lines,
 not executable by `anon`, and both 11-28 orders' scheduling lines read "Mark".
+
+### The packet's title moves into the band, and /schedules prints the kitchen sheets (2026-11-29)
+
+Mark: "I think the header is a waste of space. I think we could move the
+information in the title area into the header area. Nothing in the header area
+would be missed if it were gone." His decisions: put the title INSIDE the black
+band; drop the org name, "Production packet" and the print date; keep the
+kitchen order sheet's As of; apply it to every packet sheet (the premade
+schedule, the three tray guides, and the donut and weekly element sheets, which
+no dialog offers today) and to the kitchen order sheet wherever it prints.
+- **`TitleBand`** (`components/pdf/appDocument`) is the new top. Kicker, title
+  and notes are on the left; `Night` and the date (or `No.` and the order
+  number) are on the right. It sits IN FLOW and `fixed`, not absolute, because
+  its height varies with the notes. Rendered with a long night, it repeats on
+  page 2 and reserves its own height there, so nothing slides under it. The
+  page's top padding is only the ¼" `TOP_GAP` (`bandPageStyle`). The tray
+  guides pass `inset={GUIDE_X}`, so their 19pt geometry is untouched.
+  Customer- and vendor-facing documents keep the masthead.
+- **The /schedules packet now carries kitchen order sheets.** Before, only the
+  shift report's Tomorrow page passed `specialOrders`, so /schedules' dialog
+  never offered them. The page now loads the window's ready orders (`kind =
+  'order'`, `status = 'order'`), and `ordersForNights`
+  (`lib/specialOrderSchedule`) picks the checked nights' orders. That is
+  `ordersForPacket` applied per night, on that night's date and kitchen, never
+  every date × every kitchen; fixture-pinned. The schedule record's own Print…
+  still offers no special orders (Mark doesn't print from there).
+- Not verified in a browser: the pane sat on the shared-device lock screen. The
+  PDFs were rendered in Node from `/forms`' samples and checked page by page.

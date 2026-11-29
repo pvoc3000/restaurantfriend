@@ -313,6 +313,35 @@ export function ordersForPacket<
 }
 
 /**
+ * The orders a packet of SEVERAL NIGHTS prints — `ordersForPacket` applied to
+ * each night's own date and kitchen, once per order (Mark, 2026-11-29: the
+ * /schedules packet takes "the same rule as Tomorrow").
+ *
+ * Per night rather than "every selected date × every selected kitchen":
+ * selecting DF01 on Friday and DF02 on Saturday must not print DF01's Saturday
+ * order, which neither row is about. Two schedules on one night (a shop and a
+ * special-order schedule, both out of DF01) are one night, hence the dedupe.
+ * In the order the orders arrive, which the caller sorts.
+ */
+export function ordersForNights<
+  T extends {
+    id: string;
+    event_date: string | null;
+    kind?: string | null;
+    status: string | null;
+    kitchen_location_id: string | null;
+    location_id: string | null;
+  },
+>(orders: readonly T[], nights: readonly { date: string; kitchenId: string }[]): T[] {
+  const wanted = new Set<string>();
+  for (const night of nights) {
+    const onDate = orders.filter((o) => o.event_date === night.date);
+    for (const o of ordersForPacket(onDate, night.kitchenId)) wanted.add(o.id);
+  }
+  return orders.filter((o) => wanted.has(o.id));
+}
+
+/**
  * Is this order READY FOR PRODUCTION? (Mark, 2026-08-27, asking that only those
  * be offered when generating a night.)
  *

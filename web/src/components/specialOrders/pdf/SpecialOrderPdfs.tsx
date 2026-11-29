@@ -70,6 +70,8 @@ import {
   MUTED,
   STOP_FILL,
   SUBTLE,
+  TitleBand,
+  bandPageStyle,
   caps,
   docStyles,
   isoDay,
@@ -167,13 +169,9 @@ const s = {
   signSub: { fontSize: 7, color: MUTED, marginTop: 2 },
 
   /* ---- kitchen order ---- */
-  /* The sheet's header is set SMALLER and TIGHTER than the customer documents'
-     (Mark, 2026-10-03: it took about half the page, and the page is for the
-     item list). Same parts, kitchen-only sizes — the shared heading styles are
-     not touched, so a quote's title is still 22pt. */
-  kH1: { ...docStyles.h1, ...caps(15, -0.02), marginTop: 2 },
-  kNumber: { ...docStyles.number, fontSize: 15, marginTop: 2 },
-  kCaption: { ...docStyles.caption, marginTop: 3 },
+  /* The sheet's title is set SMALLER than the customer documents' (Mark,
+     2026-10-03: the header took about half the page, and the page is for the
+     item list) — 15pt, now inside the title band (`TitleBand`'s titleSize). */
   kBlocks: { ...docStyles.blocks, marginTop: 12 },
   kItems: { ...docStyles.items, marginTop: 14 },
   stats: { flexDirection: "row", gap: 22, marginTop: 12 },
@@ -587,27 +585,24 @@ export function kitchenOrderPages(
         const time = usTime(order.ready_by_time ?? order.event_time);
         const asOf = printedOn ?? order.event_date;
         return (
-          <Page key={order.id} size="LETTER" style={s.page}>
-            <View style={s.masthead} fixed>
-              <Text style={s.wordmark}>{orgName}</Text>
-              <View style={s.mastheadRight}>
-                <Text style={s.mastheadLine}>Kitchen order {order.number}</Text>
-                {asOf ? <Text style={s.mastheadLine}>As of {asOf}</Text> : null}
-              </View>
-            </View>
+          <Page key={order.id} size="LETTER" style={bandPageStyle}>
+            {/* THE TITLE IS THE BAND (Mark, 2026-11-29), as on every sheet in
+                the production packet this prints inside — and the same here
+                when it prints from the order, so a kitchen holds one look.
+                The org's name went; AS OF stayed, under the number, because
+                it is how a decorator holding two copies knows the later one. */}
+            <TitleBand
+              kicker="Kitchen order"
+              title={order.title || isoDay(order.event_date) || "Special order"}
+              notes={[order.location_name]}
+              titleSize={15}
+              asideKicker="No."
+              aside={order.number ?? ""}
+              asideSize={15}
+              asideNotes={[asOf ? `As of ${asOf}` : null]}
+            />
 
             <View style={s.body}>
-              <View style={s.headingRow}>
-                <View style={{ flexGrow: 1, flexBasis: 0, paddingRight: 24 }}>
-                  <Text style={s.kicker}>Kitchen order</Text>
-                  <Text style={s.kH1}>{order.title || isoDay(order.event_date) || "Special order"}</Text>
-                  <Text style={s.kCaption}>{order.location_name ?? ""}</Text>
-                </View>
-                <View style={s.numberBlock}>
-                  <Text style={s.kicker}>No.</Text>
-                  <Text style={s.kNumber}>{order.number}</Text>
-                </View>
-              </View>
 
               <View style={s.stats}>
                 <View style={s.stat}>
