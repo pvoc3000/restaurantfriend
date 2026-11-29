@@ -552,11 +552,9 @@ function WriteBox({ label, value }: { label: string; value?: string | number | n
  */
 export function KitchenOrderPdf({
   orders,
-  org,
   printedOn,
 }: {
   orders: OrderDocData[];
-  org: DocOrg;
   /**
    * The org's calendar day, as `YYYY-MM-DD` — what AS OF means: the day this
    * came off the printer, so a decorator holding two copies knows which is
@@ -565,7 +563,7 @@ export function KitchenOrderPdf({
    */
   printedOn?: string;
 }) {
-  return <Document>{kitchenOrderPages(orders, org.name, printedOn)}</Document>;
+  return <Document>{kitchenOrderPages(orders, printedOn)}</Document>;
 }
 
 /**
@@ -576,7 +574,6 @@ export function KitchenOrderPdf({
  */
 export function kitchenOrderPages(
   orders: OrderDocData[],
-  orgName: string,
   printedOn?: string
 ): React.ReactElement[] {
   return orders.map((order) => {
@@ -720,7 +717,9 @@ export function kitchenOrderPages(
 
             <View style={s.footer} fixed>
               <Text style={s.footerText}>
-                {orgName} · Kitchen order {order.number}
+                {/* No org name (Mark, 2026-11-29): the kitchen knows whose
+                    paper it is. The sheet's name, as the packet's footers. */}
+                Kitchen order {order.number}
               </Text>
               {/* AS OF, where a packet sheet says "Printed" (Mark, 2026-11-29:
                   moved down from the band). It is how a decorator holding two
@@ -1225,6 +1224,6 @@ export function documentElement(
   /** The org's today, for the kitchen sheet's AS OF line. */
   printedOn?: string
 ) {
-  if (kind === "order") return <KitchenOrderPdf orders={orders} org={org} printedOn={printedOn} />;
+  if (kind === "order") return <KitchenOrderPdf orders={orders} printedOn={printedOn} />;
   return <OrderDocumentPdf orders={orders} org={org} kind={kind} approval={approval} />;
 }

@@ -469,7 +469,7 @@ function schedLine(
   };
 }
 
-export function samplePacket(orgName: string): PacketData {
+export function samplePacket(): PacketData {
   const lines = [
     schedLine(1, "Glazed", "Raised", "Glazed", "Regular", 120, "1"),
     schedLine(2, "Chocolate Sprinkle", "Raised", "Sprinkles", "Regular", 60, "2"),
@@ -532,7 +532,6 @@ export function samplePacket(orgName: string): PacketData {
     isExcluded: false,
   });
   return {
-    orgName,
     printedOn: "2026-09-25",
     schedules: [schedule, df02],
     companions: [],

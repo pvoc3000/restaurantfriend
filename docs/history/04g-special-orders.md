@@ -6606,3 +6606,8 @@ lost its `notes` / `asideNotes` props and their styles.
 **And As of moved to the footer** (Mark): "AS OF 2026-09-25" on the right of
 the kitchen order sheet's footer, where a packet sheet says "Printed". The
 band's corner is the page count alone.
+**And no org name in the footer** (Mark): it reads "KITCHEN ORDER 10123" on the
+left and "AS OF …" on the right. Nothing in the packet prints the org's name
+now, so `kitchenOrderPages` lost its `orgName` argument, `KitchenOrderPdf` its
+`org` prop, and `PacketData` its `orgName`. `fetchPacketData` no longer queries
+`orgs` on every print.

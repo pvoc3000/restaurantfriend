@@ -345,7 +345,7 @@ export function ProductionPacketPdf({
   return (
     <Document title={`Production packet ${packet.printedOn}`}>
       {want.has("special") && orders.length > 0
-        ? kitchenOrderPages(orders, packet.orgName, packet.printedOn)
+        ? kitchenOrderPages(orders, packet.printedOn)
         : null}
 
       {want.has("premade")

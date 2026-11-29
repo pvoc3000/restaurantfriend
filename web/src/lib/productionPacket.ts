@@ -86,7 +86,6 @@ export type SheetElement = {
 };
 
 export type PacketData = {
-  orgName: string;
   printedOn: string;
   schedules: PacketSchedule[];
   kitchens: PacketKitchen[];
@@ -242,7 +241,7 @@ export async function fetchPacketData(
   scheduleIds: string[]
 ): Promise<PacketData> {
   if (scheduleIds.length === 0) {
-    return { orgName: "", printedOn: today(), schedules: [], kitchens: [], companions: [] };
+    return { printedOn: today(), schedules: [], kitchens: [], companions: [] };
   }
 
   // Decision 11: a night's special orders come with its plan schedule. Done
@@ -252,8 +251,8 @@ export async function fetchPacketData(
   const companions = await companionScheduleIds(supabase, scheduleIds);
   const allIds = [...scheduleIds, ...companions];
 
-  const [{ data: org }, { data: scheduleRows, error: schedErr }] = await Promise.all([
-    supabase.from("orgs").select("name").limit(1).maybeSingle(),
+  // No org lookup: since 2026-11-29 no packet page prints the org's name.
+  const [{ data: scheduleRows, error: schedErr }] = await Promise.all([
     supabase
       .from("production_schedules")
       // One string literal, never a concatenation — Supabase types the result
@@ -502,7 +501,6 @@ export async function fetchPacketData(
   }
 
   return {
-    orgName: (org?.name as string) ?? "",
     // The date belongs to the PRINT, not to the night — a packet reprinted a
     // week later says so.
     printedOn: today(),

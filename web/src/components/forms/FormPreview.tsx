@@ -124,7 +124,7 @@ async function buildElement(
     }
     case "kitchen-order": {
       const { KitchenOrderPdf } = await import("@/components/specialOrders/pdf/SpecialOrderPdfs");
-      return <KitchenOrderPdf orders={[s.sampleQuoteOrder]} org={docOrg} printedOn="2026-09-25" />;
+      return <KitchenOrderPdf orders={[s.sampleQuoteOrder]} printedOn="2026-09-25" />;
     }
     case "customer-invoice":
     case "customer-invoice-one": {
@@ -164,7 +164,7 @@ async function buildElement(
       );
       return (
         <ProductionPacketPdf
-          packet={s.samplePacket(orgName)}
+          packet={s.samplePacket()}
           parts={PACKET_PARTS.map((p) => p.key)}
           orders={[s.sampleQuoteOrder]}
         />
