@@ -586,19 +586,19 @@ export function kitchenOrderPages(
         const asOf = printedOn ?? order.event_date;
         return (
           <Page key={order.id} size="LETTER" style={bandPageStyle}>
-            {/* THE TITLE IS THE BAND (Mark, 2026-11-29), as on every sheet in
-                the production packet this prints inside — and the same here
-                when it prints from the order, so a kitchen holds one look.
-                The org's name went; AS OF stayed, under the number, because
-                it is how a decorator holding two copies knows the later one. */}
+            {/* THE TITLE IS THE BAND, TWO LINES (Mark, 2026-11-29), as on every
+                sheet in the production packet this prints inside — and the
+                same here when it prints from the order, so a kitchen holds one
+                look. The org's name went; AS OF stayed, on the small line
+                before the page count, because it is how a decorator holding
+                two copies knows the later one. */}
             <TitleBand
-              kicker="Kitchen order"
+              kicker={["Kitchen order", order.location_name].filter(Boolean).join(" · ")}
               title={order.title || isoDay(order.event_date) || "Special order"}
-              notes={[order.location_name]}
               titleSize={15}
               aside={order.number ?? ""}
               asideSize={15}
-              asideNotes={[asOf ? `As of ${asOf}` : null]}
+              asideKicker={asOf ? `As of ${asOf}` : null}
             />
 
             <View style={s.body}>

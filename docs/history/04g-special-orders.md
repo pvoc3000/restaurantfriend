@@ -6598,3 +6598,8 @@ shop on the left, and `No.`, the number and As of on the right. The title stays
 order's Download and the packet. The footer still names the org. The /schedules
 packet now prints the checked nights' ready orders, the Tomorrow page's rule
 (`ordersForNights`).
+**Later the same day — two lines** (Mark: "do the same two-line header on the
+kitchen order sheet"). The small line reads "KITCHEN ORDER · HIGHLAND PARK" over
+the title on the left, and "AS OF 2026-09-25 · 1 OF 2" over the number on the
+right. With no sheet printing anything under its title or date, `TitleBand`
+lost its `notes` / `asideNotes` props and their styles.

@@ -178,7 +178,6 @@ export const topGapDocStyles = {
 export const bandPageStyle = { ...docStyles.page, paddingTop: TOP_GAP };
 
 const BAND_DIM = "#bdbdbd"; // a kicker on black — the band's SUBTLE
-const BAND_SOFT = "#dcdcdc"; // a note on black — the band's MUTED
 
 const bandStyles = StyleSheet.create({
   band: {
@@ -195,8 +194,6 @@ const bandStyles = StyleSheet.create({
   kicker: { ...caps(7, 0.12), color: BAND_DIM },
   title: { fontFamily: "Helvetica-Bold", color: "#fff", marginTop: 2, lineHeight: 1.1 },
   aside: { fontFamily: "Helvetica-Bold", color: "#fff", marginTop: 2 },
-  note: { fontSize: 8, color: BAND_SOFT, marginTop: 3 },
-  asideNote: { ...caps(6.5, 0.12), color: BAND_DIM, marginTop: 3 },
 });
 
 /**
@@ -258,25 +255,22 @@ export function TitleBand({
   kicker,
   title,
   titleSize = 18,
-  notes = [],
   aside,
   asideSize = 14,
-  asideNotes = [],
   asideKicker,
   inset = PAGE_X,
 }: {
+  /** The small line over the title — "Kitchen DF01 · 1032 total donuts". */
   kicker: string;
   title: string;
   titleSize?: number;
-  notes?: (string | null | undefined)[];
+  /** The big value at the right: the night's date, or the order's number. */
   aside: string;
   asideSize?: number;
-  asideNotes?: (string | null | undefined)[];
   /**
    * Said on the page-count line, before the count: "For DF01, DF02 · 1 of 2".
-   * The tray guides fold their notes into the two kicker lines this way, so
-   * their band is two lines and every small line in it is the same type (Mark,
-   * 2026-11-29).
+   * Every sheet's band is TWO LINES (Mark, 2026-11-29) — what used to sit
+   * under the title or the date now rides on these small lines, in one type.
    */
   asideKicker?: string | null;
   /** The page's side margin — 40pt, or the tray guides' 19pt. */
@@ -287,11 +281,6 @@ export function TitleBand({
       <View style={bandStyles.left}>
         <Text style={bandStyles.kicker}>{kicker}</Text>
         <Text style={[bandStyles.title, caps(titleSize, -0.02)]}>{title}</Text>
-        {notes.filter(Boolean).map((n, i) => (
-          <Text key={i} style={bandStyles.note}>
-            {n}
-          </Text>
-        ))}
       </View>
       <View style={bandStyles.right}>
         <Text
@@ -299,11 +288,6 @@ export function TitleBand({
           render={(p) => [asideKicker, formPageCount(p)].filter(Boolean).join(" · ")}
         />
         <Text style={[bandStyles.aside, { fontSize: asideSize }]}>{aside}</Text>
-        {asideNotes.filter(Boolean).map((n, i) => (
-          <Text key={i} style={bandStyles.asideNote}>
-            {n}
-          </Text>
-        ))}
       </View>
     </View>
   );
