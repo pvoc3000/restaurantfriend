@@ -6603,3 +6603,6 @@ kitchen order sheet"). The small line reads "KITCHEN ORDER · HIGHLAND PARK" ove
 the title on the left, and "AS OF 2026-09-25 · 1 OF 2" over the number on the
 right. With no sheet printing anything under its title or date, `TitleBand`
 lost its `notes` / `asideNotes` props and their styles.
+**And As of moved to the footer** (Mark): "AS OF 2026-09-25" on the right of
+the kitchen order sheet's footer, where a packet sheet says "Printed". The
+band's corner is the page count alone.
