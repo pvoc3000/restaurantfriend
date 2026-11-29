@@ -200,16 +200,65 @@ const bandStyles = StyleSheet.create({
 });
 
 /**
+ * react-pdf's render props, as a `render` callback receives them. The
+ * sub-page pair is what makes a count PER FORM: one `<Page>` element is one
+ * form (a premade schedule, a tray guide, a kitchen order) however many sheets
+ * of paper it wraps onto.
+ *
+ * THE SUB-PAGE PAIR IS ABSENT WHILE THE DOCUMENT IS BEING SPLIT. react-pdf
+ * calls every `render` once per page as it decides where pages break, passing
+ * only `pageNumber`, and then once more per finished page with all four
+ * (`@react-pdf/layout` 4.6, `splitPage` vs `resolvePageIndices`). So a callback
+ * must return text of the same SIZE in both passes, and the final pass is the
+ * only one that knows which form's page it is on.
+ */
+export type PageProps = {
+  pageNumber: number;
+  totalPages?: number;
+  subPageNumber?: number;
+  subPageTotalPages?: number;
+};
+
+/** "1 of 2" — the page within this form, not within the whole print job. */
+export function formPageCount({ pageNumber, subPageNumber, subPageTotalPages }: PageProps): string {
+  return `${subPageNumber ?? pageNumber} of ${subPageTotalPages ?? 1}`;
+}
+
+/**
+ * A band's label that says "(CONT.)" on every page after the first that the
+ * band is repeated on (Mark, 2026-11-29: "repeat the band on page two but
+ * append it with a shortened version of 'continued'").
+ *
+ * The band is a `fixed` child of its group's container, so react-pdf copies it
+ * onto every page the group spans; this decides which copy is the first. It
+ * remembers the lowest page it was drawn on in the FINAL pass (the only one
+ * carrying `subPageNumber` — see `PageProps`) and marks any later page. While
+ * the document is still being split it answers with the longer form, so the
+ * space a line needs is never under-measured. One call per band.
+ */
+export function continuedLabel(label: string): (p: PageProps) => string {
+  let first: number | null = null;
+  return ({ pageNumber, subPageNumber }) => {
+    if (subPageNumber === undefined) return `${label} (cont.)`;
+    if (first === null || pageNumber < first) first = pageNumber;
+    return pageNumber > first ? `${label} (cont.)` : label;
+  };
+}
+
+/**
  * The black title band: what the sheet is on the left (kicker, title, notes),
  * which night or which order on the right. Empty notes are skipped, so a caller
  * passes `null` rather than branching.
+ *
+ * THE RIGHT-HAND KICKER IS THE FORM'S PAGE COUNT, "1 of 2" (Mark, 2026-11-29:
+ * replace "No." and "Night" with it). The value under it — the night's date, or
+ * the order's number — says what it is without a label.
  */
 export function TitleBand({
   kicker,
   title,
   titleSize = 18,
   notes = [],
-  asideKicker,
   aside,
   asideSize = 14,
   asideNotes = [],
@@ -219,7 +268,6 @@ export function TitleBand({
   title: string;
   titleSize?: number;
   notes?: (string | null | undefined)[];
-  asideKicker: string;
   aside: string;
   asideSize?: number;
   asideNotes?: (string | null | undefined)[];
@@ -238,7 +286,7 @@ export function TitleBand({
         ))}
       </View>
       <View style={bandStyles.right}>
-        <Text style={bandStyles.kicker}>{asideKicker}</Text>
+        <Text style={bandStyles.kicker} render={formPageCount} />
         <Text style={[bandStyles.aside, { fontSize: asideSize }]}>{aside}</Text>
         {asideNotes.filter(Boolean).map((n, i) => (
           <Text key={i} style={bandStyles.asideNote}>

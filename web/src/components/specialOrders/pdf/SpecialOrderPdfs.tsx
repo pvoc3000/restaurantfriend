@@ -72,6 +72,7 @@ import {
   SUBTLE,
   TitleBand,
   bandPageStyle,
+  formPageCount,
   caps,
   docStyles,
   isoDay,
@@ -596,7 +597,6 @@ export function kitchenOrderPages(
               title={order.title || isoDay(order.event_date) || "Special order"}
               notes={[order.location_name]}
               titleSize={15}
-              asideKicker="No."
               aside={order.number ?? ""}
               asideSize={15}
               asideNotes={[asOf ? `As of ${asOf}` : null]}
@@ -726,10 +726,9 @@ export function kitchenOrderPages(
               <Text style={s.footerText}>
                 {orgName} · Kitchen order {order.number}
               </Text>
-              <Text
-                style={s.footerText}
-                render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`}
-              />
+              {/* THIS ORDER'S PAGES, not the print job's (Mark, 2026-11-29):
+                  in a packet "Page 2 of 13" said nothing about the sheet. */}
+              <Text style={s.footerText} render={(p) => `Page ${formPageCount(p)}`} />
             </View>
           </Page>
     );

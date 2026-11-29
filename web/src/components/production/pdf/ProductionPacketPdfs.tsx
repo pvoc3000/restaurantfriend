@@ -34,6 +34,8 @@ import {
   SUBTLE,
   TitleBand,
   bandPageStyle,
+  continuedLabel,
+  formPageCount,
   caps,
   docStyles,
   isoDay,
@@ -284,7 +286,6 @@ function SheetHeading({
       kicker={kicker}
       title={title}
       notes={notes}
-      asideKicker="Night"
       aside={isoDay(date) || date}
       asideNotes={asideNotes}
       inset={inset}
@@ -312,9 +313,8 @@ function PacketFooter({
       <Text style={styles.footerText}>{children}</Text>
       <Text
         style={styles.footerText}
-        render={({ pageNumber, totalPages }) =>
-          `Printed ${printedOn} · Page ${pageNumber} of ${totalPages}`
-        }
+        // The FORM's pages, restarting at 1 for each sheet (Mark, 2026-11-29).
+        render={(p) => `Printed ${printedOn} · Page ${formPageCount(p)}`}
       />
     </View>
   );
@@ -433,9 +433,19 @@ function PremadePage({ schedule, printedOn }: { schedule: PacketSchedule; printe
 
 function PremadeType({ type }: { type: RollType }) {
   return (
+    <>
+    {/* Nothing of a type starts in the last ~70pt of a page: the band and its
+        first row move over together, so a band is never alone at a foot. */}
+    <View minPresenceAhead={70} />
     <View>
-      <View style={styles.typeBand}>
-        <Text style={styles.typeBandText}>{(type.itemType || "(no type)").toUpperCase()}</Text>
+      {/* FIXED, so it repeats on every page this type runs onto — with "(CONT.)"
+          after the first, and with its TOTAL · RESCUED · L/O · SOLD OUT labels
+          over the write-in boxes again (Mark, 2026-11-29). */}
+      <View style={styles.typeBand} fixed>
+        <Text
+          style={styles.typeBandText}
+          render={continuedLabel((type.itemType || "(no type)").toUpperCase())}
+        />
         <Text style={styles.typeBandTotal}>{fmt(type.total)}</Text>
         <View style={styles.typeBandRight}>
           <Text style={styles.bandLabel}>Total</Text>
@@ -488,6 +498,7 @@ function PremadeType({ type }: { type: RollType }) {
         />
       </View>
     </View>
+    </>
   );
 }
 
@@ -608,8 +619,23 @@ function TrayGuidePage({
            no containers there is no first child: a block fits or it moves. The
            bands ride in the first row's block and the totals in the last's, so
            neither is ever alone on a page. */
-        rolled.flatMap((type) =>
-          type.sizes.flatMap((size, sizeIndex) =>
+        /* ONE CONTAINER PER TYPE, holding only its band (fixed) and its flat
+           list of blocks (Mark, 2026-11-29: repeat the band on page two, marked
+           continued). The splitter trap above does not apply: the container's
+           first child is the fixed band, which is always placed, and every
+           block under it still fits or moves whole. The spacer before it keeps
+           a band from starting in the last ~90pt of a page, the role riding in
+           the first block used to play. */
+        rolled.map((type) => [
+          <View key={`gap|${type.itemType}`} minPresenceAhead={90} />,
+          <View key={`type|${type.itemType}`}>
+            <View style={styles.guideTypeBand} fixed>
+              <Text
+                style={styles.guideTypeText}
+                render={continuedLabel((type.itemType || "(no type)").toUpperCase())}
+              />
+            </View>
+          {type.sizes.flatMap((size, sizeIndex) =>
             size.subtypes.flatMap((sub, subIndex) => {
               const cut = (sub.subtype || "(no cut)").toUpperCase();
               const sizeName = (size.size || "(no size)").toUpperCase();
@@ -625,13 +651,6 @@ function TrayGuidePage({
                 const last = rowIndex === sub.rows.length - 1;
                 return (
                   <View key={`${type.itemType}|${size.size}|${sub.subtype}|${row.key}`} wrap={false}>
-                    {first && sizeIndex === 0 ? (
-                      <View style={styles.guideTypeBand}>
-                        <Text style={styles.guideTypeText}>
-                          {(type.itemType || "(no type)").toUpperCase()}
-                        </Text>
-                      </View>
-                    ) : null}
                     {first ? (
                       <View style={styles.guideSizeBand}>
                         <Text style={styles.guideSizeText}>{sizeName}</Text>
@@ -669,8 +688,9 @@ function TrayGuidePage({
                 );
               });
             })
-          )
-        )
+          )}
+          </View>,
+        ])
       )}
 
       {/* TOTAL BATCHES (Mark, 2026-09-30) — the baker's guide only. The bakers

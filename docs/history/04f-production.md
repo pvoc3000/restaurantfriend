@@ -2323,3 +2323,28 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   with real cuts and sizes), so each tray guide runs to exactly two pages and
   the band's "For DF01, DF02" line shows. It is 10 pages: kitchen order ×2,
   premade ×2, then two pages for each tray guide.
+**Later still — page counts per form, and a band that says CONT.** (Mark)
+- **Pages count per FORM:** "1 of 2" for the baker guide, then 1 again for the
+  fryer guide, and so on. This uses react-pdf's `subPageNumber` /
+  `subPageTotalPages`, which count within one `<Page>` element, i.e. one form
+  (`formPageCount`, `appDocument`). It shows in the footer and in the band's top
+  right, where it replaced "Night" and "No.". The kitchen order sheet counts its
+  own pages too.
+- **A type band repeats on the next page with "(CONT.)":** RAISED (CONT.), plus
+  the premade's TOTAL · RESCUED · L/O · SOLD OUT over the boxes.
+  - Each type is now a container whose band is a `fixed` child. react-pdf copies
+    a fixed child onto every page its container spans.
+  - `continuedLabel` picks the copy that is first. **The trap:** react-pdf calls
+    every `render` while it is still deciding the breaks, with `pageNumber` only.
+    At that point every node in the rest of the document hears the current page,
+    including types that start pages later. So the label decides only in the
+    final pass, which is the only one carrying `subPageNumber`. While splitting,
+    it answers with the longer text.
+  - On the tray guides, this undoes the 2026-10-04 flattening for ONE level
+    (type). The splitter trap that flattening avoided needs a container whose
+    first child does not fit. Here the first child is the fixed band, which is
+    always placed. A zero-height `minPresenceAhead` spacer (90pt guides, 70pt
+    premade) moves a type that would start at a page's foot, so a band is never
+    stranded there.
+  - Checked by rendering: the `/forms` sample's three two-page guides and a long
+    premade sheet.
