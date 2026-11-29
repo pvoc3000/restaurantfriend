@@ -2363,3 +2363,10 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   band's kicker type. The count had been in `TitleBand`'s note style (8pt,
   lighter grey, not capitals), which is why it read whiter. New `TitleBand`
   prop: `asideKicker`, which goes before the page count.
+- **The premade schedule's band is two lines too** (Mark: "do the same
+  two-line header on the premade schedule"). The schedule's own name rides on
+  the small line: "KITCHEN DF01 · DANA'S 40TH BIRTHDAY" over SPECIAL ORDER
+  #10123. The unoffered donut and weekly element sheets got the same treatment,
+  with "For DF01, DF02" before the page count. No packet sheet prints anything
+  under its title now, so `SheetHeading` lost its `notes`/`asideNotes`.
+  `TitleBand` keeps them for the kitchen order sheet (the shop name, As of).

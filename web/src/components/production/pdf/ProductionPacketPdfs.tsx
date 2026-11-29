@@ -268,27 +268,24 @@ const styles = {
 function SheetHeading({
   kicker,
   title,
-  notes,
   date,
-  asideNotes,
   asideKicker,
   inset,
 }: {
   kicker: string;
   title: string;
-  notes?: (string | null | undefined)[];
   date: string;
-  asideNotes?: (string | null | undefined)[];
+  /** Before the page count on the right's small line — "For DF01, DF02". */
   asideKicker?: string | null;
   inset?: number;
 }) {
+  // TWO LINES on every packet sheet (Mark, 2026-11-29): a small line above,
+  // the sheet and the night below, nothing under them.
   return (
     <TitleBand
       kicker={kicker}
       title={title}
-      notes={notes}
       aside={isoDay(date) || date}
-      asideNotes={asideNotes}
       asideKicker={asideKicker}
       inset={inset}
     />
@@ -385,18 +382,16 @@ function PremadePage({ schedule, printedOn }: { schedule: PacketSchedule; printe
 
   return (
     <Page size="LETTER" style={styles.page} wrap>
-      {/* The order's own name, under the order's number. The NOTE below is a
-          different fact somebody typed and is kept either way. The kitchen
-          leads, as FileMaker's "*** KITCHEN: DF01 ***" did: it is the first
-          thing a baker checks. */}
+      {/* TWO LINES, as on the tray guides (Mark, 2026-11-29): the small line
+          carries the kitchen and the schedule's own name (a special order's
+          name beside its number), the big one the sheet and the night. The
+          kitchen leads, as FileMaker's "*** KITCHEN: DF01 ***" did: it is the
+          first thing a baker checks. The schedule's NOTE no longer prints
+          (Mark: "remove the line under the sheet titles"); it is still on the
+          schedule's record. */}
       <SheetHeading
-        kicker={`Kitchen ${schedule.kitchenCode}`}
+        kicker={[`Kitchen ${schedule.kitchenCode}`, subtitle].filter(Boolean).join(" · ")}
         title={heading}
-        // ONLY THE SCHEDULE'S OWN NAME under the title — a special order's
-        // name under its number. The schedule's NOTE and every sheet's
-        // explanatory sentence went (Mark, 2026-11-29: "remove the line under
-        // the sheet titles"); the note is still on the schedule's record.
-        notes={[subtitle]}
         date={schedule.date}
       />
       <View style={styles.body}>
@@ -889,7 +884,7 @@ function SheetHeader({
       kicker={`Kitchen ${kitchen.kitchenCode}`}
       title={title}
       date={kitchen.date}
-      asideNotes={[kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null]}
+      asideKicker={kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null}
     />
   );
 }
