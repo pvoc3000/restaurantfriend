@@ -293,13 +293,28 @@ function SheetHeading({
 }
 
 /** The fixed footer: what this sheet is, and the page within the packet. */
-function PacketFooter({ children, guide }: { children: string; guide?: boolean }) {
+function PacketFooter({
+  children,
+  printedOn,
+  guide,
+}: {
+  children: string;
+  /**
+   * The org's day the packet came off the printer. It left the masthead with
+   * the org's name and came back down here (Mark, 2026-11-29: "add the printed
+   * date in the footer"), beside the page count, where it costs no height.
+   */
+  printedOn: string;
+  guide?: boolean;
+}) {
   return (
     <View style={guide ? styles.guideFooter : styles.footer} fixed>
       <Text style={styles.footerText}>{children}</Text>
       <Text
         style={styles.footerText}
-        render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`}
+        render={({ pageNumber, totalPages }) =>
+          `Printed ${printedOn} · Page ${pageNumber} of ${totalPages}`
+        }
       />
     </View>
   );
@@ -338,17 +353,17 @@ export function ProductionPacketPdf({
 
       {want.has("premade")
         ? packet.schedules.map((s) => (
-            <PremadePage key={`p-${s.id}`} schedule={s} />
+            <PremadePage key={`p-${s.id}`} schedule={s} printedOn={packet.printedOn} />
           ))
         : null}
 
       {packet.kitchens.map((k) => (
         <Fragmentish key={k.key}>
-          {want.has("baker") ? <TrayGuidePage kitchen={k} grain="subtype" /> : null}
-          {want.has("fryer") ? <TrayGuidePage kitchen={k} grain="finish" /> : null}
-          {want.has("decorator") ? <TrayGuidePage kitchen={k} grain="item" /> : null}
-          {want.has("donut") ? <DonutSheetPage kitchen={k} /> : null}
-          {want.has("weekly") ? <WeeklySheetPage kitchen={k} /> : null}
+          {want.has("baker") ? <TrayGuidePage kitchen={k} grain="subtype" printedOn={packet.printedOn} /> : null}
+          {want.has("fryer") ? <TrayGuidePage kitchen={k} grain="finish" printedOn={packet.printedOn} /> : null}
+          {want.has("decorator") ? <TrayGuidePage kitchen={k} grain="item" printedOn={packet.printedOn} /> : null}
+          {want.has("donut") ? <DonutSheetPage kitchen={k} printedOn={packet.printedOn} /> : null}
+          {want.has("weekly") ? <WeeklySheetPage kitchen={k} printedOn={packet.printedOn} /> : null}
         </Fragmentish>
       ))}
     </Document>
@@ -363,7 +378,7 @@ function Fragmentish({ children }: { children: React.ReactNode }) {
 
 /* -- the premade schedule: the RECORD --------------------------------------- */
 
-function PremadePage({ schedule }: { schedule: PacketSchedule }) {
+function PremadePage({ schedule, printedOn }: { schedule: PacketSchedule; printedOn: string }) {
   const rolled = rollUp(schedule.lines, "item");
 
   const { heading, subtitle } = premadeSheetTitle(schedule);
@@ -377,7 +392,11 @@ function PremadePage({ schedule }: { schedule: PacketSchedule }) {
       <SheetHeading
         kicker={`Kitchen ${schedule.kitchenCode}`}
         title={heading}
-        notes={[subtitle, schedule.note]}
+        // ONLY THE SCHEDULE'S OWN NAME under the title — a special order's
+        // name under its number. The schedule's NOTE and every sheet's
+        // explanatory sentence went (Mark, 2026-11-29: "remove the line under
+        // the sheet titles"); the note is still on the schedule's record.
+        notes={[subtitle]}
         date={schedule.date}
       />
       <View style={styles.body}>
@@ -400,7 +419,7 @@ function PremadePage({ schedule }: { schedule: PacketSchedule }) {
       )}
       </View>
 
-      <PacketFooter>
+      <PacketFooter printedOn={printedOn}>
         {[
           `${heading}`,
           `Generated${schedule.generatedAt ? ` ${schedule.generatedAt.slice(0, 10)}` : ""}${
@@ -545,18 +564,15 @@ const GUIDE_TITLE: Record<Grain, string> = {
   item: "DECORATING TRAY GUIDE",
 };
 
-const GUIDE_BLURB: Record<Grain, string> = {
-  subtype: "This guide shows the TOTAL number of each type of donut to cut today, including special orders",
-  finish: "This guide shows the TOTAL number of donuts to prepare for decorating, including special orders",
-  item: "This guide shows the TOTAL number of donuts of each kind to decorate today, including special orders",
-};
 
 function TrayGuidePage({
   kitchen,
   grain,
+  printedOn,
 }: {
   kitchen: PacketKitchen;
   grain: Grain;
+  printedOn: string;
 }) {
   const rolled = rollUp(kitchen.lines, grain);
   const total = totalDonuts(kitchen.lines);
@@ -569,7 +585,6 @@ function TrayGuidePage({
       <SheetHeading
         kicker={`Kitchen ${kitchen.kitchenCode}`}
         title={GUIDE_TITLE[grain]}
-        notes={[GUIDE_BLURB[grain]]}
         date={kitchen.date}
         asideNotes={[
           kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null,
@@ -686,7 +701,7 @@ function TrayGuidePage({
       ) : null}
       </View>
 
-      <PacketFooter guide>{`${GUIDE_TITLE[grain]} · Kitchen ${kitchen.kitchenCode}`}</PacketFooter>
+      <PacketFooter guide printedOn={printedOn}>{`${GUIDE_TITLE[grain]} · Kitchen ${kitchen.kitchenCode}`}</PacketFooter>
     </Page>
   );
 }
@@ -715,7 +730,7 @@ function TrayRuler({ total, capacity }: { total: number; capacity: number }) {
 
 /* -- the element sheets ------------------------------------------------------ */
 
-function DonutSheetPage({ kitchen }: { kitchen: PacketKitchen }) {
+function DonutSheetPage({ kitchen, printedOn }: { kitchen: PacketKitchen; printedOn: string }) {
   // Dough only: an element the night needs BATCHES of. The components come out
   // of the same roll-up but belong on the AB and weekly rhythms, which have
   // their own pars.
@@ -725,7 +740,6 @@ function DonutSheetPage({ kitchen }: { kitchen: PacketKitchen }) {
       <SheetHeader
         title="DONUT ELEMENT SHEET"
         kitchen={kitchen}
-        blurb="Dough to make tonight, derived from every schedule this kitchen is filling"
       />
       <View style={styles.body}>
 
@@ -787,20 +801,19 @@ function DonutSheetPage({ kitchen }: { kitchen: PacketKitchen }) {
       ) : null}
       </View>
 
-      <PacketFooter>{`Donut element sheet · Kitchen ${kitchen.kitchenCode}`}</PacketFooter>
+      <PacketFooter printedOn={printedOn}>{`Donut element sheet · Kitchen ${kitchen.kitchenCode}`}</PacketFooter>
     </Page>
   );
 }
 
 /** The AB sheet beside it went with AB itself (Mark, 2026-09-30). */
-function WeeklySheetPage({ kitchen }: { kitchen: PacketKitchen }) {
+function WeeklySheetPage({ kitchen, printedOn }: { kitchen: PacketKitchen; printedOn: string }) {
   const rows: SheetElement[] = kitchen.weekly;
   return (
     <Page size="LETTER" style={styles.page} wrap>
       <SheetHeader
         title="WEEKLY ELEMENT SHEET"
         kitchen={kitchen}
-        blurb="The standing rhythm for this kitchen and this day — stock up to par"
       />
       <View style={styles.body}>
 
@@ -841,7 +854,7 @@ function WeeklySheetPage({ kitchen }: { kitchen: PacketKitchen }) {
       )}
       </View>
 
-      <PacketFooter>{`Weekly element sheet · Kitchen ${kitchen.kitchenCode}`}</PacketFooter>
+      <PacketFooter printedOn={printedOn}>{`Weekly element sheet · Kitchen ${kitchen.kitchenCode}`}</PacketFooter>
     </Page>
   );
 }
@@ -849,17 +862,14 @@ function WeeklySheetPage({ kitchen }: { kitchen: PacketKitchen }) {
 function SheetHeader({
   title,
   kitchen,
-  blurb,
 }: {
   title: string;
   kitchen: PacketKitchen;
-  blurb: string;
 }) {
   return (
     <SheetHeading
       kicker={`Kitchen ${kitchen.kitchenCode}`}
       title={title}
-      notes={[blurb]}
       date={kitchen.date}
       asideNotes={[kitchen.shopCodes.length > 1 ? `For ${kitchen.shopCodes.join(", ")}` : null]}
     />

@@ -448,14 +448,15 @@ function schedLine(
   finish: string | null,
   size: string,
   par: number,
-  tray_number: string | null
+  tray_number: string | null,
+  subtype: string | null = null
 ): ScheduleLine {
   return {
     id: `sched-${n}`,
     item_id: `item-${n}`,
     item_name,
     item_type,
-    subtype: null,
+    subtype,
     finish,
     size,
     tally_box_size: 12,
@@ -491,6 +492,32 @@ export function samplePacket(orgName: string): PacketData {
     note: "Saturday — expect a rush after 10.",
     lines,
   };
+  // A SECOND SHOP OUT OF THE SAME KITCHEN, with real cuts and sizes (Mark,
+  // 2026-11-29: "make the tray guides two pages so I can see what the second
+  // page looks like"). The kitchen's night is both shops' lines, which is what
+  // fills the guides past one page — and it is the true shape of a DF01
+  // Saturday, where DF02's case is baked here too.
+  const df02Lines = [
+    schedLine(11, "Glazed Ring", "Raised", "Glazed", "Regular", 96, "8", "Ring"),
+    schedLine(12, "Chocolate Ring", "Raised", "Chocolate", "Regular", 72, "9", "Ring"),
+    schedLine(14, "Boston Cream", "Raised", "Chocolate", "Regular", 48, "11", "Shell"),
+    schedLine(17, "Maple Bar", "Raised", "Maple", "Regular", 36, "14", "Bar"),
+    schedLine(19, "Cinnamon Twist", "Raised", "Cinnamon Sugar", "Regular", 36, "16", "Twist"),
+    schedLine(20, "Mini Chocolate", "Raised", "Chocolate", "Mini", 96, "17", "Ring"),
+    schedLine(22, "Mini Jelly", "Raised", "Powdered", "Mini", 48, "19", "Shell"),
+    schedLine(23, "Giant Glazed", "Raised", "Glazed", "Giant", 12, "20", "Ring"),
+    schedLine(24, "Sour Cream", "Cake", "Glazed", "Regular", 48, "21", "Ring"),
+    schedLine(25, "Chocolate Cake", "Cake", "Chocolate", "Regular", 48, "22", "Ring"),
+    schedLine(27, "Mini Cake Sprinkle", "Cake", "Sprinkles", "Mini", 48, "24", "Ring"),
+    schedLine(28, "Cruller", "Fritter", "Glazed", "Regular", 24, "25", "Twist"),
+  ];
+  const df02: PacketSchedule = {
+    ...schedule,
+    id: "sample-schedule-df02",
+    sellsCode: "DF02",
+    note: null,
+    lines: df02Lines,
+  };
   const element = (id: string, name: string, shift: string, amount: number, unit: string, sort: number) => ({
     id,
     name,
@@ -507,15 +534,15 @@ export function samplePacket(orgName: string): PacketData {
   return {
     orgName,
     printedOn: "2026-09-25",
-    schedules: [schedule],
+    schedules: [schedule, df02],
     companions: [],
     kitchens: [
       {
         key: "2026-09-26|DF01",
         date: "2026-09-26",
         kitchenCode: "DF01",
-        shopCodes: ["DF01"],
-        lines,
+        shopCodes: ["DF01", "DF02"],
+        lines: [...lines, ...df02Lines],
         demand: [
           { elementId: "e1", name: "Raised Dough", batches: 2, quantity: 70, unit: "lb", unresolved: [] },
           { elementId: "e2", name: "Cake Batter", batches: 1, quantity: 30, unit: "lb", unresolved: [] },

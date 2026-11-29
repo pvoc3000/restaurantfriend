@@ -2309,3 +2309,17 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   still offers no special orders (Mark doesn't print from there).
 - Not verified in a browser: the pane sat on the shared-device lock screen. The
   PDFs were rendered in Node from `/forms`' samples and checked page by page.
+**Later the same day:**
+- **The line under each title went** (Mark: "remove the line under the
+  sheet titles"). That is the schedule's note ("Saturday — expect a rush
+  after 10") and every sheet's explanatory sentence ("This guide shows the
+  TOTAL number…"); `GUIDE_BLURB` was deleted. The schedule's own name still
+  prints under the title: a special order's name under its number. The note is
+  no longer on paper anywhere; it stays on the schedule's record.
+- **The print date came back, in the footer** (Mark: "add the printed date in
+  the footer"): "Printed YYYY-MM-DD · Page N of M" on every packet sheet. The
+  kitchen order sheet keeps As of in its band instead.
+- **`/forms`' packet sample is a two-shop night** (DF02's case baked at DF01,
+  with real cuts and sizes), so each tray guide runs to exactly two pages and
+  the band's "For DF01, DF02" line shows. It is 10 pages: kitchen order ×2,
+  premade ×2, then two pages for each tray guide.
