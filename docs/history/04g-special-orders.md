@@ -6669,3 +6669,13 @@ refunded_by: "CM-10003"` for SO-10222 and false for SO-10137. The screen itself
 was not seen: the browser pane stops at the shared-iPad PIN. SO-10222 itself still needs sorting out:
 Duplicate Order for the new event (the copy takes the new quantities), then
 SO-10222 back to Cancelled (allowed under the lock).
+
+**SO-10222 put back (2026-11-30, a one-off data fix, Mark's request).** Traci
+had already made SO-10268 for the new event (10 / 24 / 12 / 12 / 18 / 12 / 12,
+invoiced) and Mark had moved SO-10222 back to Cancelled. Its five changed
+quantities were set back to what INV-10072 billed (6 Apple, 12 Toast, 6 Choc
+Sprinkles, 6 Vanilla Sprinkles, 6 Strawberry), in one transaction under
+`rf.refunded_order_edit`; the logger wrote the five lines, with no author. The
+event date (2026-12-02) and times were left as they are. **Paid still reads
+$118.64**: 228 does not change how Paid is summed (a memo counts toward it), so
+that is a display question of its own.
