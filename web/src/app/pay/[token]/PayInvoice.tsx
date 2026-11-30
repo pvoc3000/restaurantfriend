@@ -353,8 +353,9 @@ export function PayInvoice({ token }: { token: string }) {
         )}
         <div className="space-y-0.5">
           {(invoice.breakdown
-            ? paperTotals(invoice.breakdown, state.paid, balance)
+            ? paperTotals(invoice.breakdown, state.paid, balance, state.credited ?? 0)
             : [
+                ...((state.credited ?? 0) !== 0 ? [{ label: "Credits", value: -(state.credited ?? 0) }] : []),
                 ...(state.paid !== 0 ? [{ label: "Paid", value: -state.paid }] : []),
                 { label: "Amount due", value: balance, grand: true },
               ]

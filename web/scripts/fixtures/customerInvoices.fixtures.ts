@@ -467,6 +467,17 @@ test("credit memos (218): one Credits line after Tax, never inside Paid; each me
   ok(text.includes("Credits\nCM-10000 (10/31) · Short shipment · order SO-10137 — -$65.10\nCM-10001 (11/1) — -$4.90"), "the email lists each memo");
 });
 
+test("the pay page (229): a memo applied to THIS invoice joins Credits, not Paid", () => {
+  const b = invoiceTotalsBreakdown(knottedDay("o1", "x"), 0);
+  const t = paperTotals(b, 0, 0, 623.5);
+  eq(
+    t.map((x) => `${x.label} ${x.value}`),
+    ["Subtotal 573.5", "Delivery 50", "Credits -623.5", "Amount due 0"],
+    "no Paid line when no money is kept"
+  );
+  eq(paperTotals(b, 100, 523.5).map((x) => x.label).includes("Credits"), false, "credited defaults to none");
+});
+
 test("paperText: the email says what the columns say, in lines", () => {
   const paper = invoicePaper(groupInvoiceLines(knottedWeek, orders));
   const b = invoiceTotalsBreakdown(knottedWeek, 0);

@@ -6708,3 +6708,26 @@ invoice. It only matters on an invoice that has a memo against itself and is
 still open, which none is today. Fixtures: three new cases (SO-10222's shape,
 SO-10152's, and a row with a null memo id); 2,593 pass. Not seen in a browser:
 the pane stops at the shared-iPad PIN.
+
+## 229 — the pay page's Paid is money too (2026-11-30)
+
+Mark: "fix the pay page too." `pay_token_state` (143's body, checked live)
+reported `paid` as `customer_invoice_paid`, every application on the invoice,
+a memo's included. It now returns `paid` as money only and `credited` (memo
+applications on that invoice) beside it; `balance` is unchanged, and it is what
+`claim_pay_token` hands `square-pay` to charge. `customer_invoice_paid` is NOT
+changed: settlement, the paid stamp and the refusals read it, and for them a
+memo does settle the invoice. `pay_by_token` passes the state through.
+
+The page folds `credited` into the invoice's existing **Credits** line
+(`paperTotals` takes it as an optional fourth argument), so a memo against the
+invoice reads as credit alongside any applied from earlier memos, never as
+Paid. Before 229 is applied the field is absent and the page reads as it did.
+One fixture added (2,594 pass).
+
+**Dry run 2026-11-30**, in a transaction that raised: of 51 pay links, none
+changed state or balance; `paid` changed on exactly the 2 with memo credit;
+INV-10072 (SO-10222) reads paid $0.00, credited $118.64.
+
+**Status: 229 WRITTEN, NOT APPLIED** — my apply was refused by the permission
+check, since Mark's go-ahead had been for 228.

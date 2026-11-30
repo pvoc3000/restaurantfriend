@@ -637,7 +637,10 @@ export function paperColumns(rows: Pick<PaperRow, "parts">[]): typeof PAPER_COLU
 export function paperTotals(
   b: Omit<InvoiceTotalsBreakdown, "payments">,
   paid: number,
-  due: number
+  due: number,
+  /** Credit memos applied to THIS invoice (229) — with its credit lines,
+   *  apart from money. */
+  credited = 0
 ): { label: string; value: number; grand?: boolean }[] {
   const lines: { label: string; value: number; grand?: boolean }[] = [
     { label: "Subtotal", value: b.subtotal },
@@ -646,7 +649,7 @@ export function paperTotals(
     { label: "Rush fee", value: b.rush },
     { label: "Tax", value: b.tax },
     { label: "Invoiced earlier", value: -b.prior },
-    { label: "Credits", value: -creditsTotal(b.credits) },
+    { label: "Credits", value: -(creditsTotal(b.credits) + credited) },
     { label: "Paid", value: -paid },
   ];
   return lines

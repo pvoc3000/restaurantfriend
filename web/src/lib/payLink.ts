@@ -31,12 +31,15 @@ export type PayTokenState =
   | { state: "unknown" }
   | { state: "superseded" }
   | { state: "cancelled" }
-  | { state: "paid"; invoice?: InvoiceSnapshot; total?: number; paid?: number }
+  | { state: "paid"; invoice?: InvoiceSnapshot; total?: number; paid?: number; credited?: number }
   | {
       state: "open";
       invoice: InvoiceSnapshot;
       total: number;
+      /** Money received (229). */
       paid: number;
+      /** Credit memos applied to this invoice (229); absent before 229. */
+      credited?: number;
       balance: number;
       /** Null when `orgs.settings.square_payments` is not filled in. */
       square: SquareConfig | null;
