@@ -820,6 +820,93 @@ export function PlanMatrix({
     writePar(rowId, par);
   }
 
+  /**
+   * ONE TRAY'S WEEK AT ONCE — the ⋯ menu's "Use Default Pars" and "Set Default
+   * Pars" (Mark, 2026-11-30): Par Check Mode's per-slot "use default" and
+   * "↑ set default", for every day on the row instead of a tap per day.
+   * Offered whether or not the mode is on, and they ignore its dismissals: the
+   * command names the row, so it is its own answer.
+   */
+  function rowDefaultGaps(days: TraySlot[][]) {
+    return days.flatMap((day, i) =>
+      day.flatMap((slot) => {
+        const suggested = defaultGap(slot, WEEKDAYS[i].iso);
+        return suggested === null ? [] : [{ rowId: slot.rowId, suggested }];
+      })
+    );
+  }
+
+  /** Each slot on the row takes this shop's default — `writePar`, as one tap. */
+  function takeRowDefaults(days: TraySlot[][]) {
+    for (const { rowId, suggested } of rowDefaultGaps(days)) {
+      dismissLanded(rowId);
+      writePar(rowId, suggested);
+    }
+  }
+
+  /**
+   * The row's pars become this shop's defaults, one upsert row per ITEM for the
+   * same reason as `updateAllDefaults`. Only the weekdays the item sits on in
+   * this row are written; its other days keep their defaults. Confirmed, like
+   * the bulk command, because it writes the shop's catalog.
+   */
+  async function setRowDefaults(trayNumber: string, days: TraySlot[][]) {
+    const byItem = new Map<string, (number | null)[]>();
+    days.forEach((day, i) => {
+      for (const slot of day) {
+        // A par already equal to the default has nothing to write; a par with
+        // NO default yet does, which is why this isn't `defaultGap`.
+        if (slot.par === null) continue;
+        if (defaultParFor(defaultPars, slot.itemId, WEEKDAYS[i].iso) === slot.par) continue;
+        byItem.set(
+          slot.itemId,
+          withSlot(byItem.get(slot.itemId) ?? defaultPars[slot.itemId] ?? null, i, slot.par, 7)
+        );
+      }
+    });
+    if (!byItem.size) return;
+    if (
+      !(await confirmDialog({
+        ...splitConfirmMessage(
+          `Set ${locationCode}'s DEFAULT pars from tray ${trayNumber} — ${byItem.size} item${
+            byItem.size === 1 ? "" : "s"
+          }?\n\nThis changes the shop's catalog, not just this plan, and every future plan seeds from it.`
+        ),
+        confirmLabel: "Set defaults",
+      }))
+    ) {
+      return;
+    }
+    run(async (supabase) => {
+      const { data, error } = await supabase
+        .from("production_item_locations")
+        .upsert(
+          [...byItem].map(([item_id, par_by_weekday]) => ({
+            org_id: orgId,
+            item_id,
+            location_id: locationId,
+            par_by_weekday,
+          })),
+          { onConflict: "item_id,location_id" }
+        )
+        .select("id");
+      return error || data?.length !== byItem.size
+        ? error?.message ?? "Those defaults could not be changed."
+        : null;
+    });
+  }
+
+  /** Whether "Set Default Pars" has anything to write on this row. */
+  function rowHasNewDefaults(days: TraySlot[][]) {
+    return days.some((day, i) =>
+      day.some(
+        (slot) =>
+          slot.par !== null &&
+          defaultParFor(defaultPars, slot.itemId, WEEKDAYS[i].iso) !== slot.par
+      )
+    );
+  }
+
   const { dragging, startSlotDrag, chipRef, moveZoneRef, copyZoneRef } = useSlotDrag({
     tableRef,
     onDrop: dropSlot,
@@ -1599,6 +1686,18 @@ export function PlanMatrix({
                             label: "Duplicate",
                             hint: "A new tray carrying the same items and pars",
                             onSelect: () => duplicateTray(tray, row.days),
+                          },
+                          {
+                            label: "Use Default Pars",
+                            hint: `Every day on this tray takes ${locationCode}'s default`,
+                            onSelect: () => takeRowDefaults(row.days),
+                            disabled: rowDefaultGaps(row.days).length === 0,
+                          },
+                          {
+                            label: "Set Default Pars",
+                            hint: `This tray's pars become ${locationCode}'s defaults`,
+                            onSelect: () => void setRowDefaults(row.tray.tray_number, row.days),
+                            disabled: pending || !rowHasNewDefaults(row.days),
                           },
                           {
                             label: "Delete",
