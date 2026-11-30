@@ -389,3 +389,11 @@ manager's questions (assignee, due date, shift, carry-forward). A tablet request
 takes the table's defaults, so it carries forward like the desk's.
 Verified: tsc, eslint, 2,522 fixtures. **NOT exercised in a browser** — the test
 pane sat on the shared-device lock screen, which takes a real person's PIN.
+
+### 2026-11-30 — View the Inventory List
+
+- **A Purchasing tile, after View the Vendor List** (Mark): "View the Inventory
+  List", key `inventory`, opening `/items` (the menu's Inventory). It follows
+  `/items`' row in `lib/pageAccess`, so staff, who may not open it, don't see
+  it. Being in `LANDING_GROUPS`, it is also a choice in the desk Start's
+  actions widget.

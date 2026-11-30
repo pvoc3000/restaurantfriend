@@ -26,6 +26,7 @@ export type TileKey =
   | "recipes"
   | "batch_logs"
   | "vendors"
+  | "inventory"
   | "order_guide"
   | "purchase_orders"
   | "purchase_request"
@@ -84,6 +85,8 @@ export const LANDING_GROUPS: readonly TileGroup[] = [
     label: "Purchasing",
     tiles: [
       { key: "vendors", label: "View the Vendor List", href: "/vendors" },
+      // The catalog's /items, which the menu calls Inventory (Mark, 2026-11-30).
+      { key: "inventory", label: "View the Inventory List", href: "/items" },
       { key: "order_guide", label: "Run the Order Guide", href: "/order-guide" },
       { key: "purchase_orders", label: "View Purchase Orders", href: "/purchase-orders" },
       // Not a door but the command itself (Mark, 2026-09-24): the tile opens
