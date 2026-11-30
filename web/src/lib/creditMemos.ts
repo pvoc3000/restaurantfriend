@@ -67,6 +67,11 @@ export type OrderDelivery = {
   short_decision_note: string | null;
   short_decision_by: string | null;
   short_decision_at: string | null;
+  /** 228: everything the order's invoices billed has been given back by
+   *  memos, so its items, money, date and status are settled. */
+  refunded_in_full: boolean;
+  /** The memos that did it ("CM-10003"), when `refunded_in_full`. */
+  refunded_by: string | null;
 };
 
 /** Actions ▸ Record Short… (Mark, 2026-11-04: the button moved off the Items
@@ -107,6 +112,8 @@ export function normalizeDelivery(raw: unknown): OrderDelivery | null {
     short_decision_note: (r.short_decision_note as string | null) ?? null,
     short_decision_by: (r.short_decision_by as string | null) ?? null,
     short_decision_at: (r.short_decision_at as string | null) ?? null,
+    refunded_in_full: r.refunded_in_full === true,
+    refunded_by: (r.refunded_by as string | null) ?? null,
   };
 }
 

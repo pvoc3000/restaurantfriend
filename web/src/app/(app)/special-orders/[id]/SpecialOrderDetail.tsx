@@ -41,7 +41,7 @@ import { InlineValue } from "@/components/catalog/InlineValue";
 import { READ_ONLY_VALUE } from "@/components/ui/fieldMetrics";
 import { resolveItemPrice } from "@/lib/productionPrice";
 import { type OrderLineRow } from "@/components/specialOrders/OrderLines";
-import { readAllowanceReasons } from "@/lib/creditMemos";
+import { normalizeDelivery, readAllowanceReasons } from "@/lib/creditMemos";
 import { OrderItemsTab } from "@/components/specialOrders/OrderItemsTab";
 import { OrderNumberCell } from "@/components/specialOrders/OrderNumberCell";
 import type { MenuItem } from "@/components/specialOrders/AddOrderLine";
@@ -621,7 +621,15 @@ export async function SpecialOrderDetail({
    */
   const scheduleId = (row.production_schedule_id as string | null) ?? null;
   const scheduled = Boolean(scheduleId);
-  const canEditItems = canWrite && !scheduled;
+
+  /* REFUNDED IN FULL IS SETTLED (228, Mark 2026-11-30, after SO-10222).
+   * Once credit memos have given back everything the order's invoices billed,
+   * the sale is over: its items, money, event date and status (other than
+   * Cancel Order) are refused by the database, and read-only here. Selling it
+   * again is a new order — Duplicate Order. */
+  const delivery = normalizeDelivery(deliveryRaw);
+  const refundedInFull = delivery?.refunded_in_full ?? false;
+  const canEditItems = canWrite && !scheduled && !refundedInFull;
 
   // The schedule's two shops, coerced exactly as `schedule_special_order` does,
   // so the dialog states what the function will actually write.
@@ -1088,6 +1096,13 @@ export async function SpecialOrderDetail({
         </div>
 
         <div className="min-w-0 flex-1 space-y-12">
+          {refundedInFull ? (
+            <p className="text-[13px]">
+              <span className="bg-mark-fill px-1">
+                Refunded in full by {delivery?.refunded_by ?? "a credit memo"}. To sell it again, use Duplicate Order.
+              </span>
+            </p>
+          ) : null}
           {/* ================= INFO — FOUR QUADRANTS ================= */}
           {/* FileMaker's EVENT INFO tab: the facts you set up top, the two
               panes that grow underneath. See `OrderInfoLayout`. */}
@@ -1111,12 +1126,12 @@ export async function SpecialOrderDetail({
                       {kind === "order" ? (
                         <>
                           <Cell table="special_orders" id={id} column="status" kind="pick"
-                                options={STATUS_OPTIONS} value={status} canWrite={canWrite}
+                                options={STATUS_OPTIONS} value={status} canWrite={canWrite && !refundedInFull}
                                 nullable={false} ariaLabel="Status" />
                           {/* The catch-up: the dates have run ahead of the
                               status, and here is the one tap that squares
                               them. Absent when there is nothing to say. */}
-                          <StatusCatchUp id={id} order={row as never} canWrite={canWrite} />
+                          <StatusCatchUp id={id} order={row as never} canWrite={canWrite && !refundedInFull} />
                         </>
                       ) : kind === "standing_order" ? (
                         /* A STANDING ORDER CARRIES THE STATUS ITS DAYS START
@@ -1519,7 +1534,7 @@ export async function SpecialOrderDetail({
                     rushSuggestion={rushSuggestion}
                     shopRates={(rateRows ?? []) as { code: string; tax_rate: number | string | null }[]}
                     isDelivery={row.fulfillment === "delivery"}
-                    canWrite={canWrite}
+                    canWrite={canWrite && !refundedInFull}
                   />
                 </div>
 

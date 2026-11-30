@@ -6611,3 +6611,55 @@ left and "AS OF …" on the right. Nothing in the packet prints the org's name
 now, so `kitchenOrderPages` lost its `orgName` argument, `KitchenOrderPdf` its
 `org` prop, and `PacketData` its `orgName`. `fetchPacketData` no longer queries
 `orgs` on every print.
+
+## 228 — an order refunded in full is settled (2026-11-30)
+
+**What happened, SO-10222.** Invoiced on INV-10072 and paid by pay link
+($118.64) on 2026-11-17; canceled the next day and refunded with Refund… ▸ All,
+which issued CM-10003 (an allowance, Goodwill) and refunded it through Square.
+On 2026-11-30 the customer came back: the order was edited while still
+canceled (event date and seven quantities), un-canceled, re-quoted, and the
+quote approved online. Its Payments then read the pay link, the memo and the
+refund (+118.64, +118.64, −118.64), so Money said **Paid $118.64**. Worse,
+`order_invoice_lines` (read-only probe) would have billed only what was ADDED,
+$82.65, since INV-10072 still billed the original $118.64 by 176's rule.
+
+**Why.** 220 decided that a refund of anything but a short is money given back
+"on a sale that stands": the memo's lines do not correct billing, the earlier
+invoice still bills the order, and the memo counts toward the order's Paid.
+Right for a sale that happened; wrong for one called off and then edited back
+to life on the same record. Every reader of an order's money assumes one record
+is one sale.
+
+**Decided (Mark, "Build A: lock it").** Option A, over B (teach a revived
+order to bill itself again, which would mean reading Paid from invoices on
+every order). Once memos have given back everything the order's sent invoices
+billed (`order_refundable(...).total <= 0` with something billed,
+`special_order_refunded_in_full`), the order's billing is settled:
+
+- BEFORE triggers refuse changes to its items (add, remove, qty, price,
+  taxable), its money columns, its event date, and any status but Cancelled.
+  Notes, contact, item names and notes stay editable.
+- `order_invoice_refusal` (174's live body, one change) refuses invoicing it,
+  because SO-10222 already carries edits made before the lock.
+- `order_delivery` returns `refunded_in_full` and `refunded_by`; the order
+  screen makes Status, the Money block and everything under `canEditItems`
+  read-only, and shows "Refunded in full by CM-10003. To sell it again, use
+  Duplicate Order." above every tab.
+- Escape hatch for a one-off repair: `set local rf.refunded_order_edit = 'on'`.
+
+A partial refund (delivery, rush, an amount, a short) does not lock anything.
+On 2026-11-30 SO-10222 was the only order the rule matches; SO-10137, SO-10152
+and SO-10187 (the other orders with memos) all have something left.
+
+**Dry run 2026-11-30** on the hosted DB, in a transaction that raised instead
+of committing: SO-10222 locked and the three others not; date, item qty, item
+delete, discount, status → order and un-cancel refused with the message; item
+notes, order notes and status → Cancelled allowed; the escape hatch allowed;
+SO-10137's edits allowed; invoicing SO-10222 refused. Nothing left behind.
+`tsc` and eslint clean. The screen change is inert until 228 is applied (it
+reads the new key), so it has not been seen in a browser.
+
+**Status: 228 WRITTEN, NOT APPLIED.** SO-10222 itself still needs sorting out:
+Duplicate Order for the new event (the copy takes the new quantities), then
+SO-10222 back to Cancelled (allowed under the lock).
