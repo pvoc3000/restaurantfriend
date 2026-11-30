@@ -6660,6 +6660,12 @@ SO-10137's edits allowed; invoicing SO-10222 refused. Nothing left behind.
 `tsc` and eslint clean. The screen change is inert until 228 is applied (it
 reads the new key), so it has not been seen in a browser.
 
-**Status: 228 WRITTEN, NOT APPLIED.** SO-10222 itself still needs sorting out:
+**Status: 228 APPLIED 2026-11-30** by Claude at Mark's request (`db query
+--linked -f`, one transaction). Checked afterwards: both triggers present,
+`order_invoice_refusal` and `order_delivery` carry the change, only SO-10222
+reads locked, `special_order_refunded_in_full` not executable by anon, and
+`order_delivery` called as a signed-in owner returns `refunded_in_full: true,
+refunded_by: "CM-10003"` for SO-10222 and false for SO-10137. The screen itself
+was not seen: the browser pane stops at the shared-iPad PIN. SO-10222 itself still needs sorting out:
 Duplicate Order for the new event (the copy takes the new quantities), then
 SO-10222 back to Cancelled (allowed under the lock).
