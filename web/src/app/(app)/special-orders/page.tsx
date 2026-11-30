@@ -14,7 +14,7 @@ import {
   hasViewParams,
   parseSpecialOrderView,
 } from "@/lib/specialOrderView";
-import { orderTotals, readSettings, topUpWindow } from "@/lib/specialOrders";
+import { orderTotals, readSettings, topUpWindow, type MoneyPayment } from "@/lib/specialOrders";
 import { orderRangeBounds } from "@/lib/specialOrderRange";
 import {
   SpecialOrdersList,
@@ -212,7 +212,7 @@ export default async function SpecialOrdersPage({
   const ids = (orders ?? []).map((o) => o.id as string);
 
   const lines = new Map<string, { qty: number | null; unit_price: number | null; taxable: boolean }[]>();
-  const payments = new Map<string, { amount: number | null }[]>();
+  const payments = new Map<string, MoneyPayment[]>();
 
   if (ids.length > 0) {
     // `.order()` before `.range()`, always — without it the pages overlap and
@@ -238,7 +238,7 @@ export default async function SpecialOrdersPage({
     for (let from = 0; ; from += 1000) {
       const { data, error: payError } = await supabase
         .from("order_payments")
-        .select("order_id, amount")
+        .select("order_id, amount, credit_memo_id")
         .in("order_id", ids)
         .order("id")
         .range(from, from + 999);
@@ -247,7 +247,7 @@ export default async function SpecialOrdersPage({
       }
       for (const p of data ?? []) {
         const list = payments.get(p.order_id as string) ?? [];
-        list.push({ amount: p.amount as number });
+        list.push({ amount: p.amount as number, credit_memo_id: (p.credit_memo_id as string | null) ?? null });
         payments.set(p.order_id as string, list);
       }
       if (!data || data.length < 1000) break;

@@ -174,7 +174,7 @@ export async function fetchInvoiceView(
         .in("order_id", orderIds)
         .order("sort", { ascending: true, nullsFirst: false })
         .order("id"),
-      supabase.from("order_payments").select("order_id, amount").in("order_id", orderIds),
+      supabase.from("order_payments").select("order_id, amount, credit_memo_id").in("order_id", orderIds),
     ]);
     const itemsOf = new Map<string, { qty: number | null; unit_price: number | null; taxable: boolean }[]>();
     // 179: mark the lines whose order item is hidden from the customer.
@@ -206,9 +206,9 @@ export async function fetchInvoiceView(
         { qty: l.qty as number, unit_price: l.unit_price as number, taxable: l.taxable as boolean },
       ]);
     }
-    const paysOf = new Map<string, { amount: number | null }[]>();
+    const paysOf = new Map<string, { amount: number | null; credit_memo_id: string | null }[]>();
     for (const row of p ?? []) {
-      paysOf.set(row.order_id as string, [...(paysOf.get(row.order_id as string) ?? []), { amount: row.amount as number }]);
+      paysOf.set(row.order_id as string, [...(paysOf.get(row.order_id as string) ?? []), { amount: row.amount as number, credit_memo_id: (row.credit_memo_id as string | null) ?? null }]);
     }
     for (const row of (o ?? []) as unknown as (InvoiceOrder & Record<string, unknown>)[]) {
       orders.set(row.id, {

@@ -163,6 +163,34 @@ test("balance is total less payments", () => {
   eq(t.balance, 50);
 });
 
+test("a credit memo is CREDITED, not paid (SO-10222: paid, refunded against a memo)", () => {
+  const t = orderTotals({ ...noMoney }, [line(1, 118.64)], [
+    { amount: 118.64 },
+    { amount: 118.64, credit_memo_id: "cm" },
+    { amount: -118.64 },
+  ]);
+  eq(t.paid, 0); //       <- 118.64 when the memo row was summed as money
+  eq(t.credited, 118.64);
+  eq(t.balance, 0); //    the balance is unchanged by the split
+});
+
+test("a SHORT refunded through its memo: paid is the money kept (SO-10152)", () => {
+  const t = orderTotals({ ...noMoney }, [line(1, 164.05)], [
+    { amount: 164.05 },
+    { amount: 19.62, credit_memo_id: "cm" },
+    { amount: -19.62 },
+  ]);
+  eq(t.paid, 144.43);
+  eq(t.credited, 19.62);
+  eq(t.balance, 0);
+});
+
+test("a payment row with no credit_memo_id column is money", () => {
+  const t = orderTotals({ ...noMoney }, [line(1, 100)], [{ amount: 100, credit_memo_id: null }]);
+  eq(t.paid, 100);
+  eq(t.credited, 0);
+});
+
 test("a zero-line order does not divide by zero", () => {
   const t = orderTotals({ ...noMoney, tax_rate: 0.1, discount_rate: 0.5 }, []);
   eq(t.subtotal, 0);

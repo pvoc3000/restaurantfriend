@@ -23,7 +23,6 @@ import { isLineGrouping, type LineGrouping } from "./specialOrderLines";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  addDays,
   businessDaysBefore,
   customerContactName,
   isProductionLine,
@@ -506,7 +505,7 @@ export async function fetchOrderDocData(
         .order("sort", { ascending: true, nullsFirst: false }),
       supabase
         .from("order_payments")
-        .select("order_id, paid_on, amount, payment_type, note")
+        .select("order_id, paid_on, amount, payment_type, note, credit_memo_id")
         .in("order_id", orderIds)
         .order("paid_on", { ascending: true, nullsFirst: false }),
       locationIds.length
@@ -555,6 +554,7 @@ export async function fetchOrderDocData(
       amount: number;
       payment_type: string | null;
       note: string | null;
+      credit_memo_id: string | null;
     }[])
       .filter((p) => p.order_id === row.id)
       .map((p) => ({
@@ -562,6 +562,7 @@ export async function fetchOrderDocData(
         amount: Number(p.amount),
         payment_type: p.payment_type,
         note: p.note,
+        credit_memo_id: p.credit_memo_id ?? null,
       }));
 
     const money: MoneyOrder = {

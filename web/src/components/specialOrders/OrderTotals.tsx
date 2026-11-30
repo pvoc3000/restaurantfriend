@@ -291,6 +291,8 @@ export function OrderTotals({
           <Figure label="Tax" value={totals.tax} hint={`on ${money(totals.taxableSubtotal)} taxable`} />
           <Figure label="Total" value={totals.total} strong />
           <Figure label="Paid" value={totals.paid} />
+          {/* Credit memos apart from money (Mark, 2026-11-30, SO-10222). */}
+          {totals.credited !== 0 ? <Figure label="Credited" value={totals.credited} /> : null}
           <Figure
             label="Balance"
             value={totals.balance}

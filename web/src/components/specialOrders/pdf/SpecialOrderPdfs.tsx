@@ -460,6 +460,9 @@ export function OrderDocumentPdf({
                       {showsPayments ? (
                         <TotalRow label="Payments" value={t.paid ? -t.paid : 0} />
                       ) : null}
+                      {showsPayments && t.credited ? (
+                        <TotalRow label="Credits" value={-t.credited} />
+                      ) : null}
                     </View>
                     <View style={marked ? s.grand : [s.grand, { backgroundColor: "#fff" }]}>
                       <Text style={s.grandLabel}>{kind === "quote" ? "Total quote" : "Total due"}</Text>

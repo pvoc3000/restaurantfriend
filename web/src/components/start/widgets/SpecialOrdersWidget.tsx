@@ -5,6 +5,7 @@ import {
   readSettings,
   type AttentionOrder,
   type CustomerName,
+  type MoneyPayment,
 } from "@/lib/specialOrders";
 import { daysAfter, daysBefore } from "@/lib/today";
 
@@ -33,7 +34,7 @@ type OrderRow = AttentionOrder & {
   kitchen_location_id: string | null;
   customer: CustomerName | null;
   lines: { qty: number | null; unit_price: number | null; taxable: boolean }[];
-  payments: { amount: number | null }[];
+  payments: MoneyPayment[];
 };
 
 async function loadSpecialOrders(
@@ -87,14 +88,14 @@ async function loadSpecialOrders(
   for (let from = 0; ids.length > 0; from += 1000) {
     const { data: page, error: e } = await supabase
       .from("order_payments")
-      .select("order_id, amount")
+      .select("order_id, amount, credit_memo_id")
       .in("order_id", ids)
       .order("id")
       .range(from, from + 999);
     if (e) return { data: null, error: e.message };
     for (const p of page ?? []) {
       const list = payments.get(p.order_id as string) ?? [];
-      list.push({ amount: p.amount as number });
+      list.push({ amount: p.amount as number, credit_memo_id: (p.credit_memo_id as string | null) ?? null });
       payments.set(p.order_id as string, list);
     }
     if (!page || page.length < 1000) break;

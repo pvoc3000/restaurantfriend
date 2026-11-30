@@ -114,11 +114,11 @@ export async function CustomerDetail({
   const ids = orders.map((o) => o.id as string);
 
   const lines = new Map<string, { qty: number | null; unit_price: number | null; taxable: boolean }[]>();
-  const payments = new Map<string, { amount: number | null }[]>();
+  const payments = new Map<string, { amount: number | null; credit_memo_id: string | null }[]>();
   if (ids.length) {
     const [{ data: lineRows }, { data: payRows }] = await Promise.all([
       supabase.from("special_order_items").select("order_id, qty, unit_price, taxable").in("order_id", ids),
-      supabase.from("order_payments").select("order_id, amount").in("order_id", ids),
+      supabase.from("order_payments").select("order_id, amount, credit_memo_id").in("order_id", ids),
     ]);
     for (const l of lineRows ?? []) {
       const list = lines.get(l.order_id as string) ?? [];
@@ -127,7 +127,7 @@ export async function CustomerDetail({
     }
     for (const p of payRows ?? []) {
       const list = payments.get(p.order_id as string) ?? [];
-      list.push({ amount: p.amount as number });
+      list.push({ amount: p.amount as number, credit_memo_id: (p.credit_memo_id as string | null) ?? null });
       payments.set(p.order_id as string, list);
     }
   }

@@ -419,7 +419,15 @@ export type MoneyOrder = {
   ignore_balance?: boolean | null;
 };
 
-export type MoneyPayment = { amount: number | null };
+/**
+ * A row of `order_payments`. A CREDIT MEMO's row (218) carries its
+ * `credit_memo_id`: it is credit, not money, so `orderTotals` counts it in
+ * `credited` rather than `paid` (Mark, 2026-11-30, SO-10222: paid $118.64 by
+ * pay link, refunded $118.64 against CM-10003, and the order read "Paid
+ * $118.64"). A reader that omits the column gets the old sum in `paid`; the
+ * balance is the same either way.
+ */
+export type MoneyPayment = { amount: number | null; credit_memo_id?: string | null };
 
 export type OrderTotals = {
   /** Σ qty × unit price, over every line. */
@@ -432,7 +440,10 @@ export type OrderTotals = {
   rushFee: number;
   tax: number;
   total: number;
+  /** Money: payments less refunds. */
   paid: number;
+  /** Credit memos given against the order (218). */
+  credited: number;
   balance: number;
 };
 
@@ -541,7 +552,8 @@ export function orderTotals(
   const deliveryCharge = cents(n(order.delivery_charge));
   const rushFee = resolveRushFee(order, subtotal, rush);
   const total = cents(subtotal - discount + deliveryCharge + rushFee + tax);
-  const paid = cents(payments.reduce((a, p) => a + n(p.amount), 0));
+  const paid = cents(payments.reduce((a, p) => a + (p.credit_memo_id ? 0 : n(p.amount)), 0));
+  const credited = cents(payments.reduce((a, p) => a + (p.credit_memo_id ? n(p.amount) : 0), 0));
 
   return {
     subtotal,
@@ -552,7 +564,8 @@ export function orderTotals(
     tax,
     total,
     paid,
-    balance: cents(total - paid),
+    credited,
+    balance: cents(total - paid - credited),
   };
 }
 

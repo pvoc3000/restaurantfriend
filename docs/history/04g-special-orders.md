@@ -6679,3 +6679,32 @@ Sprinkles, 6 Vanilla Sprinkles, 6 Strawberry), in one transaction under
 event date (2026-12-02) and times were left as they are. **Paid still reads
 $118.64**: 228 does not change how Paid is summed (a memo counts toward it), so
 that is a display question of its own.
+
+## An order's Paid is money; credit memos are Credited (2026-11-30)
+
+Mark, after SO-10222 still read "Paid $118.64" with $118.64 paid and $118.64
+refunded: "Yes, split it out." Since 218 a memo's application is a row of
+`order_payments` (type "Credit memo"), and `orderTotals` summed every row into
+`paid`, so a memo refunded to the card read as money kept.
+
+`orderTotals` now puts rows with a `credit_memo_id` in a new `credited` and the
+rest in `paid`; `balance = total − paid − credited`, the same figure as before,
+so nothing that reads the balance (the list's "due", the unpaid queue, batch
+pay, the customer page) moves. Every reader of `order_payments` that feeds it
+now selects `credit_memo_id` (the order screen already did): the list, the
+start page widget, the customer page (its "spent" is now money only), the
+invoice picker's orders and the documents. A reader that leaves the column out
+gets the old sum in `paid`, so the type keeps it optional.
+
+On screen: the Money block shows **Credited** under Paid when there is any; the
+order's invoice/receipt PDF adds a **Credits** row under Payments. The
+documents' `{paid}` template value is money only. SO-10222 now reads Paid $0.00
+· Credited $118.64 · Balance $0.00; SO-10152 Paid $144.43 · Credited $19.62;
+SO-10187 Paid $38.81 · Credited $5.51.
+
+**Not changed: the pay page.** Its Paid is `customer_invoice_paid` in the
+database (via `pay_token_state`), which still counts a memo applied to that
+invoice. It only matters on an invoice that has a memo against itself and is
+still open, which none is today. Fixtures: three new cases (SO-10222's shape,
+SO-10152's, and a row with a null memo id); 2,593 pass. Not seen in a browser:
+the pane stops at the shared-iPad PIN.
