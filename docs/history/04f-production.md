@@ -2370,3 +2370,15 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   with "For DF01, DF02" before the page count. No packet sheet prints anything
   under its title now, so `SheetHeading` lost its `notes`/`asideNotes`.
   `TitleBand` keeps them for the kitchen order sheet (the shop name, As of).
+
+### 2026-11-30 — a tray's week takes or sets its defaults in one go
+
+- **The plan's tray ⋯ menu gained "Use Default Pars" and "Set Default Pars"**
+  (Mark: the Par Check Mode options, "but for the week instead of having to
+  click on each day"). Use writes each slot on the row to the shop's default
+  through `writePar`, the same path as one tap. Set upserts
+  `production_item_locations.par_by_weekday` one row per item, writing only the
+  weekdays that item sits on in this tray, and confirms first because it changes
+  the shop's catalog (the bulk "Update DF01 Defaults" already did). Both work
+  outside Par Check Mode and ignore its per-slot dismissals, since choosing the
+  row is the answer. Each is disabled when the row has nothing to change.
