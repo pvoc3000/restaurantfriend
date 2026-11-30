@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAppSession } from "@/lib/session";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { RecordNav } from "@/components/ui/RecordNav";
+import { LeaveOnLocationSwitch } from "@/components/LeaveOnLocationSwitch";
 import { InlineValue } from "@/components/catalog/InlineValue";
 import { READ_ONLY_VALUE } from "@/components/ui/fieldMetrics";
 import { ActiveToggle } from "@/components/catalog/ActiveToggle";
@@ -144,6 +145,9 @@ export async function PlanDetail({
 
   return (
     <div className="space-y-10">
+      {/* A plan is ONE shop's; switching shops while reading it goes back to
+          the list, which then shows the new shop's plans. */}
+      <LeaveOnLocationSwitch workingId={session.activeLocation?.id ?? null} to="/plans" />
       <Breadcrumbs
         trail={trail}
         current={plan.title as string}
