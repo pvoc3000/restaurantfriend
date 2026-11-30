@@ -1460,3 +1460,15 @@ not as questions:
 - **"Last ordered" on the vendor screen** means "this item, at this location,
   from any vendor" — the Inventory semantics — and that is the intended reading.
   It does NOT need a per-vendor-item view.
+
+### 2026-11-30 — a search pauses the guide's filters
+
+- **While the search box has text, Show, Vendors and Ignore Order Days pause**
+  (Mark: "searching for an item using the search bar, but not being able to
+  find it because of the filter options that are set"). The rule the lists
+  already follow (`searchingValues`, `/items`' `ListFilters`): the controls stay
+  as picked, dimmed with `PAUSED`, and the guide is searched as All, every
+  vendor and every day; clearing the box brings them back. The tablet does not
+  lift the day gates, since it has no day-blind mode at all. What is remembered,
+  and the Show counts, still use the picked values. `ui/ControlField` gained an
+  optional `className` for the dimming.

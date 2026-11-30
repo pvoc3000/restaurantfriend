@@ -10,6 +10,7 @@ import { useScrollMemoryKey } from "@/lib/scrollMemory";
 import { useRememberedView } from "@/lib/viewMemory";
 import { useShell } from "@/components/ShellProvider";
 import { ControlField } from "@/components/ui/ControlField";
+import { PAUSED } from "@/components/ui/FilterMenus";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { TextInput } from "@/components/ui/TextInput";
 import { SearchGlyph } from "@/components/ui/SearchGlyph";
@@ -251,6 +252,22 @@ export function OrderGuide({
   // than showing the whole walk and then snapping — see GuideView.term for why
   // this stopped being a trap.
   const [term, setTerm] = useState(initialTerm);
+  /**
+   * WHILE THE SEARCH BOX HAS TEXT THE FILTERS PAUSE (Mark, 2026-11-30: "searching
+   * for an item … but not being able to find it because of the filter options
+   * that are set") — the rule every list follows (`lib/filterMenus`'
+   * `searchingValues`, `/items`' `ListFilters`). Show, Vendors and Ignore Order
+   * Days stay as picked, dimmed (`PAUSED`), and the list is searched as if they
+   * were All, every vendor, and every day — the last except on the tablet,
+   * which has no day-blind mode at all (see `ignoreDays`). They come back the
+   * moment the box is cleared. `filter`, `vendors` and `ignoreDays` are still
+   * what is remembered and what the Show counts are drawn from; the `shown*`
+   * three are what the rows are filtered by.
+   */
+  const searching = term.trim() !== "";
+  const shownFilter: GuideFilter = searching ? "all" : filter;
+  const shownVendors = useMemo(() => (searching ? [] : vendors), [searching, vendors]);
+  const shownIgnoreDays = ignoreDays || (searching && !tablet);
   // Grouping is client-side only — the rows are already loaded, so switching
   // between the walk, an A–Z list and a per-vendor view costs nothing.
   const [grouping, setGrouping] = useState<GuideGrouping>(initialGrouping);
@@ -302,7 +319,8 @@ export function OrderGuide({
    * The grey means "this item has no other source today", which is a claim
    * only a narrowed list is in a position to make.
    */
-  const canExpand = !ignoreDays && (filter === "favorites" || filter === "will_order");
+  const canExpand =
+    !shownIgnoreDays && (shownFilter === "favorites" || shownFilter === "will_order");
 
   /** Changing what the list shows drops the expansions with it. */
   function changeFilter(next: GuideFilter) {
@@ -422,7 +440,13 @@ export function OrderGuide({
     const words = term.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return rows.filter((row) => {
       if (
-        !matchesGuideFilter(row, entries.get(row.vendor_item_id), filter, weekday, ignoreDays)
+        !matchesGuideFilter(
+          row,
+          entries.get(row.vendor_item_id),
+          shownFilter,
+          weekday,
+          shownIgnoreDays
+        )
       )
         return false;
       if (words.length === 0) return true;
@@ -438,7 +462,7 @@ export function OrderGuide({
         .toLowerCase();
       return words.every((w) => haystack.includes(w));
     });
-  }, [rows, entries, term, filter, weekday, ignoreDays]);
+  }, [rows, entries, term, shownFilter, weekday, shownIgnoreDays]);
 
   const vendorOptions = useMemo(
     () => vendorFilterOptions(beforeVendor.map((row) => row.vendor_name), vendors),
@@ -446,8 +470,8 @@ export function OrderGuide({
   );
 
   const visibleRows = useMemo(
-    () => beforeVendor.filter((row) => matchesVendorFilter(row.vendor_name, vendors)),
-    [beforeVendor, vendors]
+    () => beforeVendor.filter((row) => matchesVendorFilter(row.vendor_name, shownVendors)),
+    [beforeVendor, shownVendors]
   );
 
   // Counts on the buttons ignore the search box: they describe the day's work,
@@ -688,7 +712,7 @@ export function OrderGuide({
   // Next favorite aims at the Skipped set — favorites still untouched — not
   // at every empty box, or under All it would stop on every other source.
   const favoritesLeft = visibleRows.filter((row) =>
-    matchesGuideFilter(row, entries.get(row.vendor_item_id), "skipped", weekday, ignoreDays)
+    matchesGuideFilter(row, entries.get(row.vendor_item_id), "skipped", weekday, shownIgnoreDays)
   ).length;
   const sectionCount = sections.filter((section) => section.showHeader).length;
 
@@ -1238,7 +1262,7 @@ export function OrderGuide({
             The captions are VISUAL. Each control keeps its own `ariaLabel`,
             which is longer and better ("Which vendors to walk"), so nothing is
             announced twice. */}
-        <ControlField label="Show">
+        <ControlField label="Show" className={searching ? PAUSED : undefined}>
           {/* A LIST RATHER THAN FOUR TABS (Mark, 2026-09-10), which is the
               conversion `/bills` already made for its Due tabs and is made
               here for that one's reason: this band is the one thing on the
@@ -1299,7 +1323,7 @@ export function OrderGuide({
             Generate POs read every row (`totals` is computed from `rows`), so
             a filtered walk can never quietly produce a partial order or read
             as under a minimum it has met. */}
-        <ControlField label="Vendors">
+        <ControlField label="Vendors" className={searching ? PAUSED : undefined}>
           <PickSet
             options={vendorOptions}
             value={vendors}
@@ -1355,7 +1379,7 @@ export function OrderGuide({
             `ignoreDays`, where the mode rather than the widget is what the
             shell drops. */}
         {!tablet && (
-          <div className="pb-0.5">
+          <div className={`pb-0.5 ${searching ? PAUSED : ""}`}>
             <Checkbox
               size="lg"
               checked={ignoreDays}
@@ -1378,7 +1402,9 @@ export function OrderGuide({
 
       {sections.length === 0 ? (
         <p className="pt-4 text-sm text-muted">
-          {filter === "favorites" || filter === "skipped"
+          {searching
+            ? "No lines match the search."
+            : filter === "favorites" || filter === "skipped"
             ? "No favorites for this day — nothing here has it in the vendor, item, and favorite order days. Switch to All to see everything orderable this day."
             : ignoreDays
               ? "No lines match. Every orderable line is listed — check the search box."
@@ -1841,7 +1867,7 @@ export function OrderGuide({
                         entry={entries.get(row.vendor_item_id)}
                         weekday={weekday}
                         backHref={here}
-                        ignoreDays={ignoreDays}
+                        ignoreDays={shownIgnoreDays}
                         itemPar={item.par_qty}
                         baseUnit={item.base_unit}
                         // Compared against the LINE's own vendor item, not the

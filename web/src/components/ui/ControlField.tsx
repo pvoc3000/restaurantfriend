@@ -29,12 +29,15 @@ import type { ReactNode } from "react";
 export function ControlField({
   label,
   children,
+  className,
 }: {
   label: string;
   children: ReactNode;
+  /** Added to the wrapper — e.g. `PAUSED` while a search box has text. */
+  className?: string;
 }) {
   return (
-    <span className="flex flex-col gap-1">
+    <span className={`flex flex-col gap-1 ${className ?? ""}`}>
       <span className="text-xs uppercase tracking-[0.12em] text-subtle">{label}</span>
       {children}
     </span>
