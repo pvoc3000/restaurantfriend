@@ -337,6 +337,7 @@ export async function PlanDetail({
           // default beside every par that disagrees with it.
           reviewDefaults={rawParams[REVIEW_DEFAULTS_PARAM] === "review"}
           editable={editable}
+          initialSearch={typeof rawParams.q === "string" ? rawParams.q : ""}
         />
     </div>
   );

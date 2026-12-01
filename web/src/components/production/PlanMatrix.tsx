@@ -12,7 +12,8 @@ import { TextInput } from "@/components/ui/TextInput";
 import { Dialog, DIALOG_CANCEL_CLASS, DIALOG_COMMIT_CLASS } from "@/components/ui/Dialog";
 import { RowMenu } from "@/components/ui/RowMenu";
 import { InlineValue } from "@/components/catalog/InlineValue";
-import { READ_ONLY_VALUE } from "@/components/ui/fieldMetrics";
+import { READ_ONLY_VALUE, SEARCH_PEN } from "@/components/ui/fieldMetrics";
+import { SearchGlyph } from "@/components/ui/SearchGlyph";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { BUTTON_CLASS } from "@/components/ui/buttons";
 import {
@@ -108,6 +109,7 @@ export function PlanMatrix({
   reviewDefaults = false,
   editable,
   heading,
+  initialSearch = "",
 }: {
   planId: string;
   orgId: string;
@@ -144,6 +146,8 @@ export function PlanMatrix({
   /** The record's title block — the left of the title row, whose right holds
    *  the Actions menu and Group by. Rendered by the server page. */
   heading: React.ReactNode;
+  /** The search the page opened with — `?q=`, so a found set survives a reload. */
+  initialSearch?: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -309,6 +313,44 @@ export function PlanMatrix({
     items.map((i) => [i.id, { item_type: i.item_type, subtype: i.subtype, finish: i.finish }])
   );
   const matrix = buildMatrix(trays, slots, itemNames, grouping, taxonomy);
+
+  /**
+   * THE SEARCH FILTERS TRAYS AND MARKS ITEMS (Mark, 2026-12-01). A tray none
+   * of whose items match is hidden; a tray that stays shows ALL its chips, with
+   * the matching text filled yellow — so "where is Angry Samoa?" answers with
+   * the trays that hold it and what sits beside it on each day, rather than a
+   * page of two dozen trays to scan for a highlight.
+   *
+   * The trays are filtered BEFORE `buildMatrix`, so the group bands, their
+   * counts and their subtotals are the found set's. `matrix` above stays the
+   * whole plan, because Par Check's count is a claim about the plan.
+   */
+  const [search, setSearch] = useState(initialSearch);
+  const needle = search.trim().toLowerCase();
+  const matches = (name: string) => needle !== "" && name.toLowerCase().includes(needle);
+  const matchingTrays = needle
+    ? new Set(slots.filter((s) => matches(itemNames.get(s.item_id) ?? "")).map((s) => s.tray_id))
+    : null;
+  const shown = matchingTrays
+    ? buildMatrix(
+        trays.filter((t) => matchingTrays.has(t.id)),
+        slots,
+        itemNames,
+        grouping,
+        taxonomy
+      )
+    : matrix;
+
+  // View state in the URL (conventions), written with `replaceState` so a
+  // keystroke does not re-run the server page. Keeps every other param — the
+  // breadcrumb trail and review mode ride there too.
+  function changeSearch(next: string) {
+    setSearch(next);
+    const url = new URL(window.location.href);
+    if (next.trim()) url.searchParams.set("q", next);
+    else url.searchParams.delete("q");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+  }
 
   /** One write, one refresh, one place to report the failure. */
   /**
@@ -1247,6 +1289,28 @@ export function PlanMatrix({
       </div>
 
       <div className="space-y-3">
+      {/* The strip above a table carries its filters (conventions): the
+          search, and how many trays it left. */}
+      {trays.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className={SEARCH_PEN}>
+            <TextInput
+              value={search}
+              onValueChange={changeSearch}
+              fullWidth
+              search
+              aria-label="Search this plan's items"
+              clearLabel="Clear the search"
+              icon={<SearchGlyph />}
+            />
+          </div>
+          {needle ? (
+            <span className="text-[13px] text-muted">
+              {shown.length} of {trays.length} tray{trays.length === 1 ? "" : "s"}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       <div ref={scrollerRef} className="overflow-x-auto">
         {/* `table-fixed` is what makes the widths below actual widths. Without
             it the browser lays the table out by content and a long item name
@@ -1367,7 +1431,7 @@ export function PlanMatrix({
             </tr>
           </thead>
           <tbody>
-            {matrix.map((row) => {
+            {shown.map((row) => {
               const tray = trays.find((t) => t.id === row.tray.id);
               return (
                 <Fragment key={row.tray.id}>
@@ -1493,7 +1557,7 @@ export function PlanMatrix({
                                   editable ? "cursor-grab select-none touch-pan-y" : ""
                                 }`}
                               >
-                                {slot.name}
+                                <Highlighted text={slot.name} needle={needle} />
                               </span>
                               {editable ? (
                                 <button
@@ -1764,13 +1828,21 @@ export function PlanMatrix({
                     aria-label={`Total for ${d.long}`}
                   >
                     {slots
-                      .filter((s) => s.weekday === d.iso)
+                      .filter(
+                        (s) =>
+                          s.weekday === d.iso &&
+                          (!needle || matches(itemNames.get(s.item_id) ?? ""))
+                      )
                       .reduce((n, s) => n + (s.par ?? 0), 0)
                       .toLocaleString()}
                   </td>
                 ))}
+                {/* While searching, the day's total of the MATCHING items only
+                    — "how many Angry Samoa on Saturday" is the question a
+                    search asks, and the other chips on those trays would bury
+                    it. Renamed so the row says which sum it is. */}
                 <td className="h-11 px-1 py-2 text-[11px] uppercase tracking-[0.12em] text-muted">
-                  Total
+                  {needle ? "Found" : "Total"}
                 </td>
               </tr>
             </tfoot>
@@ -1778,6 +1850,9 @@ export function PlanMatrix({
         </table>
       </div>
 
+      {matrix.length > 0 && shown.length === 0 ? (
+        <p className="text-[13px] text-muted">No tray holds “{search.trim()}”.</p>
+      ) : null}
       {matrix.length === 0 ? (
         <p className="text-[13px] text-muted">
           No trays yet. A plan is a display case — add the trays, then put an
@@ -2157,4 +2232,26 @@ export function ItemLink({ id, name }: { id: string; name: string }) {
       {name}
     </Link>
   );
+}
+
+/**
+ * The item name with every occurrence of the search filled yellow — a FILL,
+ * never an ink (`text-mark` on white cannot be read).
+ */
+function Highlighted({ text, needle }: { text: string; needle: string }) {
+  if (!needle) return <>{text}</>;
+  const lower = text.toLowerCase();
+  const parts: React.ReactNode[] = [];
+  let at = 0;
+  for (let hit = lower.indexOf(needle); hit !== -1; hit = lower.indexOf(needle, at)) {
+    if (hit > at) parts.push(text.slice(at, hit));
+    parts.push(
+      <mark key={hit} className="bg-mark-fill text-ink">
+        {text.slice(hit, hit + needle.length)}
+      </mark>
+    );
+    at = hit + needle.length;
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return <>{parts}</>;
 }
