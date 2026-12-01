@@ -3,6 +3,7 @@ import { CalcPad } from "@/components/ui/CalcPad";
 import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
 import { IdleLock } from "@/components/IdleLock";
 import { InactiveLocationGate } from "@/components/InactiveLocationGate";
+import { LeaveOnLocationSwitch } from "@/components/LeaveOnLocationSwitch";
 import { NewDayReturn } from "@/components/NewDayReturn";
 import { PageAccessGate } from "@/components/PageAccessGate";
 import { ScrollMemory } from "@/components/ScrollMemory";
@@ -75,6 +76,9 @@ export default async function AppLayout({
           the time this one's effect runs (effects go child-first, siblings in
           order). */}
       <ScrollMemory locationId={session.activeLocation?.id ?? null} />
+      {/* Renders nothing; a switch of shop on one shop's record (a PO, a
+          plan…) goes back to its list. Which pages: lib/locationScopedRoutes. */}
+      <LeaveOnLocationSwitch workingId={session.activeLocation?.id ?? null} />
       {/* Also renders nothing until a `data-rf-calc` field is focused on a
           touch device — then it IS the keyboard: digits and operators
           together, so `lib/calc` expressions are typeable on an iPad. */}

@@ -122,3 +122,23 @@
    (`lib/nav.ts` — one line) and is **"All"** since 2026-08-27, and the tier-1
    tab wore the working code from this change until the same day, when the
    masthead picker took it back.
+
+### 2026-11-30 — switching shops on one shop's record goes back to its list
+
+- Mark, first on a production plan, then "anytime a user is on any detail page
+  and they change locations, rendering the current page out of scope". One
+  watcher, `components/LeaveOnLocationSwitch.tsx`, rendered by the `(app)`
+  layout; the pages it applies to are `lib/locationScopedRoutes.ts`. When the
+  working shop CHANGES and the URL is `/<list>/<id>…` of a listed screen, it
+  `router.replace`s to the list. It never compares the record's own shop, so a
+  link to another shop's PO, or moving a plan's shop, leaves you in place.
+- **In scope (lists filtered to the working shop):** plans, purchase orders,
+  bills, batch logs, checklists, shift reports, inspection logs, equipment,
+  tasks, maintenance requests.
+- **Deliberately out, from a survey of all 29 detail routes:** org-wide records
+  that re-render for the new shop (items, vendors, vendor items, production
+  items, recipes, elements, tags); `/locations/[id]`; lists where the shop is a
+  filter (special orders, customers, customer invoices, credit memos,
+  employees, pay periods, documents, checklist templates); and production
+  schedules, which name a selling shop and a kitchen and stay relevant
+  switching between the two (Mark agreed to leave them).

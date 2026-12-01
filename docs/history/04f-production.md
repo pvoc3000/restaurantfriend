@@ -2382,10 +2382,5 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   the shop's catalog (the bulk "Update DF01 Defaults" already did). Both work
   outside Par Check Mode and ignore its per-slot dismissals, since choosing the
   row is the answer. Each is disabled when the row has nothing to change.
-- **Switching shops on a plan's record goes back to `/plans`** (Mark: staying
-  "is confusing because it would then be for the wrong location"). New
-  `components/LeaveOnLocationSwitch.tsx`, rendered by `PlanDetail`: it remembers
-  the working location it first saw and `router.replace`s to the list when the
-  masthead switch changes it. It does NOT compare against the plan's own shop,
-  so opening another shop's plan from a link, or moving a plan with its shop
-  field, still stays put.
+- **Switching shops on a plan's record goes back to `/plans`** — since
+  generalised to every shop-scoped record; see `04b-locations.md`, 2026-11-30.
