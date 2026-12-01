@@ -270,9 +270,16 @@ export async function PlanDetail({
                   columns"), from Starts' box to Ends' — so this one search box
                   is wider than `SEARCH_PEN`'s 18rem, on purpose: it lines up
                   with the fields above it rather than with a filter row. */}
-              <Row label="Find" wide>
+              {/* Set off from the record's fields above by FIND_GAP (Mark,
+                  2026-12-01: "add some padding between starts and find") — it
+                  searches the trays, where the rows above describe the plan.
+                  On the label too, so it stays centred on the box. */}
+              <dt className={`${ROW_LABEL} sm:col-start-1`} style={{ paddingTop: FIND_GAP }}>
+                Find
+              </dt>
+              <dd className="min-w-0 sm:col-span-3" style={{ paddingTop: FIND_GAP }}>
                 <PlanSearchField />
-              </Row>
+              </dd>
               <dt
                 className={`${ROW_LABEL} sm:col-start-1 lg:col-start-5 lg:row-span-3 lg:row-start-1 lg:self-start lg:pl-6 lg:leading-9`}
               >
@@ -367,15 +374,22 @@ export async function PlanDetail({
   );
 }
 
-/** Notes' height: three of the block's 36px field rows and the two 12px gaps
- *  between them (`gap-y-3`), so its foot is Find's. */
-const NOTES_HEIGHT = 3 * 36 + 2 * 12;
+/** Extra space above Find, on top of the block's 12px row gap. */
+const FIND_GAP = 12;
+
+/** Notes' height: three of the block's 36px field rows, the two 12px gaps
+ *  between them (`gap-y-3`) and the space above Find, so its foot is Find's. */
+const NOTES_HEIGHT = 3 * 36 + 2 * 12 + FIND_GAP;
 
 const ROW_LABEL = "text-[11px] font-semibold uppercase tracking-[0.12em] text-muted";
 
+/**
+ * One label-and-value pair. Find and Notes write their own `dt`/`dd`, because
+ * each is placed by hand (Find spans Starts and Ends, Notes three rows); the
+ * value spans, never the label — the label column is what lines the block up.
+ */
 function Row({
   label,
-  wide = false,
   second = false,
   children,
 }: {
@@ -386,33 +400,12 @@ function Row({
    * children and went wrong the moment a wide row sat anywhere but last.
    */
   second?: boolean;
-  /**
-   * Run the VALUE to the end of the row (Mark, 2026-09-09, of Notes; Find
-   * since 2026-12-01). From `lg` the end is column four, Notes holding the
-   * last pair.
-   *
-   * At `sm` this `dl` is four tracks — label, value, label, value — so a row
-   * that is alone on its line otherwise stops halfway and leaves the right half
-   * blank. `col-span-3` takes the value across the remaining three. Below `sm`
-   * there are only two tracks and the value is already the last, so the span is
-   * breakpoint-scoped rather than unconditional.
-   *
-   * It is the VALUE that spans, never the label: the label column is what makes
-   * every row in the block line up.
-   */
-  wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <>
-      <dt
-        className={`${ROW_LABEL} ${second ? "sm:pl-6" : ""} ${
-          wide ? "sm:col-start-1" : ""
-        }`}
-      >
-        {label}
-      </dt>
-      <dd className={`min-w-0 ${wide ? "sm:col-span-3" : ""}`}>{children}</dd>
+      <dt className={`${ROW_LABEL} ${second ? "sm:pl-6" : ""}`}>{label}</dt>
+      <dd className="min-w-0">{children}</dd>
     </>
   );
 }
