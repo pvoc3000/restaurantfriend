@@ -12,8 +12,8 @@ import { TextInput } from "@/components/ui/TextInput";
 import { Dialog, DIALOG_CANCEL_CLASS, DIALOG_COMMIT_CLASS } from "@/components/ui/Dialog";
 import { RowMenu } from "@/components/ui/RowMenu";
 import { InlineValue } from "@/components/catalog/InlineValue";
-import { READ_ONLY_VALUE, SEARCH_PEN } from "@/components/ui/fieldMetrics";
-import { SearchGlyph } from "@/components/ui/SearchGlyph";
+import { READ_ONLY_VALUE } from "@/components/ui/fieldMetrics";
+import { usePlanSearch } from "@/components/production/PlanSearch";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { BUTTON_CLASS } from "@/components/ui/buttons";
 import {
@@ -109,7 +109,6 @@ export function PlanMatrix({
   reviewDefaults = false,
   editable,
   heading,
-  initialSearch = "",
 }: {
   planId: string;
   orgId: string;
@@ -146,8 +145,6 @@ export function PlanMatrix({
   /** The record's title block — the left of the title row, whose right holds
    *  the Actions menu and Group by. Rendered by the server page. */
   heading: React.ReactNode;
-  /** The search the page opened with — `?q=`, so a found set survives a reload. */
-  initialSearch?: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -324,8 +321,10 @@ export function PlanMatrix({
    * The trays are filtered BEFORE `buildMatrix`, so the group bands, their
    * counts and their subtotals are the found set's. `matrix` above stays the
    * whole plan, because Par Check's count is a claim about the plan.
+   *
+   * The box itself is `PlanSearchField`, in the record's field block.
    */
-  const [search, setSearch] = useState(initialSearch);
+  const { search } = usePlanSearch();
   const needle = search.trim().toLowerCase();
   const matches = (name: string) => needle !== "" && name.toLowerCase().includes(needle);
   const matchingTrays = needle
@@ -340,17 +339,6 @@ export function PlanMatrix({
         taxonomy
       )
     : matrix;
-
-  // View state in the URL (conventions), written with `replaceState` so a
-  // keystroke does not re-run the server page. Keeps every other param — the
-  // breadcrumb trail and review mode ride there too.
-  function changeSearch(next: string) {
-    setSearch(next);
-    const url = new URL(window.location.href);
-    if (next.trim()) url.searchParams.set("q", next);
-    else url.searchParams.delete("q");
-    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
-  }
 
   /** One write, one refresh, one place to report the failure. */
   /**
@@ -1281,36 +1269,17 @@ export function PlanMatrix({
               ) : null}
             </div>
           ) : null}
-          {/* The grand total, under the picker (Mark, 2026-09-12). */}
+          {/* The grand total, under the picker (Mark, 2026-09-12) — and while
+              a search is on, how many trays it left. */}
           <span className="text-[13px] text-muted">
-            {trays.length} tray{trays.length === 1 ? "" : "s"} on this plan
+            {needle ? `${shown.length} of ` : ""}
+            {trays.length} tray{trays.length === 1 ? "" : "s"}{" "}
+            {needle ? "shown" : "on this plan"}
           </span>
         </div>
       </div>
 
       <div className="space-y-3">
-      {/* The strip above a table carries its filters (conventions): the
-          search, and how many trays it left. */}
-      {trays.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className={SEARCH_PEN}>
-            <TextInput
-              value={search}
-              onValueChange={changeSearch}
-              fullWidth
-              search
-              aria-label="Search this plan's items"
-              clearLabel="Clear the search"
-              icon={<SearchGlyph />}
-            />
-          </div>
-          {needle ? (
-            <span className="text-[13px] text-muted">
-              {shown.length} of {trays.length} tray{trays.length === 1 ? "" : "s"}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
       <div ref={scrollerRef} className="overflow-x-auto">
         {/* `table-fixed` is what makes the widths below actual widths. Without
             it the browser lays the table out by content and a long item name

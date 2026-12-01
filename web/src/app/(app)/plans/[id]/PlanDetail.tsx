@@ -10,6 +10,7 @@ import { ActiveToggle } from "@/components/catalog/ActiveToggle";
 import { BOXED_FIELDS } from "@/components/ui/fieldMetrics";
 import { crumbPath, parseTrail } from "@/lib/breadcrumbs";
 import { PlanMatrix } from "@/components/production/PlanMatrix";
+import { PlanSearchField, PlanSearchProvider } from "@/components/production/PlanSearch";
 import {
   overlappingPlans,
   planMigrationHint,
@@ -143,6 +144,7 @@ export async function PlanDetail({
   const trail = parseTrail(rawParams, { href: "/plans", label: "Plans" });
 
   return (
+    <PlanSearchProvider initialSearch={typeof rawParams.q === "string" ? rawParams.q : ""}>
     <div className="space-y-10">
       <Breadcrumbs
         trail={trail}
@@ -191,7 +193,12 @@ export async function PlanDetail({
               </span>
             </div>
 
-            <dl className="grid max-w-[min(46rem,max(32rem,50%))] grid-cols-[minmax(7rem,auto)_1fr] items-center gap-x-6 gap-y-3 text-[14px] sm:grid-cols-[minmax(7rem,auto)_1fr_minmax(7rem,auto)_1fr]">
+            {/* A THIRD PAIR OF TRACKS FROM `lg` holds Find (Mark, 2026-12-01:
+                "move the search bar into an empty column to the right of the
+                sells at and ends fields"), placed on the first row by hand —
+                auto-placement would fill that row with Starts. Below `lg`, Find
+                takes its turn after Ends. */}
+            <dl className="grid max-w-[min(46rem,max(32rem,50%))] grid-cols-[minmax(7rem,auto)_1fr] items-center gap-x-6 gap-y-3 text-[14px] sm:grid-cols-[minmax(7rem,auto)_1fr_minmax(7rem,auto)_1fr] lg:max-w-[min(66rem,100%)] lg:grid-cols-[minmax(7rem,auto)_1fr_minmax(7rem,auto)_1fr_auto_minmax(13rem,18rem)]">
               {/* ACTIVE FIRST, as on the vendor and inventory records, and the
                   same switch as the list's Active column (Mark, 2026-10-29). It
                   replaces the "Inactive" word that sat beside the title — the
@@ -257,6 +264,14 @@ export async function PlanDetail({
                   <span className={READ_ONLY_VALUE}>{(plan.ends_on as string) ?? "—"}</span>
                 )}
               </Row>
+              <dt
+                className={`${ROW_LABEL} lg:col-start-5 lg:row-start-1 lg:pl-6`}
+              >
+                Find
+              </dt>
+              <dd className="min-w-0 lg:col-start-6 lg:row-start-1">
+                <PlanSearchField />
+              </dd>
               <Row label="Notes" wide>
                 {editable ? (
                   <InlineValue
@@ -337,11 +352,13 @@ export async function PlanDetail({
           // default beside every par that disagrees with it.
           reviewDefaults={rawParams[REVIEW_DEFAULTS_PARAM] === "review"}
           editable={editable}
-          initialSearch={typeof rawParams.q === "string" ? rawParams.q : ""}
         />
     </div>
+    </PlanSearchProvider>
   );
 }
+
+const ROW_LABEL = "text-[11px] font-semibold uppercase tracking-[0.12em] text-muted";
 
 function Row({
   label,
@@ -374,13 +391,13 @@ function Row({
   return (
     <>
       <dt
-        className={`text-[11px] font-semibold uppercase tracking-[0.12em] text-muted ${
-          second ? "sm:pl-6" : ""
+        className={`${ROW_LABEL} ${second ? "sm:pl-6" : ""} ${
+          wide ? "sm:col-start-1" : ""
         }`}
       >
         {label}
       </dt>
-      <dd className={`min-w-0 ${wide ? "sm:col-span-3" : ""}`}>{children}</dd>
+      <dd className={`min-w-0 ${wide ? "sm:col-span-3 lg:col-span-5" : ""}`}>{children}</dd>
     </>
   );
 }
