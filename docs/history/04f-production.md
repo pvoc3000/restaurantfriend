@@ -2399,3 +2399,12 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   made on the list, the shift report and `batchMadeNothing` before anyone
   touched it. It also needed no migration to the four SQL generators.
 - The par's unit is copied as stored, so a par in "QT" prefills "QT".
+- **The prefilled size and unit are gray** (`text-faint`, the empty cell's
+  grey) until something is entered (Mark: "so we don't think they are actual
+  values"). Weighed and turned down the same day: prefilling the count with 0
+  (0 is a recorded answer here, "made nothing", so every batch would read as
+  done and empty); filling the container only AFTER a count is typed (works,
+  but the count means nothing until you can see what it counts); and storing
+  the par's container at creation after rewriting the 1,048 size-only batches
+  to a count of 1 (cleaner data, but it rewrites FileMaker history and four
+  SQL generators for a convenience).

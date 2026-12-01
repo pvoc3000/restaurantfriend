@@ -302,6 +302,11 @@ function Triple({
   const untouched = count === null && size === null && unit === null;
   const defSize = untouched ? row.par_size : null;
   const defUnit = untouched ? row.par_unit : null;
+  // GRAY while they are only the par's (Mark, 2026-11-30: "making the values
+  // gray would be helpful so we don't think they are actual values") —
+  // `text-faint`, the grey an empty cell already wears. On the resting cell
+  // only: open it to type and the value is about to be real.
+  const suggested = "text-faint";
   const sizeCol = `${prefix}_size`;
   const unitCol = `${prefix}_unit`;
   // The defaults, for the one statement that records this amount first.
@@ -361,7 +366,8 @@ function Triple({
           boxed={BOXED_FIELDS}
           table="production_batches" id={row.id} column={sizeCol} onPending={pendWith(sizeCol, defSize)} kind="number"
           alsoUpdate={companions(sizeCol)}
-          value={size ?? defSize} ariaLabel={`${what} size`}
+          value={size ?? defSize}
+          className={defSize !== null ? suggested : ""} ariaLabel={`${what} size`}
         />
       </span>
       {/* A PICKLIST (Mark, 2026-09-16) over the app's own unit vocabulary.
@@ -374,7 +380,8 @@ function Triple({
           table="production_batches" id={row.id} column={unitCol} onPending={pendWith(unitCol, defUnit)}
           kind="pick" options={UNIT_PICK_OPTIONS} allowNew
           alsoUpdate={companions(unitCol)}
-          value={unit ?? defUnit} ariaLabel={`${what} unit`}
+          value={unit ?? defUnit}
+          className={defUnit !== null ? suggested : ""} ariaLabel={`${what} unit`}
         />
       </span>
     </span>
