@@ -196,7 +196,7 @@ export async function PlanDetail({
             {/* A THIRD PAIR OF TRACKS FROM `lg` holds NOTES, three field rows
                 tall so its foot meets Find's (Mark, 2026-12-01 — Find sat here
                 first, then the two swapped). Placed by hand, because
-                auto-placement would fill the first row with Starts. Below
+                auto-placement would put it on the fourth row. Below
                 `lg` the block is two pairs wide again and Notes follows Find
                 at full width. */}
             <dl className="grid max-w-[min(46rem,max(32rem,50%))] grid-cols-[minmax(7rem,auto)_1fr] items-center gap-x-6 gap-y-3 text-[14px] sm:grid-cols-[minmax(7rem,auto)_1fr_minmax(7rem,auto)_1fr] lg:max-w-[min(66rem,100%)] lg:grid-cols-[minmax(7rem,auto)_1fr_minmax(7rem,auto)_1fr_auto_1fr]">
@@ -204,7 +204,7 @@ export async function PlanDetail({
                   same switch as the list's Active column (Mark, 2026-10-29). It
                   replaces the "Inactive" word that sat beside the title — the
                   switch says the state, and read-only it says it in a word.
-                  Paired with Sells at, which took the place of the read-only
+                  Above Sells at, which took the place of the read-only
                   "Made at" signpost (Mark, 2026-10-29) — the seven day columns
                   below say where each day is made. Refreshes the route, so
                   "Also active at this shop" follows it. */}
@@ -221,10 +221,26 @@ export async function PlanDetail({
                   label="Plan active"
                 />
               </Row>
+              {/* STARTS OVER ENDS, the second pair of columns (Mark, 2026-12-01: "putting
+                  starts and ends on top of each other"), with Active, Sells at
+                  and Find stacked in the first. In SOURCE order Active ·
+                  Starts · Sells at · Ends, so the grid's own row-by-row
+                  placement lays them out — no hand placement to keep in step. */}
+              <Row label="Starts" second>
+                {editable ? (
+                  <InlineValue
+                    boxed={BOXED_FIELDS}
+                    table="production_plans" id={id} column="starts_on"
+                    kind="date" nullable={false} value={plan.starts_on as string}
+                  />
+                ) : (
+                  <span className={READ_ONLY_VALUE}>{plan.starts_on as string}</span>
+                )}
+              </Row>
               {/* The shop is CHOSEN from a list — a known vocabulary is never
                   typed. Enumerating over ACTIVE locations only (design rule 3): a
                   closed shop is not one you can plan a menu for. */}
-              <Row label="Sells at" second>
+              <Row label="Sells at">
                 {editable ? (
                   <InlineValue
                     boxed={BOXED_FIELDS}
@@ -243,17 +259,6 @@ export async function PlanDetail({
                   </span>
                 )}
               </Row>
-              <Row label="Starts">
-                {editable ? (
-                  <InlineValue
-                    boxed={BOXED_FIELDS}
-                    table="production_plans" id={id} column="starts_on"
-                    kind="date" nullable={false} value={plan.starts_on as string}
-                  />
-                ) : (
-                  <span className={READ_ONLY_VALUE}>{plan.starts_on as string}</span>
-                )}
-              </Row>
               <Row label="Ends" second>
                 {editable ? (
                   <InlineValue
@@ -265,11 +270,12 @@ export async function PlanDetail({
                   <span className={READ_ONLY_VALUE}>{(plan.ends_on as string) ?? "—"}</span>
                 )}
               </Row>
-              {/* Find sits under Starts, ONE column wide — the width of the
-                  field above it (Mark, 2026-12-01, after trying it across
-                  Starts and Ends). */}
+              {/* Find sits under Sells at, ONE column wide — the width of the
+                  field above it (Mark, 2026-12-01, after trying it across two
+                  columns). */}
               {/* Set off from the record's fields above by FIND_GAP (Mark,
-                  2026-12-01: "add some padding between starts and find") — it
+                  2026-12-01: "add some padding between starts and find", when Starts
+                  was the field above it) — it
                   searches the trays, where the rows above describe the plan.
                   On the label too, so it stays centred on the box. */}
               <dt className={`${ROW_LABEL} sm:col-start-1`} style={{ paddingTop: FIND_GAP }}>
