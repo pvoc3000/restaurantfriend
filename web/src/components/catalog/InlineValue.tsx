@@ -323,6 +323,7 @@ export function InlineValue({
   multiline = false,
   rows = 4,
   resizable = false,
+  restHeight,
   boxed = false,
   readOnly = false,
   disabled = false,
@@ -506,6 +507,14 @@ export function InlineValue({
    *  its corner, at rest and while editing — `ui/HeightGrip`. The height is
    *  remembered per field (`table.column`) in this browser. */
   resizable?: boolean;
+  /**
+   * A FLOOR IN PX for a boxed multiline field, worn at rest AND by the editor's
+   * sizer, so the box does not jump on click. For a note that has to line up
+   * with the fields beside it rather than hold a paragraph's worth — the
+   * production plan's Notes, three field rows tall so its foot meets Find's
+   * (Mark, 2026-12-01). `rows` keeps its own floors; this one wins over them.
+   */
+  restHeight?: number;
   /** Wear a bounding box at rest instead of the dotted underline — see
    *  `INLINE_REST_BOXED`. For a stack of multiline notes, where the quiet cue
    *  leaves the fields indistinguishable from each other. */
@@ -856,7 +865,7 @@ export function InlineValue({
             boxed={boxed}
             multiline
             rows={rows}
-            minHeight={grows ? grownHeight : null}
+            minHeight={grows ? grownHeight : restHeight ?? null}
           />
         <textarea
           autoFocus
@@ -967,7 +976,13 @@ export function InlineValue({
       } ${multiline ? "whitespace-pre-wrap" : ""} ${
         shown === null || shown === "" ? emptyClassName : ""
       } ${className}`}
-      style={grows && grownHeight ? { minHeight: grownHeight } : undefined}
+      style={
+        grows && grownHeight
+          ? { minHeight: grownHeight }
+          : restHeight
+            ? { minHeight: restHeight }
+            : undefined
+      }
     >
       {/* A NON-BREAKING SPACE when there is nothing to show and no placeholder
           to show instead. A caller that passes `placeholder=""` — the recipe

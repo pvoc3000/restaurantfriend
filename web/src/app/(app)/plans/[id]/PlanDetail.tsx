@@ -193,12 +193,13 @@ export async function PlanDetail({
               </span>
             </div>
 
-            {/* A THIRD PAIR OF TRACKS FROM `lg` holds Find (Mark, 2026-12-01:
-                "move the search bar into an empty column to the right of the
-                sells at and ends fields"), placed on the first row by hand —
-                auto-placement would fill that row with Starts. Below `lg`, Find
-                takes its turn after Ends. */}
-            <dl className="grid max-w-[min(46rem,max(32rem,50%))] grid-cols-[minmax(7rem,auto)_1fr] items-center gap-x-6 gap-y-3 text-[14px] sm:grid-cols-[minmax(7rem,auto)_1fr_minmax(7rem,auto)_1fr] lg:max-w-[min(66rem,100%)] lg:grid-cols-[minmax(7rem,auto)_1fr_minmax(7rem,auto)_1fr_auto_minmax(13rem,18rem)]">
+            {/* A THIRD PAIR OF TRACKS FROM `lg` holds NOTES, three field rows
+                tall so its foot meets Find's (Mark, 2026-12-01 — Find sat here
+                first, then the two swapped). Placed by hand, because
+                auto-placement would fill the first row with Starts. Below
+                `lg` the block is two pairs wide again and Notes follows Find
+                at full width. */}
+            <dl className="grid max-w-[min(46rem,max(32rem,50%))] grid-cols-[minmax(7rem,auto)_1fr] items-center gap-x-6 gap-y-3 text-[14px] sm:grid-cols-[minmax(7rem,auto)_1fr_minmax(7rem,auto)_1fr] lg:max-w-[min(66rem,100%)] lg:grid-cols-[minmax(7rem,auto)_1fr_minmax(7rem,auto)_1fr_auto_1fr]">
               {/* ACTIVE FIRST, as on the vendor and inventory records, and the
                   same switch as the list's Active column (Mark, 2026-10-29). It
                   replaces the "Inactive" word that sat beside the title — the
@@ -264,27 +265,34 @@ export async function PlanDetail({
                   <span className={READ_ONLY_VALUE}>{(plan.ends_on as string) ?? "—"}</span>
                 )}
               </Row>
+              {/* Find runs under Starts and Ends, capped at the app's widest
+                  search box (`SEARCH_PEN`'s 18rem). */}
+              <Row label="Find" wide>
+                <div className="max-w-[18rem]">
+                  <PlanSearchField />
+                </div>
+              </Row>
               <dt
-                className={`${ROW_LABEL} lg:col-start-5 lg:row-start-1 lg:pl-6`}
+                className={`${ROW_LABEL} sm:col-start-1 lg:col-start-5 lg:row-span-3 lg:row-start-1 lg:self-start lg:pl-6 lg:leading-9`}
               >
-                Find
+                Notes
               </dt>
-              <dd className="min-w-0 lg:col-start-6 lg:row-start-1">
-                <PlanSearchField />
-              </dd>
-              <Row label="Notes" wide>
+              <dd className="min-w-0 sm:col-span-3 lg:col-span-1 lg:col-start-6 lg:row-span-3 lg:row-start-1 lg:self-stretch">
                 {editable ? (
                   <InlineValue
                     boxed={BOXED_FIELDS}
                     table="production_plans"
                     id={id}
                     column="notes"
+                    multiline
+                    rows={3}
+                    restHeight={NOTES_HEIGHT}
                     value={(plan.notes ?? null) as string | null}
                   />
                 ) : (
                   <span className={READ_ONLY_VALUE}>{(plan.notes as string) ?? "—"}</span>
                 )}
-              </Row>
+              </dd>
             </dl>
 
             {overlaps.length ? (
@@ -358,6 +366,10 @@ export async function PlanDetail({
   );
 }
 
+/** Notes' height: three of the block's 36px field rows and the two 12px gaps
+ *  between them (`gap-y-3`), so its foot is Find's. */
+const NOTES_HEIGHT = 3 * 36 + 2 * 12;
+
 const ROW_LABEL = "text-[11px] font-semibold uppercase tracking-[0.12em] text-muted";
 
 function Row({
@@ -374,7 +386,9 @@ function Row({
    */
   second?: boolean;
   /**
-   * Run the VALUE to the end of the row (Mark, 2026-09-09, of Notes).
+   * Run the VALUE to the end of the row (Mark, 2026-09-09, of Notes; Find
+   * since 2026-12-01). From `lg` the end is column four, Notes holding the
+   * last pair.
    *
    * At `sm` this `dl` is four tracks — label, value, label, value — so a row
    * that is alone on its line otherwise stops halfway and leaves the right half
@@ -397,7 +411,7 @@ function Row({
       >
         {label}
       </dt>
-      <dd className={`min-w-0 ${wide ? "sm:col-span-3 lg:col-span-5" : ""}`}>{children}</dd>
+      <dd className={`min-w-0 ${wide ? "sm:col-span-3" : ""}`}>{children}</dd>
     </>
   );
 }
