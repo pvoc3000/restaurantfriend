@@ -265,12 +265,13 @@ export async function PlanDetail({
                   <span className={READ_ONLY_VALUE}>{(plan.ends_on as string) ?? "—"}</span>
                 )}
               </Row>
-              {/* Find runs under Starts and Ends, capped at the app's widest
-                  search box (`SEARCH_PEN`'s 18rem). */}
+              {/* Find runs under Starts and Ends and fills BOTH columns (Mark,
+                  2026-12-01: "extend the length of the search bar across two
+                  columns"), from Starts' box to Ends' — so this one search box
+                  is wider than `SEARCH_PEN`'s 18rem, on purpose: it lines up
+                  with the fields above it rather than with a filter row. */}
               <Row label="Find" wide>
-                <div className="max-w-[18rem]">
-                  <PlanSearchField />
-                </div>
+                <PlanSearchField />
               </Row>
               <dt
                 className={`${ROW_LABEL} sm:col-start-1 lg:col-start-5 lg:row-span-3 lg:row-start-1 lg:self-start lg:pl-6 lg:leading-9`}
