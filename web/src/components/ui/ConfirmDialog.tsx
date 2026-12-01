@@ -9,6 +9,7 @@ import {
   type ConfirmOutcome,
   type ConfirmRequest,
 } from "@/lib/confirm";
+import { BUTTON_CLASS } from "./buttons";
 import { Checkbox } from "./Checkbox";
 import { Dialog, DIALOG_CANCEL_CLASS, DIALOG_COMMIT_CLASS, DIALOG_DANGER_CLASS } from "./Dialog";
 
@@ -126,6 +127,18 @@ function ConfirmPanel({
               {request.cancelLabel ?? "Cancel"}
             </button>
           )}
+          {/* The third answer, white like every other button: it leaves the
+              question rather than answering it, so it must not look like
+              the commit. */}
+          {request.alternateLabel && !request.notice ? (
+            <button
+              type="button"
+              className={BUTTON_CLASS}
+              onClick={() => onSettle({ ok: false, option: false, alternate: true })}
+            >
+              {request.alternateLabel}
+            </button>
+          ) : null}
           <button
             ref={commit}
             type="button"

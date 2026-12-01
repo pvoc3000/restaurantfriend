@@ -12,7 +12,8 @@ import {
   fetchSignedAttachments,
 } from "@/lib/purchaseOrderQueries";
 import { PurchaseOrderDetail } from "@/components/purchasing/PurchaseOrderDetail";
-import { canEditPage } from "@/lib/pageAccess";
+import { canEditPage, canReachPage } from "@/lib/pageAccess";
+import { billsForOrder } from "@/lib/billFromOrder";
 
 /**
  * The PO detail's whole body. Its own full-screen page (Mark, 2026-07-30);
@@ -72,6 +73,14 @@ export async function PurchaseOrderDetailView({
     id
   );
 
+  // The bills holding this order's lines — only for a role that may open
+  // /bills, since the field is a list of links there.
+  let bills: Awaited<ReturnType<typeof billsForOrder>>["bills"] | string | null = null;
+  if (canReachPage(session.membership.role, "/bills")) {
+    const result = await billsForOrder(supabase, id);
+    bills = result.error ?? result.bills;
+  }
+
   return (
     <div className="space-y-6">
       <Breadcrumbs
@@ -96,6 +105,7 @@ export async function PurchaseOrderDetailView({
           // columns it selects, an empty Paperwork card would read as "no
           // invoice yet" instead of "this isn't wired up at this end yet".
           attachmentError={attachmentError}
+          bills={bills}
           // Built HERE because only the server has `rawParams`, and without
           // `currentQuery` the stamped crumb is a bare href — the receiving
           // screen would then show "112-181120-01 / Receive" and lose the POs

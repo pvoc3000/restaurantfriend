@@ -45,6 +45,14 @@ export type ConfirmRequest = {
    */
   option?: ConfirmOption;
   /**
+   * A second way out that is neither yes nor no — "Open bill" on a confirm
+   * that has just told you the bill already exists (Mark, 2026-12-01: the
+   * warning named the bill and offered only to make another). A white button
+   * between Cancel and the commit. Asked through `confirmDialogWithAlternate`,
+   * never `confirmDialog`, whose boolean would read it as a No.
+   */
+  alternateLabel?: string;
+  /**
    * A NOTICE rather than a question — one button, no Cancel. For an error the
    * reader must see (a write that failed on a screen where the failure line is
    * a scroll away), never for anything that writes. See `alertDialog`.
@@ -59,7 +67,7 @@ export type ConfirmOption = {
 };
 
 /** What the reader answered: the commit, and the option's final state. */
-export type ConfirmOutcome = { ok: boolean; option: boolean };
+export type ConfirmOutcome = { ok: boolean; option: boolean; alternate?: boolean };
 
 export type ConfirmAsk = (request: ConfirmRequest) => Promise<ConfirmOutcome>;
 
@@ -107,6 +115,19 @@ export function confirmDialogWithOption(
   request: ConfirmRequest & { option: ConfirmOption }
 ): Promise<ConfirmOutcome> {
   return ask(request);
+}
+
+/**
+ * The same confirm with a third answer: the commit, the alternate, or neither.
+ * Separate for the same reason `confirmDialogWithOption` is — every
+ * `confirmDialog` caller wants a boolean, and the alternate is not one.
+ */
+export function confirmDialogWithAlternate(
+  request: ConfirmRequest & { alternateLabel: string }
+): Promise<"confirm" | "alternate" | "cancel"> {
+  return ask(request).then((outcome) =>
+    outcome.alternate ? "alternate" : outcome.ok ? "confirm" : "cancel"
+  );
 }
 
 function ask(request: ConfirmRequest): Promise<ConfirmOutcome> {

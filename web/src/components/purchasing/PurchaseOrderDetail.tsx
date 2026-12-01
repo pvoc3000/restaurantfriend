@@ -29,6 +29,7 @@ import {
   billLinesFromOrder,
   billsForOrder,
   createBillFromOrder,
+  type OrderBill,
   headerFromReadings,
 } from "@/lib/billFromOrder";
 import { PoAttachments } from "./PoAttachments";
@@ -47,7 +48,12 @@ import { confirmAndDeletePurchaseOrders } from "./deletePurchaseOrders";
 import { nextDeliveryDate } from "@/lib/poProcessing";
 import { markPurchaseOrdersReceived } from "@/lib/poStatus";
 import { BUTTON_CLASS } from "@/components/ui/buttons";
-import { confirmDialog, confirmDialogWithOption, splitConfirmMessage } from "@/lib/confirm";
+import {
+  confirmDialog,
+  confirmDialogWithAlternate,
+  confirmDialogWithOption,
+  splitConfirmMessage,
+} from "@/lib/confirm";
 
 /**
  * PO detail: what was ordered, what arrived, and the gap between them.
@@ -82,6 +88,7 @@ export function PurchaseOrderDetail({
   processing,
   attachments,
   attachmentError,
+  bills,
   receiveHref,
   canFileBills,
   autoAddItem = false,
@@ -100,6 +107,12 @@ export function PurchaseOrderDetail({
   attachments: SignedAttachment[];
   /** Non-null if the attachments couldn't be read at all — see the page. */
   attachmentError: string | null;
+  /**
+   * The bills holding this order's lines, void ones left out — or null when
+   * this role cannot open /bills, which hides the field rather than offering
+   * links that would be refused. An error string when the read failed.
+   */
+  bills: OrderBill[] | string | null;
   /** Link to the receiving screen, stamped with this page's own trail. Built on
    *  the server, which is the only side that has the search params. */
   receiveHref: string;
@@ -378,7 +391,7 @@ export function PurchaseOrderDetail({
           .map((d) => `${d.document.file_name ?? "a document"} prints purchase order ${d.printed.join(", ")}`)
           .join("; ")}, not ${order.po_number}.`
       : "";
-    const ok = await confirmDialog({
+    const request = {
       ...splitConfirmMessage(
         `Generate a bill from ${order.po_number}?\n\n` +
           `${drafts.length} ${drafts.length === 1 ? "line" : "lines"}, ${money(total)} before charges, ` +
@@ -388,8 +401,27 @@ export function PurchaseOrderDetail({
           already
       ),
       confirmLabel: "Generate bill",
-    });
-    if (!ok) return;
+    };
+    // When the bill exists, the likelier wish is to SEE it (Mark, 2026-12-01:
+    // a misread due date had hidden it from /bills, and this warning was the
+    // only place that knew where it was). Opens the newest; the order's Bills
+    // field lists every one.
+    const newest = existing.bills[existing.bills.length - 1];
+    const answer = newest
+      ? await confirmDialogWithAlternate({
+          ...request,
+          alternateLabel: existing.bills.length === 1 ? "Open bill" : "Open newest bill",
+        })
+      : (await confirmDialog(request))
+        ? "confirm"
+        : "cancel";
+    if (answer === "alternate" && newest) {
+      router.push(
+        withFrom(`/bills/${newest.id}`, { href: `/purchase-orders/${order.id}`, label: order.po_number })
+      );
+      return;
+    }
+    if (answer !== "confirm") return;
     setBusy(true);
     const result = await createBillFromOrder(supabase, {
       orgId,
@@ -1168,6 +1200,53 @@ export function PurchaseOrderDetail({
             <dd>
               <span className={READ_ONLY_VALUE}>{order.sent_via ?? "—"}</span>
             </dd>
+            {/* THE BILL IS REACHABLE FROM ITS ORDER (Mark, 2026-12-01): a bill
+                whose due date was misread as 2024 fell outside /bills' date
+                range, and nothing here said it existed. Each bill names its due
+                date, red when it falls before the bill's own date — which no
+                real terms produce, and which is what a misread year looks like. */}
+            {bills !== null && (
+              <>
+                <dt className="text-[12px] uppercase leading-6 tracking-[0.12em] text-subtle">
+                  {Array.isArray(bills) && bills.length > 1 ? "Bills" : "Bill"}
+                </dt>
+                <dd>
+                  {typeof bills === "string" ? (
+                    <span className={`${READ_ONLY_VALUE} text-accent`}>Could not load: {bills}</span>
+                  ) : bills.length === 0 ? (
+                    <span className={READ_ONLY_VALUE}>—</span>
+                  ) : (
+                    <div className="flex flex-col">
+                      {bills.map((b) => {
+                        const dueBeforeDate =
+                          b.due_date !== null && b.invoice_date !== null && b.due_date < b.invoice_date;
+                        return (
+                          <span key={b.id} className={READ_ONLY_VALUE}>
+                            <Link
+                              href={withFrom(`/bills/${b.id}`, {
+                                href: `/purchase-orders/${order.id}`,
+                                label: order.po_number,
+                              })}
+                              className="text-ink underline decoration-neutral-400 underline-offset-[3px] hover:decoration-neutral-900"
+                            >
+                              {b.invoice_number ?? "No number"}
+                            </Link>
+                            {b.due_date && (
+                              <span
+                                className={`tabular-nums ${dueBeforeDate ? "font-semibold text-accent" : "text-muted"}`}
+                              >
+                                {" "}· due {b.due_date}
+                                {dueBeforeDate ? ", before its date" : ""}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </dd>
+              </>
+            )}
             <dt className="text-[12px] uppercase leading-6 tracking-[0.12em] text-subtle">
               Notes
             </dt>

@@ -132,25 +132,60 @@ export function headerFromReadings(
   return { header, attachmentIds: pages.map((p) => p.id) };
 }
 
-/** The bills already holding lines of this order, void ones excluded. */
+/** A bill holding lines of an order, as the order shows it. */
+export type OrderBill = {
+  id: string;
+  invoice_number: string | null;
+  invoice_date: string | null;
+  due_date: string | null;
+};
+
+/**
+ * The bills already holding lines of this order, void ones excluded, oldest
+ * first. Read by Generate Bill's warning AND by the order's own Bills field
+ * (Mark, 2026-12-01: a bill whose due date was misread as 2024 fell out of
+ * /bills' date range, and nothing on the order said it existed or led to it).
+ */
 export async function billsForOrder(
   supabase: SupabaseClient,
   orderId: string
-): Promise<{ bills: { id: string; invoice_number: string | null }[]; error?: string }> {
+): Promise<{ bills: OrderBill[]; error?: string }> {
   const { data, error } = await supabase
     .from("vendor_bill_lines")
-    .select("bill_id, vendor_bills(invoice_number, status)")
+    .select("bill_id, vendor_bills(invoice_number, invoice_date, due_date, status, created_at)")
     .eq("purchase_order_id", orderId);
   if (error) return { bills: [], error: error.message };
-  const seen = new Map<string, string | null>();
+  const seen = new Map<string, OrderBill & { created_at: string }>();
   for (const row of (data ?? []) as unknown as {
     bill_id: string;
-    vendor_bills: { invoice_number: string | null; status: string } | null;
+    vendor_bills: {
+      invoice_number: string | null;
+      invoice_date: string | null;
+      due_date: string | null;
+      status: string;
+      created_at: string;
+    } | null;
   }[]) {
-    if (row.vendor_bills?.status === "void") continue;
-    seen.set(row.bill_id, row.vendor_bills?.invoice_number ?? null);
+    if (!row.vendor_bills || row.vendor_bills.status === "void") continue;
+    const b = row.vendor_bills;
+    seen.set(row.bill_id, {
+      id: row.bill_id,
+      invoice_number: b.invoice_number,
+      invoice_date: b.invoice_date,
+      due_date: b.due_date,
+      created_at: b.created_at,
+    });
   }
-  return { bills: [...seen].map(([id, invoice_number]) => ({ id, invoice_number })) };
+  return {
+    bills: [...seen.values()]
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((b) => ({
+        id: b.id,
+        invoice_number: b.invoice_number,
+        invoice_date: b.invoice_date,
+        due_date: b.due_date,
+      })),
+  };
 }
 
 /**

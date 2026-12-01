@@ -1077,3 +1077,21 @@
    wrong keeps the band up; there is nowhere to store "keep the bill's" without
    a column. **NOT DRIVEN IN THE PANE** — it was signed out; verified by
    `tsc`, lint, and `headerDifferences.fixtures.ts`.
+
+**A PURCHASE ORDER LEADS TO ITS BILL (Mark, 2026-12-01).** A bill generated from
+a PO had its due date misread as 2024, so it fell outside /bills' date range and
+there was no way to find it. Pressing Generate Bill… again warned that the
+bill existed but only offered to make another one. Two fixes:
+- The PO's field block has a **Bill(s)** row (for roles that may open /bills)
+  listing each non-void bill holding the order's lines: its number as a link,
+  then its due date. **The due date turns red, with ", before its date", when it
+  falls before the bill's own date.** Real payment terms never produce that, and
+  a misread year does. On 2026-12-01 none of the 209 live bills tripped it.
+- Generate Bill…'s confirm, when a bill exists, has a third button, **Open bill**
+  ("Open newest bill" when there are several). That needed a new
+  `confirmDialogWithAlternate` in `lib/confirm` (an `alternateLabel` that
+  `ConfirmDialog` renders as a white button between Cancel and the commit). It
+  is a separate entry point, because a boolean `confirmDialog` would read the
+  third answer as No.
+`billsForOrder` now returns each bill's dates, oldest first, and both features
+read it.
