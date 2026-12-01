@@ -287,6 +287,51 @@ function Triple({
   const unit = prefix === "on_hand" ? row.on_hand_unit : row.yield_unit;
   const what = prefix === "on_hand" ? "On hand" : "Made";
 
+  // THE PAR'S CONTAINER IS THE DEFAULT (Mark, 2026-11-30: "if Banana Ice Cream
+  // par is 8 x 1.5 gal, you would leave the first field blank and fill in
+  // '1.5' and 'gal'"). While nothing of this amount is recorded, the size and
+  // unit cells SHOW the par's, and the first entry in any of the three writes
+  // them along with it, in the same statement — so you type the count and the
+  // container is already there.
+  //
+  // SHOWN, NEVER STORED AT CREATION, and that is the whole design: a size with
+  // no count is a real recorded amount here ("a single 3-gallon tub", 960
+  // batches on 2026-11-30), so a generated batch carrying the par's size would
+  // read as made on the list, the shift report and `batchMadeNothing` before
+  // anyone had touched it.
+  const untouched = count === null && size === null && unit === null;
+  const defSize = untouched ? row.par_size : null;
+  const defUnit = untouched ? row.par_unit : null;
+  const sizeCol = `${prefix}_size`;
+  const unitCol = `${prefix}_unit`;
+  // The defaults, for the one statement that records this amount first.
+  const companions = (skip: string) =>
+    untouched
+      ? (next: string | number | null) =>
+          next === null
+            ? null
+            : Object.fromEntries(
+                [
+                  [sizeCol, defSize],
+                  [unitCol, defUnit],
+                ].filter(([c, v]) => c !== skip && v !== null)
+              )
+      : undefined;
+  // The list above the pane is told about the companions too, and told they
+  // are gone again if the write fails — which `InlineValue` reports by handing
+  // back the cell's own `before`: null for the count, the default for the
+  // other two.
+  const pendWith = (col: string, before: string | number | null) => {
+    const own = pend(col);
+    if (!own || !untouched) return own;
+    return (v: string | number | null) => {
+      const undo = v === before;
+      own(undo ? null : v);
+      if (col !== sizeCol && defSize !== null) pend(sizeCol)?.(undo ? null : defSize);
+      if (col !== unitCol && defUnit !== null) pend(unitCol)?.(undo ? null : defUnit);
+    };
+  };
+
   if (!editable) {
     return (
       <span className={`${READ_ONLY_VALUE} tabular-nums`}>
@@ -305,7 +350,8 @@ function Triple({
       <span className="block w-14 shrink-0">
         <InlineValue
           boxed={BOXED_FIELDS}
-          table="production_batches" id={row.id} column={`${prefix}_count`} onPending={pend(`${prefix}_count`)} kind="number"
+          table="production_batches" id={row.id} column={`${prefix}_count`} onPending={pendWith(`${prefix}_count`, null)} kind="number"
+          alsoUpdate={companions(`${prefix}_count`)}
           value={count} ariaLabel={`${what} count`}
         />
       </span>
@@ -313,8 +359,9 @@ function Triple({
       <span className="block w-16 shrink-0">
         <InlineValue
           boxed={BOXED_FIELDS}
-          table="production_batches" id={row.id} column={`${prefix}_size`} onPending={pend(`${prefix}_size`)} kind="number"
-          value={size} ariaLabel={`${what} size`}
+          table="production_batches" id={row.id} column={sizeCol} onPending={pendWith(sizeCol, defSize)} kind="number"
+          alsoUpdate={companions(sizeCol)}
+          value={size ?? defSize} ariaLabel={`${what} size`}
         />
       </span>
       {/* A PICKLIST (Mark, 2026-09-16) over the app's own unit vocabulary.
@@ -324,9 +371,10 @@ function Triple({
       <span className="block w-24 shrink-0">
         <InlineValue
           boxed={BOXED_FIELDS}
-          table="production_batches" id={row.id} column={`${prefix}_unit`} onPending={pend(`${prefix}_unit`)}
+          table="production_batches" id={row.id} column={unitCol} onPending={pendWith(unitCol, defUnit)}
           kind="pick" options={UNIT_PICK_OPTIONS} allowNew
-          value={unit} ariaLabel={`${what} unit`}
+          alsoUpdate={companions(unitCol)}
+          value={unit ?? defUnit} ariaLabel={`${what} unit`}
         />
       </span>
     </span>

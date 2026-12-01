@@ -2384,3 +2384,18 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   row is the answer. Each is disabled when the row has nothing to change.
 - **Switching shops on a plan's record goes back to `/plans`** — since
   generalised to every shop-scoped record; see `04b-locations.md`, 2026-11-30.
+
+### 2026-11-30 — a batch's On hand and Made start from the par's container
+
+- **The size and unit cells of On hand before and Made show the par's** while
+  that amount is empty (Mark: "if Banana Ice Cream par is 8 x 1.5 gal, you
+  would leave the first field blank and fill in '1.5' and 'gal'"). The count
+  stays blank. The first entry in any of the three cells writes the other two
+  in the same update (`InlineValue.alsoUpdate`), and the list above the pane
+  is told about all three.
+- **Shown, not stored when the batch is created.** A size with no count is a
+  real recorded amount here (960 batches on 2026-11-30, "a single 3-gallon
+  tub"), so writing the par's size into a generated batch would make it read as
+  made on the list, the shift report and `batchMadeNothing` before anyone
+  touched it. It also needed no migration to the four SQL generators.
+- The par's unit is copied as stored, so a par in "QT" prefills "QT".
