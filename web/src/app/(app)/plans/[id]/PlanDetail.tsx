@@ -265,11 +265,9 @@ export async function PlanDetail({
                   <span className={READ_ONLY_VALUE}>{(plan.ends_on as string) ?? "—"}</span>
                 )}
               </Row>
-              {/* Find runs under Starts and Ends and fills BOTH columns (Mark,
-                  2026-12-01: "extend the length of the search bar across two
-                  columns"), from Starts' box to Ends' — so this one search box
-                  is wider than `SEARCH_PEN`'s 18rem, on purpose: it lines up
-                  with the fields above it rather than with a filter row. */}
+              {/* Find sits under Starts, ONE column wide — the width of the
+                  field above it (Mark, 2026-12-01, after trying it across
+                  Starts and Ends). */}
               {/* Set off from the record's fields above by FIND_GAP (Mark,
                   2026-12-01: "add some padding between starts and find") — it
                   searches the trays, where the rows above describe the plan.
@@ -277,7 +275,7 @@ export async function PlanDetail({
               <dt className={`${ROW_LABEL} sm:col-start-1`} style={{ paddingTop: FIND_GAP }}>
                 Find
               </dt>
-              <dd className="min-w-0 sm:col-span-3" style={{ paddingTop: FIND_GAP }}>
+              <dd className="min-w-0" style={{ paddingTop: FIND_GAP }}>
                 <PlanSearchField />
               </dd>
               <dt
@@ -385,7 +383,7 @@ const ROW_LABEL = "text-[11px] font-semibold uppercase tracking-[0.12em] text-mu
 
 /**
  * One label-and-value pair. Find and Notes write their own `dt`/`dd`, because
- * each is placed by hand (Find spans Starts and Ends, Notes three rows); the
+ * each is placed by hand (Find on its own line, Notes three rows); the
  * value spans, never the label — the label column is what lines the block up.
  */
 function Row({
