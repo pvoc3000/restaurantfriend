@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { type PickOption } from "@/components/ui/PickList";
 import { confirmDialog, splitConfirmMessage, alertDialog } from "@/lib/confirm";
-import { recipeHref, type RecipeLink, type RecipeTab } from "@/lib/recipes";
+import { placeBelow, recipeHref, type RecipeLink, type RecipeTab } from "@/lib/recipes";
 import { NewRecipe } from "./NewRecipe";
 import { AddIngredientDialog } from "./AddIngredientDialog";
 import { AddStepDialog } from "./AddStepDialog";
@@ -24,13 +24,16 @@ import {
  * THE RECIPE RECORD'S COMMANDS, AS ONE "ACTIONS" MENU (Mark, 2026-09-12), in the
  * title row where Print sheet stood:
  *
- *   New Recipe… · Duplicate Recipe… · New Version · — · Print Sheet · — ·
- *   Delete Recipe…
+ *   New Recipe… · Duplicate Recipe… · New Version · — · Add Ingredient… ·
+ *   Add Procedure… · — · Print Sheet · — · Delete Recipe…
  *
- * Adding ingredient lines, dividers, spacers and steps is each ROW's ⋯ since
- * 2026-11-03 (the new row goes below it). Add Ingredient… and Add Procedure…
- * stay here only for a version with no lines or no steps, which has no row to
- * open a ⋯ on.
+ * ADD INGREDIENT… AND ADD PROCEDURE… ARE ALWAYS HERE, and add at the END
+ * (Mark, 2026-12-03, building "Royal Icing, Red": the menu row "disappeared and
+ * I had to remember to use the add item option in the ingredient row's more
+ * options menu"). From 2026-11-03 they showed only while the version had no
+ * lines or no steps, so the command vanished the moment it had been used once.
+ * Each ROW's ⋯ still adds directly below that row, and carries dividers and
+ * spacers.
  *
  * DUPLICATE RECIPE… (2026-12-03) asks for a name and an element and makes a
  * new recipe from the version on screen, as its v01 (`DuplicateRecipeDialog`).
@@ -84,13 +87,8 @@ export function RecipeCommandMenu({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // ADD PROCEDURE… moved to each step's ⋯ too (2026-11-03), adding below that
-  // step; a version with NO steps keeps it here, having no step to open one on.
+  // Both adds go below the LAST row; the row ⋯ is for anywhere else.
   const [stepOpen, setStepOpen] = useState(false);
-
-  // ADD INGREDIENT, DIVIDER AND SPACER MOVED to each ingredient row's ⋯
-  // (Mark, 2026-11-03), where they add BELOW that row. Only a version with NO
-  // lines keeps Add Ingredient… here, because it has no row to open a ⋯ on.
   const [lineOpen, setLineOpen] = useState(false);
 
   const [duplicateOpen, setDuplicateOpen] = useState(false);
@@ -143,16 +141,13 @@ export function RecipeCommandMenu({
         disabled: !version,
       });
       items.push({ label: "New Version", onSelect: () => void addVersion(), disabled: !version });
-      if (version && version.lines.length === 0) {
-        items.push({ label: "Add Ingredient…", onSelect: () => setLineOpen(true), separatorBefore: true });
-      }
-      if (version && version.steps.length === 0) {
-        items.push({
-          label: "Add Procedure…",
-          onSelect: () => setStepOpen(true),
-          separatorBefore: version.lines.length !== 0,
-        });
-      }
+      items.push({
+        label: "Add Ingredient…",
+        onSelect: () => setLineOpen(true),
+        disabled: !version,
+        separatorBefore: true,
+      });
+      items.push({ label: "Add Procedure…", onSelect: () => setStepOpen(true), disabled: !version });
     }
     items.push(
       printRow
@@ -217,7 +212,7 @@ export function RecipeCommandMenu({
           versionId={version.id}
           versionLabel={version.version_label}
           elements={elements}
-          placement={{ sort: 10, renumber: [] }}
+          placement={placeBelow(version.lines, version.lines.length - 1)}
           onClose={() => setLineOpen(false)}
           onAdded={() => {
             setLineOpen(false);
@@ -238,7 +233,7 @@ export function RecipeCommandMenu({
           orgId={version.org_id}
           versionId={version.id}
           versionLabel={version.version_label}
-          placement={{ sort: 10, renumber: [] }}
+          placement={placeBelow(version.steps, version.steps.length - 1)}
           onClose={() => setStepOpen(false)}
           onAdded={() => {
             setStepOpen(false);

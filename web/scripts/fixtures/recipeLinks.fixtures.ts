@@ -4,7 +4,7 @@
 // an element's FIRST recipe by name that has a master version. These pin what
 // the confirm says a move will do to both elements' costs.
 
-import { costingRecipe, nextRecipeVersion, recipeJoinNote, recipeMoveNotes, sortBelow, type RecipeLink } from "../../src/lib/recipes";
+import { costingRecipe, nextRecipeVersion, placeBelow, recipeJoinNote, recipeMoveNotes, sortBelow, type RecipeLink } from "../../src/lib/recipes";
 import { test, eq } from "./harness";
 
 const NAMES: Record<string, string> = { glaze: "Chocolate Glaze", cream: "Vanilla Cream", bare: "Sprinkles" };
@@ -144,4 +144,21 @@ test("no room between: renumber in tens, then five past", () => {
 
 test("a null anywhere renumbers, since a null would sort last", () => {
   eq(sortBelow([10, null, 30], 2), { sort: 35, renumber: [10, 20, 30] });
+});
+
+/* placeBelow — the Actions menu adds at the end, the row ⋯ below its row. */
+
+test("an add to an empty list is the first row, at 10", () => {
+  eq(placeBelow([], -1), { sort: 10, renumber: [] });
+});
+
+test("an add at the end goes ten past the last row and moves nothing", () => {
+  const rows = [{ id: "a", sort: 10 }, { id: "b", sort: 20 }];
+  eq(placeBelow(rows, rows.length - 1), { sort: 30, renumber: [] });
+});
+
+test("a renumber lists only the rows whose Sort changes", () => {
+  // 10 and 11 leave no room between them: the list goes to tens first.
+  const rows = [{ id: "a", sort: 10 }, { id: "b", sort: 11 }, { id: "c", sort: 30 }];
+  eq(placeBelow(rows, 0), { sort: 15, renumber: [{ id: "b", sort: 20 }] });
 });

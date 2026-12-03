@@ -718,10 +718,10 @@ export function recipeCostMatrix({
   costColumn: number | null;
 }): CostColumnFigures[] {
   // A version with NO strip at all still has one batch — the amounts on its
-  // lines. 11 of the 493 are like this, and without an implicit base column
-  // they would cost nothing at all and the block would render empty. The
-  // synthesised column is unnamed on purpose: there is no name to show, and
-  // inventing one ("Base") would put a word on the sheet FileMaker never had.
+  // lines. 11 of the 493 are like this. Since 2026-12-03 `scaleColumns`
+  // returns that unnamed base itself; this fallback stays for a caller that
+  // passes columns of its own. Unnamed on purpose: inventing a name ("Base")
+  // would put a word on the sheet FileMaker never had.
   const priced = columns.filter((c) => !c.isPercent);
   const withBase: readonly ScaleColumn[] = priced.length
     ? priced

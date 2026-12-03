@@ -301,7 +301,9 @@ export function BatchRecipe({
             size="sm"
             value={String(shownIndex)}
             onChange={(k) => void pickSize(Number(k), columns[Number(k)]?.label ?? "")}
-            options={columns.map((c, i) => ({ key: String(i), label: c.label }))}
+            // The base is the one column that may be unnamed (`scaleColumns`);
+            // a tab still needs a word.
+            options={columns.map((c, i) => ({ key: String(i), label: c.label || "Base" }))}
           />
         ) : null}
         <Link

@@ -50,6 +50,32 @@ test("a column with no label is dropped, not rendered blank", () => {
   eq(columns.map((c) => c.label), ["x1", "x2"]);
 });
 
+test("a version with no strip still has its base column, unnamed", () => {
+  // New Recipe makes v01 with null strips, and 11 FileMaker versions have
+  // empty ones; the amounts typed on their lines need a column to show in.
+  for (const [labels, multipliers] of [[null, null], [[], []]] as const) {
+    const columns = scaleColumns(labels as string[] | null, multipliers as number[] | null);
+    eq(columns.length, 1, "one column");
+    eq(columns[0].index, 0, "slot 0");
+    eq(columns[0].label, "", "no invented name");
+    eq(columns[0].multiplier, 1, "×1");
+    eq(columns[0].isPercent, false, "not %");
+  }
+});
+
+test("an unnamed base stays when a later slot is named", () => {
+  const columns = scaleColumns(["", "New"], [null as unknown as number, null as unknown as number]);
+  eq(columns.map((c) => [c.index, c.label]), [[0, ""], [1, "New"]]);
+});
+
+test("a base amount shows in the unnamed base column", () => {
+  const [base] = scaleColumns(null, null);
+  eq(
+    columnCell({ qty: 1, unit: "qt", scaleAuto: true, scaleAmounts: null, scaleUnits: null }, base, 1, 0),
+    { qty: 1, unit: "qt" }
+  );
+});
+
 test("the % column is flagged, never treated as a scale", () => {
   const columns = scaleColumns(["2 QT", "6 QT", "%"], [1, 3, 1]);
   eq(columns.map((c) => c.isPercent), [false, false, true]);

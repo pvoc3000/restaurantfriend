@@ -189,6 +189,32 @@ export function sortBelow(
 }
 
 /**
+ * `sortBelow` as a placement for a list of rows: the new row's Sort, and the
+ * rows whose Sort has to change first, by id. Only rows whose number actually
+ * changes are listed, so a renumber writes as little as it can. `rows` are in
+ * the order shown. `index` -1 on an empty list places the first row.
+ *
+ * Shared by the ingredient and procedure rows' ⋯ ("add below this one") and
+ * the Actions menu's adds, which go below the LAST row (2026-12-03).
+ */
+export function placeBelow(
+  rows: readonly { id: string; sort: number | null }[],
+  index: number
+): { sort: number; renumber: { id: string; sort: number }[] } {
+  if (rows.length === 0) return { sort: 10, renumber: [] };
+  const r = sortBelow(rows.map((row) => row.sort), index);
+  return {
+    sort: r.sort,
+    renumber: r.renumber
+      ? rows
+          .map((row, j) => ({ id: row.id, sort: r.renumber![j], was: row.sort }))
+          .filter((w) => w.sort !== w.was)
+          .map(({ id, sort }) => ({ id, sort }))
+      : [],
+  };
+}
+
+/**
  * The number a recipe's next version takes: one past the highest it has, read
  * from `version_sort` AND from the label's leading digits, since FileMaker left
  * some rows with only one of the two ("27a" sorts at 27.1).

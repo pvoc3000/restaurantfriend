@@ -150,17 +150,26 @@ export function scaleColumns(
 ): ScaleColumn[] {
   const l = labels ?? [];
   const m = multipliers ?? [];
-  const width = Math.max(l.length, m.length);
+  // SLOT 0 IS ALWAYS A COLUMN, named or not (Mark, 2026-12-03). It is the
+  // base: its amounts are the lines' own `qty`/`unit`, which every recipe
+  // has. Dropping it when unnamed left a recipe made by New Recipe, and 11
+  // versions from FileMaker (Peanut Butter Cookie, Sugar Cookie…), with no
+  // column to show the amounts that were typed. No version has a blank slot 0
+  // beside named ones (checked 2026-12-03), so no named recipe moves.
+  // ITS LABEL STAYS EMPTY, `recipeCostMatrix`'s reasoning: inventing a name
+  // would put a word on the sheet nobody wrote. So the base is the ONE column
+  // whose label may be "".
+  const width = Math.max(l.length, m.length, 1);
   const out: ScaleColumn[] = [];
   for (let i = 0; i < width; i++) {
-    const label = (l[i] ?? "").trim();
-    if (!label) continue;
+    const stored = (l[i] ?? "").trim();
+    if (!stored && i !== 0) continue;
     out.push({
-      label,
+      label: stored,
       // A blank multiplier is ×1 — FileMaker put the base in slot 0 and left it
       // empty on all 493 versions.
       multiplier: Number.isFinite(Number(m[i])) && Number(m[i]) ? Number(m[i]) : 1,
-      isPercent: label === "%",
+      isPercent: stored === "%",
       index: i,
     });
   }

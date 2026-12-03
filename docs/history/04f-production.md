@@ -2459,3 +2459,34 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
 - **Not checked in a browser** (shared-device lock screen). Typecheck and lint
   pass. The link targets were checked against the live data: on Cinnamon Roll,
   Cinnamon Butter links and Scrap Dough and Expected Labor don't.
+
+### 2026-12-03 — a new recipe's amounts were saved and never shown; Add Ingredient… stays in the menu
+
+- **Found building "Royal Icing, Red"** with New Recipe: Royal Icing 1 qt and
+  Food Coloring, Red 1 drop were both SAVED (`qty`/`unit` on the lines) and
+  neither showed. New Recipe writes v01 with no scale strips, and
+  `scaleColumns` dropped every unnamed slot, so the version had no column to put
+  an amount in: not on the sheet, the batch log or the print. **Every recipe
+  made in the app since New Recipe shipped had this**, as do 11 FileMaker
+  versions with empty strips (the masters of Peanut Butter Cookie, Sugar Cookie,
+  Strawberrylab, Pineapple Caramel Sauce, Shortbread Cookie; Yo La Mango
+  Sorbet's four). Costing never had the problem: `recipeCostMatrix` already
+  invented an unnamed base for them.
+- **Slot 0 is now always a column** (`scaleColumns`), because it is the base:
+  its amounts are the lines' own. Its label stays EMPTY when unnamed (costing's
+  reasoning: inventing a word puts it on the sheet). Checked first: no version
+  has a blank slot 0 beside named slots, so no named recipe's columns move. 3
+  fixtures, which fail on the old rule.
+- **Naming that base** from the sheet's header grows `scale_labels` to one slot,
+  which 036's equal-length check would refuse on its own, so the label editor
+  pads `scale_multipliers` in the same statement (`alsoUpdate`). The batch log's
+  size picker calls an unnamed base "Base", since a tab needs a word. That only
+  shows when a later column is named.
+- **Add Ingredient… and Add Procedure… are always in the Actions menu** and add
+  at the END (Mark: the menu row "disappeared and I had to remember to use the
+  add item option in the ingredient row's more options menu"). Since 2026-11-03
+  they had shown only for a version with no lines or no steps. The row ⋯ still
+  adds below its row. Its placement code was written twice in
+  `RecipeVersionSheet` and is now `placeBelow` in `lib/recipes`, used by all
+  three (3 fixtures).
+- **Not checked in a browser** (shared-device lock screen).

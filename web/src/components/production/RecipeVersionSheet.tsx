@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { moveInOrder, renumber, useRowDrag, type DropTarget } from "@/lib/rowDrag";
 import { createClient } from "@/lib/supabase/client";
 import { PickList, type PickOption } from "@/components/ui/PickList";
-import { ingredientChoice, ingredientUpdate, sortBelow } from "@/lib/recipes";
+import { ingredientChoice, ingredientUpdate, placeBelow } from "@/lib/recipes";
 import { InlineValue } from "@/components/catalog/InlineValue";
 import { READ_ONLY_VALUE } from "@/components/ui/fieldMetrics";
 import { useExactViewportHeight } from "@/lib/tableHead";
@@ -284,18 +284,7 @@ export function RecipeVersionSheet({
   // in tens first when the gap is gone; only lines whose number changes are
   // written.
   const [addAt, setAddAt] = useState<LinePlacement | null>(null);
-  function placementBelow(i: number): LinePlacement {
-    const r = sortBelow(lines.map((l) => l.sort), i);
-    return {
-      sort: r.sort,
-      renumber: r.renumber
-        ? lines
-            .map((l, j) => ({ id: l.id, sort: r.renumber![j], was: l.sort }))
-            .filter((w) => w.sort !== w.was)
-            .map(({ id, sort }) => ({ id, sort }))
-        : [],
-    };
-  }
+  const placementBelow = (i: number): LinePlacement => placeBelow(lines, i);
   async function addSeparatorBelow(i: number, kind: "divider" | "spacer") {
     setDragError(null);
     const failed = await insertLine(supabase, placementBelow(i), {
@@ -573,18 +562,7 @@ export function RecipeVersionSheet({
   // tab's reason: the order IS the procedure.
   const [stepAddAt, setStepAddAt] = useState<LinePlacement | null>(null);
   const [stepError, setStepError] = useState<string | null>(null);
-  function stepPlacementBelow(i: number): LinePlacement {
-    const r = sortBelow(version.steps.map((st) => st.sort), i);
-    return {
-      sort: r.sort,
-      renumber: r.renumber
-        ? version.steps
-            .map((st, j) => ({ id: st.id, sort: r.renumber![j], was: st.sort }))
-            .filter((w) => w.sort !== w.was)
-            .map(({ id, sort }) => ({ id, sort }))
-        : [],
-    };
-  }
+  const stepPlacementBelow = (i: number): LinePlacement => placeBelow(version.steps, i);
   async function deleteStep(i: number, id: string) {
     const ok = await confirmDialog({
       title: `Delete step ${i + 1} from v${version.version_label}?`,
@@ -872,6 +850,15 @@ function ScaleHeader({
           arrayIndex={column.index}
           arrayStrip={version.scale_labels}
           arrayWidth={Math.max(width, column.index + 1)}
+          // 036 refuses a version whose two strips differ in length, and a
+          // version with no strip at all shows its base unnamed
+          // (`scaleColumns`). Naming that base grows the labels to one slot,
+          // so the multipliers grow with them, in the same statement.
+          alsoUpdate={() =>
+            (version.scale_multipliers?.length ?? 0) < Math.max(width, column.index + 1)
+              ? { scale_multipliers: padTo(version.scale_multipliers, Math.max(width, column.index + 1)) }
+              : null
+          }
         />
       ) : (
         <span className={`${READ_ONLY_VALUE} font-semibold uppercase tracking-[0.06em]`}>
