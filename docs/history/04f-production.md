@@ -2490,3 +2490,13 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   `RecipeVersionSheet` and is now `placeBelow` in `lib/recipes`, used by all
   three (3 fixtures).
 - **Not checked in a browser** (shared-device lock screen).
+
+### 2026-12-03 — a + beside the Ingredients and Procedure headings
+
+- **Mark: "can we try adding a small '+' button to the right of the
+  'ingredients' table name to add an ingredient?"** The + opens Add Ingredient…
+  and adds at the END, like the Actions menu's row (`placeBelow`). It wears
+  `HEADER_GLYPH_BUTTON`, the add-a-column +'s dress, so the table has one kind
+  of +. Editors only.
+- **Procedure got the same +** (Add step), so the two tabs don't differ.
+- Not checked in a browser (shared-device lock screen). Typecheck and lint pass.

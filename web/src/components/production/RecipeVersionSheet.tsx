@@ -156,7 +156,8 @@ const W_MENU = 60;
    most of it, so a press on the + resized the column instead (2026-11-03). */
 const W_SPARE = 44;
 
-/* The header's glyph buttons — each batch size's ⋯ and the + — dressed alike:
+/* The glyph buttons — each batch size's ⋯, the add-a-column +, and the add +
+   beside the Ingredients and Procedure headings — dressed alike:
    a bare glyph at rest, a black 1px edge with a 2px hard shadow on hover
    (`mac-small`'s size, the Mac look's raised control), and on press the
    shadow closes as the button drops into it. The border is there at rest,
@@ -695,10 +696,27 @@ export function RecipeVersionSheet({
         <div ref={dragBody} className="min-h-0 flex-1">
         <DataTable
           // Ingredients only — a divider or spacer is not one more of them.
+          // THE + BESIDE THE HEADING adds at the END (Mark, 2026-12-03: "a small
+          // '+' button to the right of the 'ingredients' table name"), the
+          // Actions menu's Add Ingredient… one reach away. A row's ⋯ still adds
+          // below that row.
           leading={
-            <SectionHeading count={version.lines.filter((l) => l.kind === "ingredient").length}>
-              Ingredients
-            </SectionHeading>
+            <span className="flex items-center gap-2">
+              <SectionHeading count={version.lines.filter((l) => l.kind === "ingredient").length}>
+                Ingredients
+              </SectionHeading>
+              {editable ? (
+                <button
+                  type="button"
+                  aria-label="Add ingredient"
+                  title="Add ingredient"
+                  onClick={() => setAddAt(placementBelow(lines.length - 1))}
+                  className={HEADER_GLYPH_BUTTON}
+                >
+                  +
+                </button>
+              ) : null}
+            </span>
           }
           columnChooser
           rows={rows}
@@ -759,9 +777,8 @@ export function RecipeVersionSheet({
             )
           : null}
 
-        {/* No add row here: each row's ⋯ adds an ingredient, divider or spacer
-            BELOW it (2026-11-03). Only a version with no lines keeps Add
-            Ingredient… in the record's Actions menu (`RecipeCommandMenu`). */}
+        {/* No add row here: the + beside the heading adds at the end, and each
+            row's ⋯ adds an ingredient, divider or spacer BELOW it. */}
       </section>
       ) : null}
 
@@ -775,7 +792,23 @@ export function RecipeVersionSheet({
             frame. */}
         <div className="min-h-0 flex-1">
         <DataTable
-          leading={<SectionHeading count={version.steps.length}>Procedure</SectionHeading>}
+          // The same + as Ingredients', adding a step at the end.
+          leading={
+            <span className="flex items-center gap-2">
+              <SectionHeading count={version.steps.length}>Procedure</SectionHeading>
+              {editable ? (
+                <button
+                  type="button"
+                  aria-label="Add step"
+                  title="Add step"
+                  onClick={() => setStepAddAt(stepPlacementBelow(version.steps.length - 1))}
+                  className={HEADER_GLYPH_BUTTON}
+                >
+                  +
+                </button>
+              ) : null}
+            </span>
+          }
           columnChooser
           rows={version.steps}
           columns={stepColumns}
