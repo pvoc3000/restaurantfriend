@@ -106,6 +106,7 @@ export function BatchLogItems({
   versionsByElement,
   scaleLabelsByVersion = {},
   locationId,
+  logId,
   editable,
   touch = false,
   filterExtra,
@@ -120,6 +121,8 @@ export function BatchLogItems({
   /** Each recipe version's batch sizes, for the Scale picker. */
   scaleLabelsByVersion?: Record<string, string[]>;
   locationId: string;
+  /** The log these batches are on — where Add to batch log adds. */
+  logId: string;
   editable: boolean;
   /** The tablet shell — see `BatchItemsTable`'s prop of the same name. */
   touch?: boolean;
@@ -480,6 +483,20 @@ export function BatchLogItems({
                   size={touch ? "lg" : "md"}
                   scaleLabel={selected.scale_label}
                   batchId={selected.id}
+                  log={
+                    editable
+                      ? {
+                          orgId,
+                          logId,
+                          locationId,
+                          batches: Object.values(fields).map((f) => ({
+                            id: f.id,
+                            elementId: f.element_id,
+                          })),
+                          onOpen: setPicked,
+                        }
+                      : null
+                  }
                 />
               </div>
             )}

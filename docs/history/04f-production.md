@@ -2500,3 +2500,31 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   of +. Editors only.
 - **Procedure got the same +** (Add step), so the two tabs don't differ.
 - Not checked in a browser (shared-device lock screen). Typecheck and lint pass.
+
+### 2026-12-03 — "Add to batch log" for an ingredient made from its own recipe
+
+- **Mark chose this over an expand** ("would it be better to place a 'add to
+  batch log' button next to the name instead"): an expand would have shown
+  Royal Icing's ingredients scaled inside "Royal Icing, Red"'s recipe tab. A
+  real batch is a row somebody makes and checks off, with Made, On hand, its own
+  recipe and procedure tabs and a place in the batch history.
+- **On a batch's Ingredients tab, beside a linked ingredient** (one with a
+  recipe of its own), editors see **Add to batch log**. It adds a batch of that
+  element to the same log (TO-DO, operator = you, the element's master) and
+  selects it. Once the log has a batch of that element the button reads **On
+  this log** and selects that one instead. That is Mark's rule for red, green
+  and yellow on one log each needing Royal Icing: one bowl, sized by the baker,
+  not three. Staff may write batch logs, so it works for every role there.
+- **The size is chosen** (`batchSizeFor`, 5 fixtures on Royal Icing's real
+  strip): the smallest of the recipe's sizes whose Expected Yield covers this
+  line's amount at the size on screen, converting units of one kind (4 cups
+  → 1 qt); the largest when none covers. Left unsized when the recipe has no
+  Expected Yield (Cinnamon Butter, Simple Syrup), the line has no amount, or the
+  units are of different kinds (oz against qt). "Royal Icing, Red" asks for
+  1 qt, so it gets "1.5 QT" (0.75 qt doesn't cover it).
+- **`insertBatch` (`batchWrites.ts`) is the one insert** both this and Add
+  Batch… (`NewBatch`) use, so the two cannot drift.
+- **Not done:** summing what several batches on a log need from one base
+  (red + green + yellow), which is generation's job and the bigger project.
+- **Not checked in a browser** (shared-device lock screen). Typecheck, lint and
+  2,610 fixtures pass.

@@ -8,7 +8,9 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { TabPicker } from "@/components/ui/TabPicker";
 import { columnCell, formatCell, scaleColumns, type ScaleColumn } from "@/lib/production";
-import { costingRecipe, recipeHref } from "@/lib/recipes";
+import { batchSizeFor, costingRecipe, recipeHref } from "@/lib/recipes";
+import { SMALL_BUTTON_CLASS } from "@/components/ui/buttons";
+import { insertBatch } from "./batchWrites";
 
 type Line = {
   id: string;
@@ -41,8 +43,38 @@ type Loaded = {
    * Green") links to it, so the baker can make that part without leaving the
    * batch log to go looking. The recipe is the one the element is COSTED from
    * (`costingRecipe`: first by name with a master), opened on its master.
+   * Its master's strips and lines come too, for Add to batch log's size
+   * (`batchSizeFor`).
    */
-  made: Record<string, string>;
+  made: Record<string, MadeRecipe>;
+};
+
+type MadeRecipe = {
+  recipeId: string;
+  scale_labels: string[] | null;
+  scale_multipliers: number[] | null;
+  lines: {
+    label: string | null;
+    qty: number | null;
+    unit: string | null;
+    scaleAuto: boolean;
+    scaleAmounts: (number | null)[] | null;
+    scaleUnits: (string | null)[] | null;
+  }[];
+};
+
+/**
+ * THE LOG THIS BATCH IS ON, for "Add to batch log" (Mark, 2026-12-03). Passed
+ * only to someone who may add batches; without it the recipe reads as before.
+ */
+export type BatchRecipeLog = {
+  orgId: string;
+  logId: string;
+  locationId: string;
+  /** Every batch on the log, for "On this log". */
+  batches: { id: string; elementId: string | null }[];
+  /** Select a batch in the log's pane. */
+  onOpen: (batchId: string) => void;
 };
 
 /**
@@ -79,6 +111,7 @@ export function BatchRecipe({
   size = "md",
   scaleLabel = null,
   batchId = null,
+  log = null,
 }: {
   /** The batch's version, or the element's master. Null when the element has no
    *  recipe at all — which is legitimate: generation warns about it and makes
@@ -107,6 +140,7 @@ export function BatchRecipe({
    * reader with no batch — the picker is local to the tab.
    */
   batchId?: string | null;
+  log?: BatchRecipeLog | null;
 }) {
   const body = size === "lg" ? "text-[16px]" : "text-[12px]";
   const cell = size === "lg" ? "px-3 py-2" : "px-2 py-1";
@@ -126,6 +160,36 @@ export function BatchRecipe({
   const [pendingLabel, setPendingLabel] = useState<string | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
   const router = useRouter();
+  // The element being added, so its button reads "Adding…" and can't double.
+  const [adding, setAdding] = useState<string | null>(null);
+
+  /**
+   * ADD TO BATCH LOG (Mark, 2026-12-03): a batch for an ingredient that is made
+   * from its own recipe, so the base for "Royal Icing, Red" is a row somebody
+   * makes and checks off, with its own recipe tab. Sized to cover this line's
+   * amount at the size on screen (`batchSizeFor`), or left unsized when the
+   * recipe cannot say. Then it is selected, so you land on it.
+   */
+  async function addToLog(elementId: string, need: { qty: number | null; unit: string | null }) {
+    if (!log || adding) return;
+    const recipe = current?.loaded?.made[elementId];
+    setAdding(elementId);
+    setWriteError(null);
+    const result = await insertBatch(supabase, {
+      orgId: log.orgId,
+      logId: log.logId,
+      locationId: log.locationId,
+      elementId,
+      scaleLabel: recipe ? batchSizeFor(recipe, need) : null,
+    });
+    setAdding(null);
+    if ("error" in result) {
+      setWriteError(result.error);
+      return;
+    }
+    log.onOpen(result.id);
+    router.refresh();
+  }
 
   async function pickSize(index: number, label: string) {
     if (!batchId) {
@@ -199,7 +263,13 @@ export function BatchRecipe({
       if (elementIds.length > 0) {
         const { data: recipes } = await supabase
           .from("production_recipes")
-          .select("id, name, element_id, production_recipe_versions!inner ( id )")
+          .select(
+            `id, name, element_id,
+             production_recipe_versions!inner (
+               scale_labels, scale_multipliers,
+               production_recipe_lines ( label, qty, unit, scale_auto, scale_amounts, scale_units )
+             )`
+          )
           .in("element_id", elementIds)
           .eq("production_recipe_versions.is_master", true);
         if (cancelled) return;
@@ -211,7 +281,33 @@ export function BatchRecipe({
         }));
         for (const elementId of elementIds) {
           const recipe = costingRecipe(links, elementId);
-          if (recipe) made[elementId] = recipe.id;
+          const row = recipe ? (recipes ?? []).find((r) => r.id === recipe.id) : null;
+          const master = (row?.production_recipe_versions as unknown as {
+            scale_labels: string[] | null;
+            scale_multipliers: (number | string | null)[] | null;
+            production_recipe_lines: {
+              label: string | null;
+              qty: number | string | null;
+              unit: string | null;
+              scale_auto: boolean | null;
+              scale_amounts: (number | string | null)[] | null;
+              scale_units: (string | null)[] | null;
+            }[];
+          }[] | undefined)?.[0];
+          if (!recipe || !master) continue;
+          made[elementId] = {
+            recipeId: recipe.id,
+            scale_labels: master.scale_labels,
+            scale_multipliers: master.scale_multipliers?.map(Number) ?? null,
+            lines: (master.production_recipe_lines ?? []).map((l) => ({
+              label: l.label,
+              qty: l.qty === null ? null : Number(l.qty),
+              unit: l.unit,
+              scaleAuto: l.scale_auto ?? true,
+              scaleAmounts: numbers(l.scale_amounts),
+              scaleUnits: l.scale_units,
+            })),
+          };
         }
       }
 
@@ -291,6 +387,23 @@ export function BatchRecipe({
   // The printed sheet's rule: a line marked hide stays in the record and off the
   // page, and this IS the page as far as a baker is concerned.
   const lines = loaded.lines.filter((l) => !l.hide_on_print);
+  // A line's amount at the size on screen: the cell shows it, and Add to batch
+  // log sizes the new batch from it.
+  const amountOf = (line: Line) =>
+    chosen
+      ? columnCell(
+          {
+            qty: line.qty,
+            unit: line.unit,
+            scaleAuto: line.scale_auto ?? true,
+            scaleAmounts: numbers(line.scale_amounts),
+            scaleUnits: line.scale_units,
+          },
+          chosen,
+          baseMultiplier,
+          baseIndex
+        )
+      : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -389,20 +502,8 @@ export function BatchRecipe({
                         string: `formatCell` with no unit is the bare figure. */}
                     <td className={`${cell} tabular-nums whitespace-nowrap`}>
                       {(() => {
-                        if (!chosen) return null;
-                        const amount = columnCell(
-                          {
-                            qty: line.qty,
-                            unit: line.unit,
-                            scaleAuto: line.scale_auto ?? true,
-                            scaleAmounts: numbers(line.scale_amounts),
-                            scaleUnits: line.scale_units,
-                          },
-                          chosen,
-                          baseMultiplier,
-                          baseIndex
-                        );
-                        if (amount.qty === null) return null;
+                        const amount = amountOf(line);
+                        if (!amount || amount.qty === null) return null;
                         return (
                           <span className="flex gap-2">
                             <span className="flex-1 text-right">
@@ -418,12 +519,24 @@ export function BatchRecipe({
                         is copied (2026-08-08's lesson, same order here). */}
                     <td className={cell}>
                       {line.element_id && loaded.made[line.element_id] ? (
-                        <Link
-                          href={recipeHref(loaded.made[line.element_id], { tab: "ingredients" })}
-                          className="text-ink underline decoration-neutral-400 underline-offset-[3px] hover:decoration-neutral-900"
-                        >
-                          {line.production_elements?.name ?? line.label ?? "—"}
-                        </Link>
+                        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                          <Link
+                            href={recipeHref(loaded.made[line.element_id].recipeId, { tab: "ingredients" })}
+                            className="text-ink underline decoration-neutral-400 underline-offset-[3px] hover:decoration-neutral-900"
+                          >
+                            {line.production_elements?.name ?? line.label ?? "—"}
+                          </Link>
+                          {log ? (
+                            <LogButton
+                              elementId={line.element_id}
+                              log={log}
+                              adding={adding === line.element_id}
+                              onAdd={() =>
+                                void addToLog(line.element_id!, amountOf(line) ?? { qty: null, unit: null })
+                              }
+                            />
+                          ) : null}
+                        </span>
                       ) : (
                         (line.production_elements?.name ?? line.label ?? "—")
                       )}
@@ -473,4 +586,34 @@ function bySort(a: { sort: number | null }, b: { sort: number | null }) {
 function numbers(raw: (number | string | null)[] | null): (number | null)[] | null {
   if (!raw) return null;
   return raw.map((v) => (v === null || v === "" ? null : Number(v)));
+}
+
+/**
+ * "Add to batch log", or "On this log" once a batch of that element is there,
+ * which selects it instead of adding a second (Mark, 2026-12-03). Red, green
+ * and yellow on one log each need Royal Icing, and three Royal Icing batches
+ * would be three bowls where one is wanted; the baker sizes the one for all of
+ * them.
+ */
+function LogButton({
+  elementId,
+  log,
+  adding,
+  onAdd,
+}: {
+  elementId: string;
+  log: BatchRecipeLog;
+  adding: boolean;
+  onAdd: () => void;
+}) {
+  const existing = log.batches.find((b) => b.elementId === elementId);
+  return existing ? (
+    <button type="button" onClick={() => log.onOpen(existing.id)} className={SMALL_BUTTON_CLASS}>
+      On this log
+    </button>
+  ) : (
+    <button type="button" onClick={onAdd} disabled={adding} className={SMALL_BUTTON_CLASS}>
+      {adding ? "Adding…" : "Add to batch log"}
+    </button>
+  );
 }

@@ -11,7 +11,7 @@ import { SearchGlyph } from "@/components/ui/SearchGlyph";
 import { BUTTON_CLASS } from "@/components/ui/buttons";
 import { BAR_CELL } from "@/components/tablet/barCell";
 import { BarLabel, ICON_ADD } from "@/components/tablet/BarLabel";
-import { myEmployeeId } from "@/lib/myEmployee";
+import { insertBatch } from "./batchWrites";
 import { ELEMENT_KINDS, ELEMENT_KIND_LABEL, type ElementKind } from "@/lib/production";
 import { Radio } from "@/components/ui/Radio";
 
@@ -120,34 +120,14 @@ export function NewBatch({
     if (!picked || pending) return;
     setFailed(null);
     startTransition(async () => {
-      // The number comes from 044's definer — a plain `nextval` is not reachable
-      // by `authenticated`, which is the same arrangement 006 made for POs.
-      const [{ data: number, error: numberError }, operatorId] = await Promise.all([
-        supabase.rpc("next_batch_number", { p_location_id: locationId }),
-        myEmployeeId(supabase, orgId),
-      ]);
-      if (numberError) {
-        setFailed(numberError.message);
-        return;
-      }
-
-      const { error } = await supabase
-        .from("production_batches")
-        .insert({
-          org_id: orgId,
-          log_id: logId,
-          element_id: picked,
-          location_id: locationId,
-          batch_number: number as string,
-          is_generated: false,
-          status: "to_do",
-          operator_employee_id: operatorId,
-        })
-        .select("id")
-        .single();
-
-      if (error) {
-        setFailed(error.message);
+      const result = await insertBatch(supabase, {
+        orgId,
+        logId,
+        locationId,
+        elementId: picked,
+      });
+      if ("error" in result) {
+        setFailed(result.error);
         return;
       }
       close();

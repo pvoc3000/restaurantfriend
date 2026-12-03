@@ -6,6 +6,14 @@
 // `TabPicker`), and a version held in client state instead would be lost the
 // moment you moved between them.
 
+import {
+  columnCell,
+  metadataLine,
+  scaleColumns,
+  type ScalableLine,
+} from "./production";
+import { convert } from "./units";
+
 export type RecipeTab = "info" | "ingredients" | "procedure";
 
 export const RECIPE_TABS: RecipeTab[] = ["info", "ingredients", "procedure"];
@@ -327,4 +335,66 @@ export function recipeMoveNotes(
     notes.push(`“${recipe.name}” has no master version, so ${to} will have no cost from it.`);
   }
   return notes;
+}
+
+/**
+ * WHICH BATCH SIZE TO MAKE OF A RECIPE, to cover an amount another batch needs
+ * (Mark, 2026-12-03: a batch log's "Add to batch log" for an ingredient that is
+ * made from its own recipe, such as Royal Icing in Royal Icing, Red).
+ *
+ * The recipe's sizes are its named columns, and what each one MAKES is its
+ * Expected Yield row at that column (`recipeCostMatrix` reads it the same
+ * way). The choice is the SMALLEST size whose yield covers the need. When none
+ * does, it is the LARGEST, and somebody makes more than one. The answer is the
+ * column's label, which is what a batch's `scale_label` stores.
+ *
+ * Null when it cannot say, so the batch is added with no size chosen: no
+ * Expected Yield row (Cinnamon Butter, Simple Syrup on 2026-12-03), no amount
+ * on the line asking, or units that do not convert (a need in oz against a
+ * yield in qt). An unnamed base column has no label to store, which is null
+ * too: a batch with no size already reads as the base.
+ */
+export function batchSizeFor(
+  version: {
+    scale_labels: string[] | null;
+    scale_multipliers: number[] | null;
+    lines: readonly (ScalableLine & { label: string | null })[];
+  },
+  need: { qty: number | null; unit: string | null }
+): string | null {
+  if (need.qty === null || !(need.qty > 0)) return null;
+  const yieldLine = metadataLine(version.lines, "yield");
+  if (!yieldLine) return null;
+
+  const columns = scaleColumns(version.scale_labels, version.scale_multipliers).filter(
+    (c) => !c.isPercent
+  );
+  const base = columns[0]?.multiplier ?? 1;
+  const baseIndex = columns[0]?.index ?? 0;
+
+  const sizes: { label: string; makes: number }[] = [];
+  for (const column of columns) {
+    const cell = columnCell(yieldLine, column, base, baseIndex);
+    if (cell.qty === null || !(cell.qty > 0)) continue;
+    const needed = sameUnit(need.unit, cell.unit)
+      ? need.qty
+      : need.unit && cell.unit
+        ? convert(need.qty, need.unit, cell.unit)
+        : null;
+    if (needed === null) continue;
+    // In units of "how much this size covers", so sizes whose yields are
+    // written in different units still compare.
+    sizes.push({ label: column.label, makes: cell.qty / needed });
+  }
+  if (sizes.length === 0) return null;
+
+  // A hair under 1 still covers: 0.75 qt written as 0.7499 after a conversion
+  // is the same batch.
+  const covering = sizes.filter((s) => s.makes >= 1 - 1e-6).sort((a, b) => a.makes - b.makes);
+  const chosen = covering[0] ?? [...sizes].sort((a, b) => b.makes - a.makes)[0];
+  return chosen.label === "" ? null : chosen.label;
+}
+
+function sameUnit(a: string | null, b: string | null): boolean {
+  return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 }

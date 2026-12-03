@@ -4,7 +4,7 @@
 // an element's FIRST recipe by name that has a master version. These pin what
 // the confirm says a move will do to both elements' costs.
 
-import { costingRecipe, nextRecipeVersion, placeBelow, recipeJoinNote, recipeMoveNotes, sortBelow, type RecipeLink } from "../../src/lib/recipes";
+import { batchSizeFor, costingRecipe, nextRecipeVersion, placeBelow, recipeJoinNote, recipeMoveNotes, sortBelow, type RecipeLink } from "../../src/lib/recipes";
 import { test, eq } from "./harness";
 
 const NAMES: Record<string, string> = { glaze: "Chocolate Glaze", cream: "Vanilla Cream", bare: "Sprinkles" };
@@ -161,4 +161,44 @@ test("a renumber lists only the rows whose Sort changes", () => {
   // 10 and 11 leave no room between them: the list goes to tens first.
   const rows = [{ id: "a", sort: 10 }, { id: "b", sort: 11 }, { id: "c", sort: 30 }];
   eq(placeBelow(rows, 0), { sort: 15, renumber: [{ id: "b", sort: 20 }] });
+});
+
+/* batchSizeFor — Royal Icing's real master on 2026-12-03: four sizes, an
+   Expected Yield of 0.75 qt at the base. */
+
+const ROYAL = {
+  scale_labels: ["0.75 QT", "1.5 QT", "3 QT", "6 QT"],
+  scale_multipliers: [1, 2, 4, 8],
+  lines: [
+    { label: null, qty: 2, unit: "lb", scaleAuto: true },
+    { label: "Expected Yield", qty: 0.75, unit: "qt", scaleAuto: true },
+  ],
+};
+
+test("the smallest size that covers the need", () => {
+  eq(batchSizeFor(ROYAL, { qty: 1, unit: "qt" }), "1.5 QT", "1 qt");
+  eq(batchSizeFor(ROYAL, { qty: 0.5, unit: "qt" }), "0.75 QT", "half a quart");
+  eq(batchSizeFor(ROYAL, { qty: 3, unit: "qt" }), "3 QT", "exactly a size");
+});
+
+test("a need in another unit of the same kind converts first", () => {
+  // 4 cups is 1 qt.
+  eq(batchSizeFor(ROYAL, { qty: 4, unit: "cup" }), "1.5 QT");
+});
+
+test("a need bigger than every size takes the largest", () => {
+  eq(batchSizeFor(ROYAL, { qty: 10, unit: "qt" }), "6 QT");
+});
+
+test("no Expected Yield, no amount, or units that don't convert: no size", () => {
+  eq(batchSizeFor({ ...ROYAL, lines: [ROYAL.lines[0]] }, { qty: 1, unit: "qt" }), null, "no yield");
+  eq(batchSizeFor(ROYAL, { qty: null, unit: "qt" }), null, "no amount");
+  eq(batchSizeFor(ROYAL, { qty: 8, unit: "oz" }), null, "weight against volume");
+});
+
+test("an unnamed base is no label to store", () => {
+  eq(
+    batchSizeFor({ scale_labels: null, scale_multipliers: null, lines: ROYAL.lines }, { qty: 0.5, unit: "qt" }),
+    null
+  );
 });

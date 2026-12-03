@@ -402,6 +402,7 @@ export async function BatchLogRecord({
           versionsByElement={versionsByElement}
           scaleLabelsByVersion={scaleLabelsByVersion}
           locationId={log.location_id as string}
+          logId={id}
           editable={editable}
           touch={touch}
           // THE LOG'S NOTE, beside Group by (Mark, 2026-09-12) — a boxed field
