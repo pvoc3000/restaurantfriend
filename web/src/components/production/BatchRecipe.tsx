@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { TabPicker } from "@/components/ui/TabPicker";
 import { columnCell, formatCell, scaleColumns, type ScaleColumn } from "@/lib/production";
+import { costingRecipe, recipeHref } from "@/lib/recipes";
 
 type Line = {
   id: string;
@@ -34,6 +35,14 @@ type Loaded = {
   columns: ScaleColumn[];
   lines: Line[];
   steps: Step[];
+  /**
+   * THE RECIPE FOR EACH MADE INGREDIENT, by element id (Mark, 2026-12-03). A
+   * line whose element has a recipe of its own ("Royal Icing" in "Royal Icing,
+   * Green") links to it, so the baker can make that part without leaving the
+   * batch log to go looking. The recipe is the one the element is COSTED from
+   * (`costingRecipe`: first by name with a master), opened on its master.
+   */
+  made: Record<string, string>;
 };
 
 /**
@@ -175,6 +184,37 @@ export function BatchRecipe({
         production_recipe_lines: Line[];
         production_recipe_steps: Step[];
       };
+
+      // One more read, and only when a line names an element: most recipes
+      // are all purchased ingredients and skip it. A failure here costs the
+      // links, not the sheet, so it is not reported.
+      const elementIds = [
+        ...new Set(
+          (v.production_recipe_lines ?? [])
+            .map((l) => l.element_id)
+            .filter((id): id is string => id !== null)
+        ),
+      ];
+      const made: Loaded["made"] = {};
+      if (elementIds.length > 0) {
+        const { data: recipes } = await supabase
+          .from("production_recipes")
+          .select("id, name, element_id, production_recipe_versions!inner ( id )")
+          .in("element_id", elementIds)
+          .eq("production_recipe_versions.is_master", true);
+        if (cancelled) return;
+        const links = (recipes ?? []).map((r) => ({
+          id: r.id as string,
+          name: r.name as string,
+          elementId: r.element_id as string,
+          hasMaster: true,
+        }));
+        for (const elementId of elementIds) {
+          const recipe = costingRecipe(links, elementId);
+          if (recipe) made[elementId] = recipe.id;
+        }
+      }
+
       setState({
         key: versionId,
         failed: null,
@@ -185,6 +225,7 @@ export function BatchRecipe({
           // The embed arrives in no particular order; `sort` is the sheet's own.
           lines: [...(v.production_recipe_lines ?? [])].sort(bySort),
           steps: [...(v.production_recipe_steps ?? [])].sort(bySort),
+          made,
         },
       });
     })();
@@ -264,9 +305,10 @@ export function BatchRecipe({
           />
         ) : null}
         <Link
-          href={`/recipes/${loaded.recipeId}?tab=recipe&v=${encodeURIComponent(
-            loaded.versionLabel
-          )}`}
+          href={recipeHref(loaded.recipeId, {
+            tab: "ingredients",
+            version: loaded.versionLabel,
+          })}
           className="text-[12px] uppercase tracking-[0.08em] text-subtle hover:underline"
         >
           Open recipe v{loaded.versionLabel} ↗
@@ -373,7 +415,16 @@ export function BatchRecipe({
                         FMP's `columnName_t` override goes stale when a version
                         is copied (2026-08-08's lesson, same order here). */}
                     <td className={cell}>
-                      {line.production_elements?.name ?? line.label ?? "—"}
+                      {line.element_id && loaded.made[line.element_id] ? (
+                        <Link
+                          href={recipeHref(loaded.made[line.element_id], { tab: "ingredients" })}
+                          className="text-ink underline decoration-neutral-400 underline-offset-[3px] hover:decoration-neutral-900"
+                        >
+                          {line.production_elements?.name ?? line.label ?? "—"}
+                        </Link>
+                      ) : (
+                        (line.production_elements?.name ?? line.label ?? "—")
+                      )}
                     </td>
                     <td className={`${cell} text-muted`}>{line.note ?? ""}</td>
                   </tr>

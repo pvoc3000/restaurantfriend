@@ -2436,3 +2436,26 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   element in the dialog saves that second step.
 - **Not checked in a browser:** the pane was on the shared-device lock screen.
   Typecheck, lint and fixtures pass.
+
+### 2026-12-03 — a made ingredient on a batch's recipe links to its own recipe
+
+- **Why:** weighing up "Royal Icing, Green" as two lines (Royal Icing plus the
+  color) instead of a full copy. On a batch's Recipe tab the Royal Icing line was
+  plain text, so the baker had to leave the batch log and look for the base
+  recipe. Seven master recipes already work this way (Cinnamon Roll → Cinnamon
+  Butter, Thinned Maple Glaze → Simple Syrup, Candied Pecans, Coconut Cream…).
+- **`BatchRecipe` links an ingredient line whose element has a recipe** to that
+  recipe's Ingredients tab, on its master. The recipe is the one the element is
+  costed from (`costingRecipe`). Staff can read `/recipes`, so the link works for
+  every role. One extra read, and only when a line names an element; if it fails
+  the sheet still shows, without the links.
+- **The "Open recipe" link above the sheet pointed at `?tab=recipe`**, a tab
+  name the record has not had since it split into Info, Ingredients and
+  Procedure. It now goes through `recipeHref` to Ingredients.
+- **Still open, and a project of its own:** generation never adds a batch for a
+  made ingredient or sums what the batches using it need. That has to be added by
+  hand. The linked recipe opens at its own batch sizes, not the amount this batch
+  calls for.
+- **Not checked in a browser** (shared-device lock screen). Typecheck and lint
+  pass. The link targets were checked against the live data: on Cinnamon Roll,
+  Cinnamon Butter links and Scrap Dough and Expected Labor don't.
