@@ -6,15 +6,15 @@ import { createClient } from "@/lib/supabase/client";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { type PickOption } from "@/components/ui/PickList";
 import { confirmDialog, splitConfirmMessage, alertDialog } from "@/lib/confirm";
-import { recipeHref, type RecipeTab } from "@/lib/recipes";
+import { recipeHref, type RecipeLink, type RecipeTab } from "@/lib/recipes";
 import { NewRecipe } from "./NewRecipe";
 import { AddIngredientDialog } from "./AddIngredientDialog";
 import { AddStepDialog } from "./AddStepDialog";
+import { DuplicateRecipeDialog } from "./DuplicateRecipeDialog";
 import { PrintRecipe } from "./PrintRecipe";
 import type { SheetVersion } from "./RecipeVersionSheet";
 import {
   deleteRecipe,
-  duplicateRecipe,
   newRecipeVersion,
   recipeDeleteCounts,
   recipeDeleteMessage,
@@ -24,13 +24,16 @@ import {
  * THE RECIPE RECORD'S COMMANDS, AS ONE "ACTIONS" MENU (Mark, 2026-09-12), in the
  * title row where Print sheet stood:
  *
- *   New Recipe… · Duplicate Recipe · New Version · — · Print Sheet · — ·
+ *   New Recipe… · Duplicate Recipe… · New Version · — · Print Sheet · — ·
  *   Delete Recipe…
  *
  * Adding ingredient lines, dividers, spacers and steps is each ROW's ⋯ since
  * 2026-11-03 (the new row goes below it). Add Ingredient… and Add Procedure…
  * stay here only for a version with no lines or no steps, which has no row to
  * open a ⋯ on.
+ *
+ * DUPLICATE RECIPE… (2026-12-03) asks for a name and an element and makes a
+ * new recipe from the version on screen, as its v01 (`DuplicateRecipeDialog`).
  *
  * NEW VERSION (2026-11-03) copies the version on screen into this recipe as
  * the next number and opens it on Info, where Make master is — the copy is not
@@ -49,6 +52,8 @@ import {
 export function RecipeCommandMenu({
   recipeId,
   recipeName,
+  elementId,
+  recipes,
   orgId,
   orgName,
   version,
@@ -60,6 +65,10 @@ export function RecipeCommandMenu({
 }: {
   recipeId: string;
   recipeName: string;
+  /** The element this recipe makes, where Duplicate's Makes starts. */
+  elementId: string | null;
+  /** Every recipe family, for what a copy does to costs. */
+  recipes: RecipeLink[];
   orgId: string;
   orgName: string;
   /** The version on screen, or null for a recipe with none. */
@@ -84,21 +93,7 @@ export function RecipeCommandMenu({
   // lines keeps Add Ingredient… here, because it has no row to open a ⋯ on.
   const [lineOpen, setLineOpen] = useState(false);
 
-  async function duplicate() {
-    setBusy("Duplicating…");
-    setError(null);
-    const result = await duplicateRecipe(supabase, recipeId);
-    setBusy(null);
-    if ("error" in result) {
-      setError(result.error);
-      if (result.id) router.push(`/recipes/${result.id}`);
-      return;
-    }
-    if (result.warning) {
-      await alertDialog({ title: "Recipe duplicated", body: result.warning });
-    }
-    router.push(`/recipes/${result.id}`);
-  }
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
 
   async function addVersion() {
     if (!version) return;
@@ -142,7 +137,11 @@ export function RecipeCommandMenu({
     const items: ActionMenuItem[] = [];
     if (editable) {
       if (newRow) items.push(newRow);
-      items.push({ label: "Duplicate Recipe", onSelect: () => void duplicate() });
+      items.push({
+        label: "Duplicate Recipe…",
+        onSelect: () => setDuplicateOpen(true),
+        disabled: !version,
+      });
       items.push({ label: "New Version", onSelect: () => void addVersion(), disabled: !version });
       if (version && version.lines.length === 0) {
         items.push({ label: "Add Ingredient…", onSelect: () => setLineOpen(true), separatorBefore: true });
@@ -198,6 +197,19 @@ export function RecipeCommandMenu({
         withPrint(null)
       )}
       {error ? <p className="max-w-sm text-right text-[13px] text-accent">{error}</p> : null}
+
+      {duplicateOpen && version ? (
+        <DuplicateRecipeDialog
+          recipeId={recipeId}
+          recipeName={recipeName}
+          versionId={version.id}
+          versionLabel={version.version_label}
+          elementId={elementId ?? ""}
+          elements={elements}
+          recipes={recipes}
+          onClose={() => setDuplicateOpen(false)}
+        />
+      ) : null}
 
       {lineOpen && version ? (
         <AddIngredientDialog

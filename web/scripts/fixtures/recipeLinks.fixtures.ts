@@ -4,7 +4,7 @@
 // an element's FIRST recipe by name that has a master version. These pin what
 // the confirm says a move will do to both elements' costs.
 
-import { costingRecipe, nextRecipeVersion, recipeMoveNotes, sortBelow, type RecipeLink } from "../../src/lib/recipes";
+import { costingRecipe, nextRecipeVersion, recipeJoinNote, recipeMoveNotes, sortBelow, type RecipeLink } from "../../src/lib/recipes";
 import { test, eq } from "./harness";
 
 const NAMES: Record<string, string> = { glaze: "Chocolate Glaze", cream: "Vanilla Cream", bare: "Sprinkles" };
@@ -79,6 +79,31 @@ test("a recipe with no master version costs nothing where it lands", () => {
     "“A draft” has no master version, so Sprinkles will have no cost from it.",
     "to"
   );
+});
+
+/* Duplicate Recipe's note — what a new copy does to the element it joins. */
+
+test("a copy joining an element with no recipe says nothing — that is the point of it", () => {
+  eq(recipeJoinNote(RECIPES, "bare", "Sprinkles, red", "Sprinkles"), null);
+});
+
+test("a copy that sorts after the element's costing recipe says nothing", () => {
+  eq(recipeJoinNote(RECIPES, "glaze", "Chocolate Glaze, dark", "Chocolate Glaze"), null);
+});
+
+test("a copy that sorts first takes over the costing, and says so", () => {
+  eq(
+    recipeJoinNote(RECIPES, "glaze", "Bittersweet Glaze", "Chocolate Glaze"),
+    "Chocolate Glaze is costed from “Chocolate Glaze” today. It will be costed from “Bittersweet Glaze”, which comes first by name."
+  );
+});
+
+test("a recipe with no master is not what an element is costed from, so it is not displaced", () => {
+  eq(recipeJoinNote([RECIPES[3]], "cream", "0 first", "Vanilla Cream"), null);
+});
+
+test("an empty name says nothing yet", () => {
+  eq(recipeJoinNote(RECIPES, "glaze", "  ", "Chocolate Glaze"), null);
 });
 
 /* New Version's number — Pavemint's real labels are 04 and 5. */

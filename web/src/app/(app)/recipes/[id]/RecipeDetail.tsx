@@ -14,6 +14,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { RecordNav } from "@/components/ui/RecordNav";
 import { crumbPath, parseTrail, withFrom } from "@/lib/breadcrumbs";
 import { RecipeVersions } from "@/components/production/RecipeVersions";
+import { RecipeTitle } from "@/components/production/RecipeTitle";
 import { RecipeCommandMenu } from "@/components/production/RecipeCommandMenu";
 import { RecipeMakes } from "@/components/production/RecipeMakes";
 import { READ_ONLY_VALUE } from "@/components/ui/fieldMetrics";
@@ -329,15 +330,16 @@ export async function RecipeDetail({
           ("Employment"), where this has two. */}
       <div className="space-y-3 lg:ml-36">
         {/* THE ACTIONS MENU RIDES IN THE TITLE ROW, top-right (Mark,
-            2026-09-12), where Print sheet stood: New Recipe… · Duplicate
-            Recipe · Add Ingredient… · Add Procedure… · Print Sheet · Delete
-            Recipe…. Print prints the version the URL names. */}
+            2026-09-12), where Print sheet stood; `RecipeCommandMenu` lists
+            its rows. Print prints the version the URL names. The name beside
+            it is editable in place since 2026-12-03 (`RecipeTitle`). */}
         <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h1 className="text-[28px] font-bold uppercase leading-tight tracking-[-0.02em]">
-              {recipe.name as string}
-            </h1>
+            <RecipeTitle
+              recipe={{ id, name: recipe.name as string }}
+              editable={editable}
+            />
             {!recipe.is_active ? (
               <span className="text-[12px] uppercase tracking-[0.12em] text-muted">Inactive</span>
             ) : null}
@@ -350,6 +352,8 @@ export async function RecipeDetail({
           <RecipeCommandMenu
             recipeId={id}
             recipeName={recipe.name as string}
+            elementId={element ? (element.id as string) : null}
+            recipes={recipeLinks}
             orgId={session.membership.org_id}
             orgName={session.orgName}
             version={current}

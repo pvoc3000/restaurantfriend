@@ -2408,3 +2408,31 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   the par's container at creation after rewriting the 1,048 size-only batches
   to a count of 1 (cleaner data, but it rewrites FileMaker history and four
   SQL generators for a convenience).
+
+### 2026-12-03 — Duplicate Recipe… makes a new recipe from one version; the name is editable
+
+- **Why:** a supervisor's batch log had "Royal icing, green/red/yellow" with no
+  recipe. Mark duplicated Royal Icing to make them and got every version back to
+  FileMaker's, under "Royal Icing copy", with no way to rename it (Mark:
+  "duplicating a recipe should not duplicate the version history — it should be
+  a fresh start from the version you're copying from. Also we need to be able to
+  edit a recipe name").
+- **Duplicate Recipe… is a dialog** (`DuplicateRecipeDialog`): Name, starting
+  as the original's, and Makes, starting as the original's element. It copies
+  only the version on screen, with its lines, steps and step pictures, as v01
+  (master, active, note and testing notes empty, `source = 'app'`). Duplicate
+  stays off while the name matches the original's. Disabled for a recipe with
+  no versions.
+- **The cost note:** costing takes an element's FIRST recipe by name
+  (`costingRecipe`), so a copy joining an element that already has one can take
+  over its costing. The dialog says so when, and only when, that would happen
+  (`recipeJoinNote`, 5 fixtures). An element with no recipe gaining one says
+  nothing; that is the point of the copy.
+- **The recipe name is the heading, editable in place** (`RecipeTitle`,
+  `ProductionItemTitle`'s shape). It had been plain text since the record
+  shipped.
+- **Makes was already editable** (`RecipeMakes`, the Info tab, 2026-10-08), so
+  a copy could have been moved; only the name could not be fixed. Asking for the
+  element in the dialog saves that second step.
+- **Not checked in a browser:** the pane was on the shared-device lock screen.
+  Typecheck, lint and fixtures pass.

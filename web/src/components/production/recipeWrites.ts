@@ -1,13 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { duplicateTitle } from "@/lib/productionPlans";
 import { RECIPE_IMAGE_BUCKET, recipeImagePath } from "@/lib/recipeImages";
 import { nextRecipeVersion } from "@/lib/recipes";
 import { scaleColumns, scaleWidth, withoutSlot } from "@/lib/production";
 
 /**
- * The recipe record's two whole-family writes — Duplicate and Delete — for the
- * title row's Actions menu (Mark, 2026-09-12). Neither existed before. New
- * Version (2026-11-03) is the one write here that stays inside the family.
+ * The recipe record's writes for the title row's Actions menu (Mark,
+ * 2026-09-12): Duplicate makes a new family from one version, Delete removes
+ * this one, and New Version (2026-11-03) adds a version inside it.
  */
 
 type Row = Record<string, unknown>;
@@ -42,81 +41,104 @@ function strip(row: Row): Row {
 }
 
 /**
- * Copy a recipe family: the recipe, every version, every line and step, and
- * each step's picture as its OWN storage object — 041's policies authorise off
- * the folder, and a shared object would vanish from both when either removed it.
+ * DUPLICATE RECIPE: a new recipe from ONE version (Mark, 2026-12-03). It copies
+ * the version on screen, with its lines, steps and step pictures, as v01 of a new
+ * family with the name and element the dialog asked for.
  *
- * THE COPY KEEPS ITS ORIGINAL'S ACTIVE FLAG. That is safe here where a
- * duplicated plan is not: costing takes an element's recipe as the FIRST FAMILY
- * BY NAME (`loadProductionGraph`), and "… copy" sorts after its original, so a
- * copy never changes what anything costs.
+ * IT USED TO COPY THE WHOLE FAMILY (2026-09-12), every version back to
+ * FileMaker's, under "… copy", against the SAME element, with no way to rename
+ * it from the record. Making "Royal icing, green" from Royal Icing gave a recipe
+ * with Royal Icing's whole history, the wrong name and the wrong element (Mark:
+ * "duplicating a recipe should not duplicate the version history — it should be
+ * a fresh start from the version you're copying from"). The history of how
+ * Royal Icing got to v11 is Royal Icing's.
  *
- * Parent first, versions one at a time so old→new is certain. No transaction
- * spans it; a failure part way through keeps what it made and says so.
+ * The new v01 is the MASTER, because a family's only version has to be: every
+ * reader goes through the master (`NewRecipe` says why). Its note and testing
+ * notes start empty, as `newRecipeVersion`'s do: they describe the version they
+ * were written on. Each step picture becomes its OWN storage object, because
+ * 041's policies authorise off the folder, and a shared object would vanish from
+ * both when either removed it.
+ *
+ * The recipe keeps its original's type and Active flag. Joining an element can
+ * change what it costs; the dialog says so first (`recipeJoinNote`).
+ *
+ * No transaction spans it; a failure part way through keeps what it made and
+ * says so.
  */
 export async function duplicateRecipe(
   supabase: SupabaseClient,
-  recipeId: string
+  recipeId: string,
+  fromVersionId: string,
+  to: { name: string; elementId: string }
 ): Promise<{ id: string; warning?: string } | { error: string; id?: string }> {
-  const { data: recipe, error } = await supabase
-    .from("production_recipes")
-    .select("*, production_recipe_versions ( *, production_recipe_lines ( * ), production_recipe_steps ( * ) )")
-    .eq("id", recipeId)
-    .maybeSingle();
+  const [{ data: recipe, error }, { data: from, error: vErr }] = await Promise.all([
+    supabase.from("production_recipes").select("*").eq("id", recipeId).maybeSingle(),
+    supabase
+      .from("production_recipe_versions")
+      .select("*, production_recipe_lines ( * ), production_recipe_steps ( * )")
+      .eq("id", fromVersionId)
+      .eq("recipe_id", recipeId)
+      .maybeSingle(),
+  ]);
   if (error || !recipe) return { error: error?.message ?? "The recipe could not be read." };
+  if (vErr || !from) return { error: vErr?.message ?? "The version could not be read." };
 
-  const { data: names } = await supabase.from("production_recipes").select("name");
-  const title = duplicateTitle(
-    (names ?? []).map((n) => String(n.name)),
-    String(recipe.name)
-  );
-
-  const { production_recipe_versions: versions, ...head } = recipe as Row & {
-    production_recipe_versions: (Row & {
-      production_recipe_lines: Row[];
-      production_recipe_steps: Row[];
-    })[];
-  };
-
+  const name = to.name.trim();
   const { data: made, error: recipeError } = await supabase
     .from("production_recipes")
-    .insert({ ...strip(head), name: title })
+    .insert({ ...strip(recipe as Row), name, element_id: to.elementId, source: "app" })
     .select("id")
     .single();
   if (recipeError || !made) {
     return { error: recipeError?.message ?? "The copy could not be created." };
   }
   const newId = made.id as string;
-  const orgId = String(head.org_id);
-  let lostImages = 0;
 
-  for (const v of versions ?? []) {
-    const { production_recipe_lines: lines, production_recipe_steps: steps, ...version } = v;
-    const { data: nv, error: vErr } = await supabase
-      .from("production_recipe_versions")
-      .insert({ ...strip(version), recipe_id: newId })
-      .select("id")
-      .single();
-    if (vErr || !nv) {
-      return {
-        id: newId,
-        error: `${title} was created, but version v${version.version_label} could not be copied: ${vErr?.message ?? "nothing was written"}`,
-      };
-    }
-    const versionId = nv.id as string;
+  const { production_recipe_lines: lines, production_recipe_steps: steps, ...version } =
+    from as Row & { production_recipe_lines: Row[]; production_recipe_steps: Row[] };
 
-    const copied = await copyVersionContent(supabase, orgId, versionId, lines, steps);
-    if ("error" in copied) {
-      return {
-        id: newId,
-        error: `${title} was created, but the ${copied.error} of v${version.version_label} could not be copied: ${copied.message}`,
-      };
-    }
-    lostImages += copied.lostImages;
+  const { data: nv, error: nvErr } = await supabase
+    .from("production_recipe_versions")
+    .insert({
+      ...strip(version),
+      recipe_id: newId,
+      // BARE, no "v": every reader prefixes it (see `NewRecipe`).
+      version_label: "01",
+      version_sort: 1,
+      is_master: true,
+      is_active: true,
+      note: null,
+      testing_notes: null,
+      source: "app",
+    })
+    .select("id")
+    .single();
+  if (nvErr || !nv) {
+    return {
+      id: newId,
+      error: `${name} was created, but v${version.version_label} could not be copied into it: ${nvErr?.message ?? "nothing was written"}`,
+    };
   }
 
-  return lostImages > 0
-    ? { id: newId, warning: `${lostImages} step picture${lostImages === 1 ? "" : "s"} could not be copied.` }
+  const copied = await copyVersionContent(
+    supabase,
+    String(recipe.org_id),
+    nv.id as string,
+    lines,
+    steps
+  );
+  if ("error" in copied) {
+    return {
+      id: newId,
+      error: `${name} was created, but the ${copied.error} of v${version.version_label} could not be copied: ${copied.message}`,
+    };
+  }
+  return copied.lostImages > 0
+    ? {
+        id: newId,
+        warning: `${copied.lostImages} step picture${copied.lostImages === 1 ? "" : "s"} could not be copied.`,
+      }
     : { id: newId };
 }
 
@@ -178,7 +200,8 @@ async function copyVersionContent(
 
 /**
  * NEW VERSION (Mark, 2026-11-03): FileMaker's "duplicate the version, bump the
- * number", which Duplicate Recipe could not do — it copies the whole family.
+ * number", which Duplicate Recipe did not do (it copied the whole family then,
+ * and since 2026-12-03 makes a NEW family from one version).
  * The version on screen is copied into the same recipe as the next number
  * (`nextRecipeVersion`), with its lines, steps and pictures.
  *

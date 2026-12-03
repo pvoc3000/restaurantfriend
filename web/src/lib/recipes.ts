@@ -229,6 +229,33 @@ export function costingRecipe(recipes: RecipeLink[], elementId: string): RecipeL
 }
 
 /**
+ * What a NEW recipe joining an element does to that element's cost, for the
+ * Duplicate Recipe dialog: a sentence when it would take over the costing,
+ * null when it changes nothing worth saying.
+ *
+ * An element with no recipe yet gaining one is the point of the copy, so that
+ * says nothing. One that is already costed from another recipe is costed from
+ * whichever sorts first by name (`costingRecipe`), and a copy named to sort
+ * ahead would take over quietly, so that is said before it happens.
+ */
+export function recipeJoinNote(
+  recipes: RecipeLink[],
+  toElementId: string,
+  name: string,
+  elementName: string
+): string | null {
+  const before = costingRecipe(recipes, toElementId);
+  if (!before || name.trim() === "") return null;
+  const after = costingRecipe(
+    [...recipes, { id: "", name: name.trim(), elementId: toElementId, hasMaster: true }],
+    toElementId
+  );
+  return after && after.id === ""
+    ? `${elementName} is costed from “${before.name}” today. It will be costed from “${name.trim()}”, which comes first by name.`
+    : null;
+}
+
+/**
  * What pointing a recipe at a different element does, in sentences for the
  * confirm that precedes it.
  *
