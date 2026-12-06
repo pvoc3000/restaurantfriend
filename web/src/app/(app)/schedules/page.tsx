@@ -24,7 +24,7 @@ import { addMonths, monthEnd } from "@/lib/dateRange";
  * than the selling shop — which is what keeps decision 9 intact. Since
  * 2026-09-19 that is the Show filter's starting tick rather than a scope on the
  * query: every kitchen's nights load, and Show narrows by Location and Kitchen
- * in the browser. A kitchen's
+ * in the browser. A working-shop switch moves that tick (2026-12-06). A kitchen's
  * night is every schedule it makes FOR, so at DF01 this still carries the DF02
  * schedule DF01 actually bakes; what it stops carrying is a night DF01 has no
  * hand in. Scoping on the selling shop instead would have hidden exactly the

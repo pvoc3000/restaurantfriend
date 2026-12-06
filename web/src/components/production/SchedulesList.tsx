@@ -203,6 +203,31 @@ export function SchedulesList({
   const [failed, setFailed] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: string; dir: SortDir }>({ key: "date", dir: "desc" });
 
+  /**
+   * SWITCHING THE WORKING SHOP MOVES THE KITCHEN TICK (Mark, 2026-12-06: "when
+   * changing working locations … the current found set doesn't change"). The
+   * tick above is seeded ONCE, and a location switch re-renders this list
+   * without remounting it, so the list went on showing the old kitchen's
+   * nights under the new shop's code — the "seed `useState` from server data"
+   * trap in docs/conventions.md.
+   *
+   * Not fixed by KEYING the list on the kitchen, which would also throw away
+   * the window, search, sort and grouping; only the kitchen group is about the
+   * shop. So the Kitchen ticks become the new shop alone, Location and
+   * Unprinted stay as you left them, and the checked nights are dropped —
+   * they were picked from the other shop's list. Adjusted DURING RENDER, so
+   * the frame that paints is already the new shop's.
+   */
+  const [seededKitchen, setSeededKitchen] = useState(kitchenId);
+  if (seededKitchen !== kitchenId) {
+    setSeededKitchen(kitchenId);
+    setShow((prev) => [
+      ...prev.filter((v) => !v.startsWith("kitchen:")),
+      ...(kitchenId ? [`kitchen:${kitchenId}`] : []),
+    ]);
+    setChecked(new Set());
+  }
+
   const showOptions = useMemo((): PickSetOption[] => {
     const count = (pred: (r: ScheduleRow) => boolean) => String(rows.filter(pred).length);
     return [
