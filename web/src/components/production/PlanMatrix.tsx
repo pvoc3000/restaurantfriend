@@ -1334,40 +1334,23 @@ export function PlanMatrix({
                         is about. It keeps `w-fit shrink-0` in a pen, so it is
                         the width of "DF01 ⌄" and its box rather than of the
                         whole cell (Mark: "way wider than it needs to be"). */}
-                    {/* THE DAY ABOVE, ITS KITCHEN AND CLEAR SIDE BY SIDE
+                    {/* THE DAY AND CLEAR ON THE FIRST LINE, THE KITCHEN
                         BENEATH (Mark, 2026-12-06), once the picker became a
-                        raised box: a 36px box beside a 13px word made the pair
-                        a lopsided line, and stacked the day labels the column
-                        the way the other tables' headers do. Clear sits to the
-                        RIGHT of the picker it belongs with, centred on the
-                        box, so the header is two lines rather than three. */}
-                    <span className="block text-center">{d.short}</span>
-                    <span className="mt-1 flex items-center justify-center gap-2">
-                      <span className="w-fit shrink-0 normal-case tracking-normal">
-                        {editable ? (
-                          <PickList
-                            variant="field"
-                            value={kitchen}
-                            options={kitchenOptions}
-                            onPick={(v) => v && setKitchen(d.iso, v)}
-                            ariaLabel={`Which kitchen makes ${d.long}`}
-                            className={kitchenInk}
-                          />
-                        ) : (
-                          <span className={`px-1 py-0.5 ${kitchenClass}`}>
-                            {kitchenOptions.find((o) => o.value === kitchen)?.label ?? "—"}
-                          </span>
-                        )}
-                      </span>
-
+                        raised box: a 36px box beside a 13px word made a
+                        lopsided line. Clear sits with the DAY because it
+                        clears the day — the column of items beneath — and
+                        leaves the picker alone on its line. Baseline-aligned:
+                        Clear is 10px beside the day's 13px. */}
+                    <span className="flex items-baseline justify-center gap-2">
+                      <span className="shrink-0">{d.short}</span>
                       {/* Rendered on every day and DISABLED on an empty one,
                           never hidden: a control that vanishes cannot be told
                           from a feature that does not exist, and here the
                           reason it is dead is the empty column beneath it.
                           UNBOXED (Mark, 2026-09-09) — the quiet-control dress
                           the rest of this file uses, `text-subtle
-                          hover:text-ink`, so it does not compete with the
-                          picker's box beside it. */}
+                          hover:text-ink`, so it reads as a note on the day
+                          and does not compete with the picker's box. */}
                       {editable ? (
                         <button
                           type="button"
@@ -1384,6 +1367,24 @@ export function PlanMatrix({
                           Clear
                         </button>
                       ) : null}
+                    </span>
+                    <span className="mt-1 flex justify-center">
+                      <span className="w-fit shrink-0 normal-case tracking-normal">
+                        {editable ? (
+                          <PickList
+                            variant="field"
+                            value={kitchen}
+                            options={kitchenOptions}
+                            onPick={(v) => v && setKitchen(d.iso, v)}
+                            ariaLabel={`Which kitchen makes ${d.long}`}
+                            className={kitchenInk}
+                          />
+                        ) : (
+                          <span className={`px-1 py-0.5 ${kitchenClass}`}>
+                            {kitchenOptions.find((o) => o.value === kitchen)?.label ?? "—"}
+                          </span>
+                        )}
+                      </span>
                     </span>
                   </th>
                 );
