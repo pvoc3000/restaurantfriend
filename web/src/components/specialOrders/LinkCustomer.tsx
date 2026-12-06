@@ -9,7 +9,7 @@ import { Dialog, DIALOG_CANCEL_CLASS, DIALOG_COMMIT_CLASS } from "@/components/u
 import type { ActionMenuItem } from "@/components/ui/ActionMenu";
 import { TextInput } from "@/components/ui/TextInput";
 import { SearchGlyph } from "@/components/ui/SearchGlyph";
-import { BUTTON_CLASS } from "@/components/ui/buttons";
+import { BUTTON_CLASS, SMALL_BUTTON_CLASS } from "@/components/ui/buttons";
 import { ControlField } from "@/components/ui/ControlField";
 import {
   CONTACT_FIELD_LABEL,
@@ -65,6 +65,13 @@ import {
  * there is already an order to hang the customer on, and the write is the point
  * of the dialog.
  */
+/** Link (opens the dialog) or unlink, whichever applies now — never both. */
+type CustomerLinkCommands = {
+  link: (() => void) | null;
+  unlink: (() => void) | null;
+  busy: boolean;
+};
+
 export function LinkCustomer({
   orderId,
   orgId,
@@ -90,8 +97,13 @@ export function LinkCustomer({
   /** The menu's rows, handed back the way every other owner in
    *  `OrderCommandMenu` does it. REQUIRED — there is no button-row fallback,
    *  because the row of buttons this replaced is gone and a second way to draw
-   *  these commands is the drift that menu was built to end. */
-  children: (items: ActionMenuItem[]) => ReactNode;
+   *  these commands is the drift that menu was built to end.
+   *
+   *  The SECOND argument is the same link and unlink as functions, for
+   *  `LinkCustomerButton` below — the one other place these are drawn, by
+   *  Mark's request, and it should not have to find them among the menu rows by
+   *  their labels. Undefined when you cannot write. */
+  children: (items: ActionMenuItem[], commands?: CustomerLinkCommands) => ReactNode;
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -337,10 +349,15 @@ export function LinkCustomer({
         { label: "Unlink Customer", onSelect: () => void link(null), disabled: busy },
       ]
     : [{ label: "Link to Customer…", onSelect: openDialog }];
+  const commands: CustomerLinkCommands = {
+    link: currentCustomerId ? null : openDialog,
+    unlink: currentCustomerId ? () => void link(null) : null,
+    busy,
+  };
 
   return (
     <>
-      {children(items)}
+      {children(items, commands)}
 
       {/* A FAILURE FROM A MENU ROW HAS NOWHERE ELSE TO GO. `link` and
           `copyToContact` report through `error`, which is otherwise rendered
@@ -568,3 +585,46 @@ export function LinkCustomer({
   );
 }
 
+
+/**
+ * LINK / UNLINK AS SMALL BUTTONS IN THE CUSTOMER ROW (Mark, 2026-12-06: "Place
+ * the link customer button where the customer name would be displayed if the
+ * record was already linked, and place the unlink customer button after the
+ * customer name"). The same commands as the menu rows above, which stay: this
+ * is a second instance of `LinkCustomer`, so it owns its own dialog, and the
+ * menu's copy is untouched. Copy Customer to Contact stays menu-only — it was
+ * not asked for here.
+ *
+ * A client component because `LinkCustomer`'s children is a function, which a
+ * server page cannot pass. `name` is the page's own name or link, drawn before
+ * Unlink; with nothing linked, Link stands where it would be.
+ */
+export function LinkCustomerButton({
+  name,
+  ...props
+}: Omit<Parameters<typeof LinkCustomer>[0], "children"> & { name: ReactNode }) {
+  return (
+    <LinkCustomer {...props}>
+      {(_items, commands) => (
+        <>
+          {name}
+          {commands?.link && (
+            <button type="button" className={SMALL_BUTTON_CLASS} disabled={commands.busy} onClick={commands.link}>
+              link
+            </button>
+          )}
+          {commands?.unlink && (
+            <button
+              type="button"
+              className={SMALL_BUTTON_CLASS}
+              disabled={commands.busy}
+              onClick={commands.unlink}
+            >
+              unlink
+            </button>
+          )}
+        </>
+      )}
+    </LinkCustomer>
+  );
+}

@@ -64,6 +64,7 @@ import { ORDER_MESSAGE_COLUMNS, orderMailboxes, type OrderMessage } from "@/lib/
 import { orderEmailSubject } from "@/lib/specialOrderDocs";
 import { OrderLog, type OrderEventRow } from "@/components/specialOrders/OrderLog";
 import { OrderCommandMenu } from "@/components/specialOrders/OrderCommandMenu";
+import { LinkCustomerButton } from "@/components/specialOrders/LinkCustomer";
 import { receiptGaps } from "@/lib/receiptReadiness";
 import { OrderDelivery } from "@/components/specialOrders/OrderDelivery";
 import { TimeCell } from "@/components/specialOrders/TimeCell";
@@ -602,6 +603,27 @@ export async function SpecialOrderDetail({
   // The Page Permissions sheet: staff READ an order, supervisor+ change it —
   // 092 widened decision 7's select policies for the read half.
   const canWrite = canEditPage(session.membership.role, "/special-orders");
+  /** Linking a customer — the command menu's rows AND the Customer row's
+   *  link / unlink buttons, two `LinkCustomer` instances fed alike. */
+  const linkCustomer = {
+    orderId: id,
+    orgId: row.org_id as string,
+    currentCustomerId: (row.customer_id as string | null) ?? null,
+    currentCustomerLabel: customer ? customerLabel(customer) : null,
+    linkedCustomer: customer
+      ? {
+          name: customerContactName(customer),
+          phone: customer.phone,
+          email: customer.email,
+        }
+      : null,
+    contact: {
+      name: row.contact_name as string | null,
+      phone: row.contact_phone as string | null,
+      email: row.contact_email as string | null,
+    },
+    canWrite,
+  };
 
   /* ------------------------------------------------------------------------
    * DECISION 9's LOCK (Mark, 2026-08-27)
@@ -1019,27 +1041,7 @@ export async function SpecialOrderDetail({
               /* EVERY KIND, templates included — the Customer row is not
                  kind-gated on the Info tab and never has been, so gating the
                  commands would quietly take linking away from templates. */
-              customer={
-                {
-                      orderId: id,
-                      orgId: row.org_id as string,
-                      currentCustomerId: (row.customer_id as string | null) ?? null,
-                      currentCustomerLabel: customer ? customerLabel(customer) : null,
-                      linkedCustomer: customer
-                        ? {
-                            name: customerContactName(customer),
-                            phone: customer.phone,
-                            email: customer.email,
-                          }
-                        : null,
-                      contact: {
-                        name: row.contact_name as string | null,
-                        phone: row.contact_phone as string | null,
-                        email: row.contact_email as string | null,
-                      },
-                      canWrite,
-                }
-              }
+              customer={linkCustomer}
               create={
                 /* "New Order…" — the list's own dialog, reached from the
                    record (Mark, 2026-09-20). Every kind offers it: a new order
@@ -1296,19 +1298,27 @@ export async function SpecialOrderDetail({
                         nothing to press. */}
                     <Row label="Customer">
                       <span className="flex flex-wrap items-center gap-3">
-                        {customer ? (
-                          <Link
-                            href={withFrom(`/customers/${customer.id}`, {
-                              href: orderTabHref(id, "info", rawParams),
-                              label: `#${row.number as string}`,
-                            })}
-                            className={`${READ_ONLY_VALUE} underline underline-offset-2 hover:text-ink`}
-                          >
-                            {customerLabel(customer)}
-                          </Link>
-                        ) : (
-                          <span className={`${READ_ONLY_VALUE} text-faint`}>None linked</span>
-                        )}
+                        {/* With nothing linked and a pen in hand, Link stands
+                            where the name would; "None linked" is left for
+                            those who cannot change it. */}
+                        <LinkCustomerButton
+                          {...linkCustomer}
+                          name={
+                            customer ? (
+                              <Link
+                                href={withFrom(`/customers/${customer.id}`, {
+                                  href: orderTabHref(id, "info", rawParams),
+                                  label: `#${row.number as string}`,
+                                })}
+                                className={`${READ_ONLY_VALUE} underline underline-offset-2 hover:text-ink`}
+                              >
+                                {customerLabel(customer)}
+                              </Link>
+                            ) : canWrite ? null : (
+                              <span className={`${READ_ONLY_VALUE} text-faint`}>None linked</span>
+                            )
+                          }
+                        />
                       </span>
                     </Row>
                     <Row label="Their phone">
