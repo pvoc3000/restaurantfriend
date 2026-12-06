@@ -1313,6 +1313,13 @@ export function PlanMatrix({
                 // read as an inconsistency rather than as emphasis.
                 const kitchenClass =
                   kitchen === locationId ? "text-[13px] text-muted" : "text-[13px] text-ink";
+                // The picker itself wears `field`'s raised box (Mark,
+                // 2026-12-06: "give the kitchen pick list for each weekday a
+                // proper button look so it's more obvious") — the dotted
+                // underline did not say it could be pressed. COLOUR ONLY here:
+                // `field` states its own size, and a competing `text-[13px]`
+                // would win or lose by stylesheet order.
+                const kitchenInk = kitchen === locationId ? "text-muted" : "text-ink";
                 return (
                   <th
                     key={d.iso}
@@ -1339,18 +1346,18 @@ export function PlanMatrix({
                         it renders the width of the whole cell for a
                         four-character code (Mark: "way wider than it needs to
                         be") and starves whatever sits beside it. Penned, it is
-                        45px — the width of "DF01 ⌄". */}
+                        the width of "DF01 ⌄" and its box. */}
                     <span className="flex items-baseline justify-center gap-2">
                       <span className="shrink-0">{d.short}</span>
                       <span className="w-fit shrink-0 normal-case tracking-normal">
                         {editable ? (
                           <PickList
-                            variant="inline"
+                            variant="field"
                             value={kitchen}
                             options={kitchenOptions}
                             onPick={(v) => v && setKitchen(d.iso, v)}
                             ariaLabel={`Which kitchen makes ${d.long}`}
-                            className={kitchenClass}
+                            className={kitchenInk}
                           />
                         ) : (
                           <span className={`px-1 py-0.5 ${kitchenClass}`}>
