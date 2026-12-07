@@ -117,7 +117,7 @@
    art at all three sizes. The bar itself was NOT checked in a browser — the
    test pane sat on `/lock`.
 
-   **USE DESCRIPTION IS PER TAG NOW (Mark, 2026-12-07; migration 230, WRITTEN,
+   **USE DESCRIPTION IS PER TAG NOW (Mark, 2026-12-07; migration 230, APPLIED
    not applied)** — "make it a per-tag checkbox, and have the preview screen
    show it". The print bar's Replace Description checkbox is GONE; Hide Price
    stays there. `display_tags.use_description` (default false) is ticked on the
@@ -127,7 +127,10 @@
    draw the same black box with the same lines as the sheet — `fitDescription`
    chooses the breaks for both, and the dash/quote straightening moved from
    the PDF into `lib/displayTags` (`tagSafeText`) so they break on the same
-   characters. A checkbox rather than a switch because Mark asked for one, and
-   the record's Active beside it is still a checkbox too.
-   Verified: tsc, lint, 2610 fixtures. NOT checked in a browser — `/tags` and
-   the record select the new column, so both fail until 230 is applied.
+   characters. Both it and the record's Active are SWITCHES (Mark, the same day:
+   "active and use description should be switches"), which ends the tag
+   record's entry in `ui-parts.md`'s list of screens still on checkboxes.
+   Verified: tsc, lint, 2610 fixtures; 230 applied by CLI (84 tags, all off);
+   in the browser, ticking it on Pride Donuts saved, set the box on the 2x3.5
+   and 2x8 previews with the sheet's breaks, and was ticked off again; `/tags`
+   loads with the new select.

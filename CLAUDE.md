@@ -80,7 +80,7 @@ feature.** `docs/master-plan.md` has the overall roadmap.
 4k. 🚧 Facility checks (checklists, tasks, maintenance, inspections, documents, equipment; a task/maintenance record with its own history and permanent notes, 226 APPLIED 2026-11-23) — `docs/history/04k-facility-checks.md`
 4l. ✅ QuickBooks Online (bills, invoices, connection, credentials; 🚧 QuickBooks as a test processor on customer invoices, migration 131 + `qbo-webhook`; 165 delivery and rush on their own items, kitchen Class/Location on sales invoices — APPLIED + deployed 2026-10-01; the tax code is chosen by the order's rate at send time, 2026-10-02) — `docs/history/04l-quickbooks.md`
 4m. ✅ Page permissions (`lib/pageAccess.ts`, migration 092) — `docs/history/04m-page-permissions.md`
-4n. ✅ Tags (display signs priced at print time) — `docs/history/04n-tags.md`
+4n. ✅ Tags (display signs priced at print time; 230 Use Description per tag, APPLIED 2026-12-07) — `docs/history/04n-tags.md`
 4o. ✅ Shared iPad PIN switching (migration 097) — `docs/history/04o-shared-ipad.md`
 4p. ✅ Tablet shell (bar, `/start` tiles, batch log on tablet) — `docs/history/04p-tablet-shell.md`
 4q. ✅ Desk start page (`/start`; customizable widgets per person, migration 207 APPLIED 2026-10-20) — `docs/history/04q-desk-start.md`

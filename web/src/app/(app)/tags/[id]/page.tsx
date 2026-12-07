@@ -178,7 +178,7 @@ export default async function TagPage({
           </dd>
           <dt className={label}>Active</dt>
           <dd>
-            <ActiveToggle table="display_tags" id={id} active={row.is_active} readOnly={!editable} />
+            <ActiveToggle table="display_tags" id={id} active={row.is_active} control="switch" readOnly={!editable} />
           </dd>
           <dt className={`${label} self-start pt-2`}>Description</dt>
           <dd>
@@ -203,6 +203,7 @@ export default async function TagPage({
               active={row.use_description}
               label="Use Description"
               yesNo
+              control="switch"
               readOnly={!editable}
             />
           </dd>
