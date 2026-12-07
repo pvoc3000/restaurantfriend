@@ -118,7 +118,7 @@
    test pane sat on `/lock`.
 
    **USE DESCRIPTION IS PER TAG NOW (Mark, 2026-12-07; migration 230, APPLIED
-   not applied)** — "make it a per-tag checkbox, and have the preview screen
+   2026-12-07)** — "make it a per-tag checkbox, and have the preview screen
    show it". The print bar's Replace Description checkbox is GONE; Hide Price
    stays there. `display_tags.use_description` (default false) is ticked on the
    record, under Description, and copies with Duplicate. The list page puts the
