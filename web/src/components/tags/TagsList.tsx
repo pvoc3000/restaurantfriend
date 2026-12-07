@@ -40,8 +40,8 @@ import { PrintTags } from "./PrintTags";
 export type TagRow = {
   id: string;
   title: string;
-  /** The record's Description, trimmed; null when blank. Printed over the
-   *  art's own only when Replace description is ticked. */
+  /** What prints over the art's description: the record's Description,
+   *  trimmed, when its Use Description is ticked (230); otherwise null. */
   description: string | null;
   item_id: string | null;
   item_name: string | null;
@@ -117,7 +117,6 @@ export function TagsList({
   // Print options — both off by default, and neither is remembered: a sheet
   // printed without prices should be a choice made for THAT sheet.
   const [hidePrice, setHidePrice] = useState(false);
-  const [replaceDescription, setReplaceDescription] = useState(false);
   // Item first (Mark, 2026-09-06): the tags are read against the case, which
   // is arranged by donut, and a tag's own title is the donut's stage name.
   const [sort, setSort] = useState<{ key: string; dir: SortDir }>({ key: "item", dir: "asc" });
@@ -374,9 +373,6 @@ export function TagsList({
           <Checkbox checked={hidePrice} onChange={setHidePrice}>
             Hide Price
           </Checkbox>
-          <Checkbox checked={replaceDescription} onChange={setReplaceDescription}>
-            Replace Description
-          </Checkbox>
           {TAG_SIZES.map((s) => (
             <PrintTags
               key={s}
@@ -385,7 +381,6 @@ export function TagsList({
               locationCode={locationCode}
               today={today}
               hidePrice={hidePrice}
-              replaceDescription={replaceDescription}
             />
           ))}
           {editable && (

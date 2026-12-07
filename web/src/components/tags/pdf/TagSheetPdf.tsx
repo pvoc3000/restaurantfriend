@@ -4,8 +4,8 @@
 //
 // Each label is the stored background with a black box over the price baked
 // into it and the CURRENT price set in that box — or nothing in it, under
-// Hide Price — and, under Replace Description, a second box over the baked-in
-// description with the record's Description set in it — the geometry is
+// Hide Price — and, on a tag whose Use Description is ticked (230), a second
+// box over the baked-in description with the record's Description set in it — the geometry is
 // `lib/displayTags`', shared with the on-screen preview, so the two can only
 // ever disagree by font metrics. Labels are packed edge to edge on a letter
 // sheet (8-up for 2x3.5, 3-up for 2x8 and 2x10, the last in landscape) with
@@ -21,6 +21,7 @@ import {
   descriptionBoxFor,
   descriptionInset,
   fitDescription,
+  tagSafeText,
   imageBoxFor,
   labelOrigin,
   priceBoxFor,
@@ -32,28 +33,13 @@ import {
  *  on having loaded (`ChecklistPdf`'s note). Nothing here wraps anyway. */
 Font.registerHyphenationCallback((word) => [word]);
 
-/**
- * The bundled Helvetica is WinAnsi and emits NOTHING for a character it
- * cannot place. A price is ASCII by construction (`formatTagPrice`), but the
- * substitution is cheap insurance against the day one is typed by hand.
- */
-const PDF_SAFE: [RegExp, string][] = [
-  [/[–—]/g, "-"],
-  [/[‘’]/g, "'"],
-  [/[“”]/g, '"'],
-];
-function pdfText(raw: string): string {
-  let out = raw;
-  for (const [from, to] of PDF_SAFE) out = out.replace(from, to);
-  return out;
-}
 
 export type TagPrint = {
   /** A signed URL the renderer fetches while building — valid because the page that minted it is the page you pressed Print on. */
   url: string;
   /** "$4.95" — or null under Hide Price: the box still covers the art's own figure, empty. */
   price: string | null;
-  /** The record's Description under Replace Description; null leaves the art's own. */
+  /** The record's Description when its Use Description is ticked; null leaves the art's own. */
   description: string | null;
   title: string;
 };
@@ -96,7 +82,7 @@ function Label({ size, tag, index }: { size: TagSize; tag: TagPrint; index: numb
   const art = imageBoxFor(size);
   const box = priceBoxFor(size);
   const descBox = descriptionBoxFor(size);
-  const fitted = tag.description ? fitDescription(pdfText(tag.description), size) : null;
+  const fitted = tag.description ? fitDescription(tagSafeText(tag.description), size) : null;
   return (
     <View
       style={{
@@ -159,7 +145,7 @@ function Label({ size, tag, index }: { size: TagSize; tag: TagPrint; index: numb
         }}
       >
         <Text style={{ fontFamily: PRICE_FONT, fontSize: PRICE_FONT_SIZE[size], color: "#fff" }}>
-          {tag.price ? pdfText(tag.price) : ""}
+          {tag.price ? tagSafeText(tag.price) : ""}
         </Text>
       </View>
     </View>

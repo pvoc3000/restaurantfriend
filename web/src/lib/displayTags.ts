@@ -199,6 +199,22 @@ export function wrapWords(text: string, font: "Helvetica" | "Helvetica-Bold", fo
   return lines;
 }
 
+/**
+ * The bundled Helvetica is WinAnsi and emits NOTHING for a character it
+ * cannot place, so dashes and curly quotes go straight. Shared by the PDF and
+ * the record's preview so both break the description on the same characters.
+ */
+const TAG_SAFE: [RegExp, string][] = [
+  [/[–—]/g, "-"],
+  [/[‘’]/g, "'"],
+  [/[“”]/g, '"'],
+];
+export function tagSafeText(raw: string): string {
+  let out = raw;
+  for (const [from, to] of TAG_SAFE) out = out.replace(from, to);
+  return out;
+}
+
 export type FittedDescription = { lines: string[]; fontSize: number; lineHeight: number; font: "Helvetica" | "Helvetica-Bold" };
 
 /**
@@ -342,13 +358,15 @@ export function tagImagePath(orgId: string, tagId: string, fileName: string): st
   return `${orgId}/${tagId}/${crypto.randomUUID()}${ext}`;
 }
 
-export const TAG_SELECT = "id, production_item_id, title, description, is_active, created_at";
+export const TAG_SELECT = "id, production_item_id, title, description, use_description, is_active, created_at";
 
 export type DisplayTag = {
   id: string;
   production_item_id: string | null;
   title: string;
   description: string | null;
+  /** Set the Description over the art's own on the preview and every sheet (230). */
+  use_description: boolean;
   is_active: boolean;
   created_at: string;
 };

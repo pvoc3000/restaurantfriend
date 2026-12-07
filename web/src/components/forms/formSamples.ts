@@ -643,7 +643,7 @@ export function sampleChecklist(orgName: string): ChecklistPdfData {
 
 /** Tag art is an uploaded image; the sample uses the app's own icon, which
  *  the renderer fetches from this origin. One tag shows Hide Price (an empty
- *  box) and two Replace Description, one short and one that has to shrink. */
+ *  box) and two Use Description, one short and one that has to shrink. */
 export function sampleTags(origin: string): TagPrint[] {
   const url = `${origin}/icon-512.png`;
   return [

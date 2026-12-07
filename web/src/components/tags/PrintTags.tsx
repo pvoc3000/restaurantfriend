@@ -17,9 +17,9 @@ import type { TagPrint } from "./pdf/TagSheetPdf";
  * and says nothing — so only the background is. The button says how many of
  * the selection qualify and, at zero, why not.
  *
- * Replace Description sets the record's Description over the art's own; a
- * tag whose Description is blank keeps the art's, rather than printing an
- * empty box where the words were.
+ * A tag whose Use Description is ticked (230) prints its Description over the
+ * art's own — `TagRow.description` is already null otherwise, and null when
+ * blank, so a blank one keeps the art's words rather than an empty box.
  *
  * THE WINDOW OPENS SYNCHRONOUSLY, before any `await` (`PrintChecklist`'s note).
  * The backgrounds reach the renderer as the signed URLs the page was served
@@ -32,14 +32,12 @@ export function PrintTags({
   locationCode,
   today,
   hidePrice,
-  replaceDescription,
 }: {
   size: TagSize;
   tags: TagRow[];
   locationCode: string;
   today: string;
   hidePrice: boolean;
-  replaceDescription: boolean;
 }) {
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState<string | null>(null);
@@ -48,7 +46,7 @@ export function PrintTags({
     const url = t.images[size]?.url;
     const price = hidePrice ? null : formatTagPrice(t.price);
     if (!url || (!hidePrice && !price)) return [];
-    return [{ url, price, description: replaceDescription ? t.description : null, title: t.title }];
+    return [{ url, price, description: t.description, title: t.title }];
   });
   const withoutArt = tags.filter((t) => !t.images[size]?.url).length;
   const withoutPrice = hidePrice ? 0 : tags.filter((t) => t.images[size]?.url && t.price === null).length;

@@ -87,6 +87,9 @@ export default async function TagPage({
     ).price;
   }
   const priceText = formatTagPrice(price);
+  // What the previews set over the art's description: the record's own, when
+  // Use Description is ticked and it is not blank — the sheets' rule.
+  const descriptionText = row.use_description ? row.description?.trim() || null : null;
 
   const paths = (images ?? []).map((i) => i.storage_path as string);
   const signed = new Map<string, string>();
@@ -191,6 +194,18 @@ export default async function TagPage({
               ariaLabel="Description"
             />
           </dd>
+          <dt className={label}>Use Description</dt>
+          <dd>
+            <ActiveToggle
+              table="display_tags"
+              id={id}
+              column="use_description"
+              active={row.use_description}
+              label="Use Description"
+              yesNo
+              readOnly={!editable}
+            />
+          </dd>
         </dl>
       </section>
 
@@ -203,6 +218,7 @@ export default async function TagPage({
             size={size}
             image={slots[size] ?? null}
             price={priceText}
+            description={descriptionText}
             scale={PREVIEW_SCALE}
             editable={editable}
           />

@@ -41,6 +41,7 @@ export function TagImageSlot({
   size,
   image,
   price,
+  description,
   scale,
   editable,
 }: {
@@ -49,6 +50,8 @@ export function TagImageSlot({
   size: TagSize;
   image: SlotImage | null;
   price: string | null;
+  /** Set over the art's description — null unless Use Description is ticked. */
+  description: string | null;
   scale: number;
   editable: boolean;
 }) {
@@ -119,7 +122,7 @@ export function TagImageSlot({
   }
 
   const busy = uploading || removing;
-  const preview = <TagPreview key={image?.storage_path ?? "none"} size={size} url={image?.url ?? null} price={price} scale={scale} />;
+  const preview = <TagPreview key={image?.storage_path ?? "none"} size={size} url={image?.url ?? null} price={price} description={description} scale={scale} />;
 
   return (
     <section className="space-y-3">

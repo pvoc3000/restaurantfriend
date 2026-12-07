@@ -116,3 +116,18 @@
    fitter); real sheets rendered in Node over the Caramel Assault and Dag Nutty
    art at all three sizes. The bar itself was NOT checked in a browser — the
    test pane sat on `/lock`.
+
+   **USE DESCRIPTION IS PER TAG NOW (Mark, 2026-12-07; migration 230, WRITTEN,
+   not applied)** — "make it a per-tag checkbox, and have the preview screen
+   show it". The print bar's Replace Description checkbox is GONE; Hide Price
+   stays there. `display_tags.use_description` (default false) is ticked on the
+   record, under Description, and copies with Duplicate. The list page puts the
+   trimmed Description into `TagRow.description` only when it is ticked, so
+   `PrintTags` just passes it on. The record's three previews (`TagPreview`) now
+   draw the same black box with the same lines as the sheet — `fitDescription`
+   chooses the breaks for both, and the dash/quote straightening moved from
+   the PDF into `lib/displayTags` (`tagSafeText`) so they break on the same
+   characters. A checkbox rather than a switch because Mark asked for one, and
+   the record's Active beside it is still a checkbox too.
+   Verified: tsc, lint, 2610 fixtures. NOT checked in a browser — `/tags` and
+   the record select the new column, so both fail until 230 is applied.

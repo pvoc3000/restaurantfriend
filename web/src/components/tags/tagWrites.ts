@@ -30,7 +30,7 @@ export async function deleteTags(
 }
 
 /**
- * A copy of a tag — title "… copy", the same item, description and state,
+ * A copy of a tag — title "… copy", the same item, description, Use Description and state,
  * and every background COPIED in the bucket under the new tag's own folder
  * (095's policies authorise off the folder, so the copy cannot share the
  * original's objects). Written parent-first; if a background fails to copy
@@ -57,6 +57,7 @@ export async function duplicateTag(
       org_id: orgId,
       title: duplicateTitle((titles ?? []).map((t) => t.title as string), source.title),
       description: source.description,
+      use_description: source.use_description,
       production_item_id: source.production_item_id,
       is_active: source.is_active,
       created_by: uid,
