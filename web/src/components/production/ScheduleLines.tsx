@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { PickList } from "@/components/ui/PickList";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useScheduleSearch } from "@/components/production/ScheduleSearch";
-import { DANGER_BUTTON_CLASS } from "@/components/ui/buttons";
+import { BUTTON_CLASS, DANGER_BUTTON_CLASS } from "@/components/ui/buttons";
 import { RowMenu } from "@/components/ui/RowMenu";
 import { Steppers } from "@/components/ui/Steppers";
 import { useLatestWrite } from "@/lib/latestWrite";
@@ -320,7 +320,7 @@ export function ScheduleLines({
   vocabulary,
 }: {
   rows: ScheduleLineRow[];
-  /** For the one write here that INSERTS — see `duplicateLine`. */
+  /** For the one write here that INSERTS — see `duplicateLines`. */
   orgId: string;
   scheduleId: string;
   /** Purchaser+ — the par, the note, adding and striking lines. */
@@ -341,7 +341,9 @@ export function ScheduleLines({
 
   const [grouping, setGrouping] = useState<Grouping>("type");
   const [checked, setChecked] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
+  // WHICH write is running, so the bar can say so on the right button; every
+  // control that writes is disabled while any of them is.
+  const [busy, setBusy] = useState<"remove" | "duplicate" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const search = useScheduleSearch();
 
@@ -405,7 +407,7 @@ export function ScheduleLines({
       `\n\nRegenerating this day would bring back anything the plans still carry.`;
     if (!(await confirmDialog({ ...splitConfirmMessage(message), confirmLabel: "Take off schedule", tone: "danger" }))) return;
 
-    setBusy(true);
+    setBusy("remove");
     setError(null);
     // `.select()` its own result: a delete matching no policy removes zero rows
     // and PostgREST returns NO error, so a bare delete reports a cheerful
@@ -415,7 +417,7 @@ export function ScheduleLines({
       .delete()
       .in("id", ids)
       .select("id");
-    setBusy(false);
+    setBusy(null);
     if (err) {
       setError(err.message);
       return;
@@ -429,7 +431,7 @@ export function ScheduleLines({
   }
 
   /**
-   * Copy a line — same item, same par, same descriptors and note, ready to be
+   * Copy lines — same item, same par, same descriptors and note, ready to be
    * edited into the thing you actually wanted.
    *
    * THE COPY IS `manual` UNLESS IT CAME FROM AN ORDER, and that is migration
@@ -451,12 +453,15 @@ export function ScheduleLines({
    * No `planned_par`: the plan never carried this row, which `planDeviation`
    * then reads as ADDED rather than as a par that disagrees.
    */
-  async function duplicateLine(row: ScheduleLineRow) {
-    setBusy(true);
+  async function duplicateLines(lines: ScheduleLineRow[]) {
+    if (lines.length === 0) return;
+    setBusy("duplicate");
     setError(null);
+    // ONE insert for the whole selection, so a refusal leaves nothing half
+    // copied. The row ⋯ menu and the selection bar both come through here.
     const { data, error: err } = await supabase
       .from("production_schedule_items")
-      .insert({
+      .insert(lines.map((row) => ({
         // EXPLICITLY — design rule 1. Nothing defaults it, and an omitted one
         // fails the insert policy's WITH CHECK and is reported as an RLS
         // refusal rather than as the missing column it is.
@@ -474,9 +479,9 @@ export function ScheduleLines({
         par: row.par,
         par_source: row.par_source === "special_order" ? "special_order" : "manual",
         note: row.note,
-      })
+      })))
       .select("id");
-    setBusy(false);
+    setBusy(null);
     if (err) {
       setError(
         /production_schedule_items_generated_line/.test(err.message)
@@ -489,6 +494,9 @@ export function ScheduleLines({
       setError("Nothing was added — you may not have permission to change this schedule.");
       return;
     }
+    // The copies are new rows, not the ones ticked; keeping the old ticks would
+    // leave a selection that looks like it covers the copies and doesn't.
+    setChecked(new Set());
     router.refresh();
   }
 
@@ -768,8 +776,8 @@ export function ScheduleLines({
                         r.par_source === "special_order"
                           ? "Same item and par, ready to be edited"
                           : "A copy of this line, added by hand",
-                      disabled: busy,
-                      onSelect: () => void duplicateLine(r),
+                      disabled: busy !== null,
+                      onSelect: () => void duplicateLines([r]),
                     },
                     {
                       label: "Delete line",
@@ -778,7 +786,7 @@ export function ScheduleLines({
                           ? "It carries a counted quantity"
                           : "Takes it off tonight's sheet",
                       danger: true,
-                      disabled: busy,
+                      disabled: busy !== null,
                       onSelect: () => void removeLines([r.id]),
                     },
                   ]}
@@ -825,11 +833,21 @@ export function ScheduleLines({
               </span>
               <button
                 type="button"
+                onClick={() =>
+                  void duplicateLines(sorted.filter((r) => checked.has(r.id)))
+                }
+                disabled={busy !== null}
+                className={BUTTON_CLASS}
+              >
+                {busy === "duplicate" ? "Duplicating…" : "Duplicate"}
+              </button>
+              <button
+                type="button"
                 onClick={() => void removeLines([...checked])}
-                disabled={busy}
+                disabled={busy !== null}
                 className={DANGER_BUTTON_CLASS}
               >
-                {busy ? "Removing…" : "Remove from this schedule"}
+                {busy === "remove" ? "Removing…" : "Remove from this schedule"}
               </button>
               <button
                 type="button"
