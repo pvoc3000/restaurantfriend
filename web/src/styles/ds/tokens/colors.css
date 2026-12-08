@@ -69,12 +69,6 @@
      for one. See `.mac-primary` in styles/mac-look.css. */
   --rf-blue-100: #e3edfb;
 
-  /* Blue INK — the one blue that is a stroke rather than a fill (Mark,
-     2026-12-07): `ui/FilterPower`'s lit state, after black-vs-grey proved too
-     close to tell on from off at a glance. 5.2:1 on white. Not a state colour
-     either: it says a control is ENGAGED, which no record can be. */
-  --rf-blue-600: #2563eb;
-
   /* Orange — the invoice status ladder's "Submitted" rung (Mark, 2026-09-03):
      pushed to QuickBooks, waiting on payment. It sits between Approved's
      green and Paid's white on the same ladder, so it needs its own hue —

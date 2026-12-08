@@ -35,8 +35,6 @@
      screen is pointing at. `PRIMARY_BUTTON_CLASS` was a raw `bg-[#c0c0c0]`
      before this, which is why nothing could find it. */
   --color-commit-fill: var(--rf-blue-100);
-  /* A control that is ENGAGED — `ui/FilterPower` lit. See --rf-blue-600. */
-  --color-engaged: var(--rf-blue-600);
   --font-sans: var(--rf-font-sans);
   --radius-*: initial; /* kill Tailwind's radii — the system is square */
   --shadow-*: initial; /* kill Tailwind's shadows */

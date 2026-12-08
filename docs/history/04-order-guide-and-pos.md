@@ -1494,3 +1494,7 @@ not as questions:
   engaged rather than for any record state; off is `text-faint`.
 - **Flush against Show** (Mark, same day: "remove the gap"): the button and
   Show are one gapless flex pair inside the row's `gap-4`.
+- **Back to BLACK when on** (Mark, same day: "make it black, not blue"); off
+  stays the LIGHT grey `text-faint`, which is what actually fixed the contrast.
+  The `--rf-blue-600` / `text-engaged` token added for the blue had no other
+  caller and was removed with it.
