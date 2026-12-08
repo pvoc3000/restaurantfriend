@@ -58,6 +58,7 @@ import type { PoListRow } from "@/app/(app)/purchase-orders/page";
 import { BUTTON_CLASS } from "@/components/ui/buttons";
 import { confirmDialog, splitConfirmMessage } from "@/lib/confirm";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 import { useSearchLoadsAllDates } from "@/lib/searchWindow";
 
 // Widths and hidden columns share this key — one table, one identity.
@@ -108,6 +109,7 @@ export function PurchaseOrderList({
   activeLocationCode,
   capped,
   searchLoaded,
+  filtersOffLoaded,
   editable,
   orgId,
   locationId,
@@ -121,8 +123,10 @@ export function PurchaseOrderList({
   today: string;
   activeLocationCode: string;
   capped: boolean;
-  /** The term the server searched for, all dates — `lib/searchWindow`. */
+  /** The term the server searched for — `lib/searchWindow`. */
   searchLoaded: string;
+  /** Whether the server loaded every date, the filters being off. */
+  filtersOffLoaded: boolean;
   /**
    * The Page Permissions sheet's cell for /purchase-orders (2026-09-04). A
    * supervisor is Read Only there, and this list had never taken a role at
@@ -171,16 +175,36 @@ export function PurchaseOrderList({
     );
   }
 
+  /** Choosing a filter is asking for it: the filters come back on. */
+  function pick(patch: Partial<PoFilters>) {
+    update({ ...patch, filtersOff: false });
+  }
+
   // The date window is a server filter, so changing it must re-run the page —
   // router.push, not the replaceState the other filters use. setFilters as
   // well as pushing: the push re-renders the server component but does NOT
   // remount this one, so state seeded from props would otherwise keep showing
-  // the old window on the chips.
+  // the old window on the chips. Picking one turns the filters back on, and
+  // the cookie is written HERE, before the push: the URL never says "on", so
+  // the server falls back to the cookie, which the effect above would only
+  // update after the request had left.
   function setRange(picked: DateRange | null) {
-    const next = { ...filters, range: poRangeFromPicker(picked, today) };
+    const next = {
+      ...filters,
+      range: poRangeFromPicker(picked, today),
+      filtersOff: false,
+    };
     setFilters(next);
+    document.cookie = `${PO_VIEW_COOKIE}=${serializePoView(next)}; path=/; SameSite=Lax`;
     router.push(poListHref(next));
   }
+
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Window, Vendors and Status aside — the window on the server,
+  // which then loads every date. Idle when all three are at their widest.
+  const filtersIdle =
+    filters.range === "all" && filters.status.length === 0 && filters.vendors.length === 0;
+  const off = filters.filtersOff && !filtersIdle;
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -196,32 +220,34 @@ export function PurchaseOrderList({
   const beforeVendor = useMemo(() => {
     const words = filters.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return orders.filter((po) => {
-      // A search looks past Status and Vendors — the `lib/filterMenus` rule.
-      // The window holds: only it was loaded.
-      if (words.length === 0) {
-        // A set; empty means every status.
-        return filters.status.length === 0 || filters.status.includes(po.status);
+      if (words.length > 0) {
+        const haystack = `${po.po_number} ${po.vendors?.name ?? ""} ${po.status}`.toLowerCase();
+        if (!words.every((w) => haystack.includes(w))) return false;
       }
-      const haystack = `${po.po_number} ${po.vendors?.name ?? ""} ${po.status}`.toLowerCase();
-      return words.every((w) => haystack.includes(w));
+      // A set; empty means every status.
+      return off || filters.status.length === 0 || filters.status.includes(po.status);
     });
-  }, [orders, filters.status, filters.q]);
+  }, [orders, filters.status, filters.q, off]);
 
   const vendorOptions = useMemo(
     () => vendorFilterOptions(beforeVendor.map((po) => po.vendors?.name), filters.vendors),
     [beforeVendor, filters.vendors]
   );
 
-  const searching = filters.q.trim() !== "";
-  // The window pauses too, and the server searches every date — debounced,
-  // because the page caps at 500 and the term decides which 500.
-  useSearchLoadsAllDates(filters.q.trim(), searchLoaded, () => poListHref(filters));
+  // The server searches, within the window unless the filters are off — so
+  // it is asked again when the term changes (debounced, because the page caps
+  // at 500 and the term decides which 500) or the filters switch on or off.
+  useSearchLoadsAllDates(
+    `${filters.q.trim()}|${filters.filtersOff ? "off" : ""}`,
+    `${searchLoaded}|${filtersOffLoaded ? "off" : ""}`,
+    () => poListHref(filters)
+  );
   const visible = useMemo(
     () =>
-      searching
+      off
         ? beforeVendor
         : beforeVendor.filter((po) => matchesVendorFilter(po.vendors?.name, filters.vendors)),
-    [beforeVendor, filters.vendors, searching]
+    [beforeVendor, filters.vendors, off]
   );
 
   const sorted = useMemo(
@@ -912,31 +938,40 @@ export function PurchaseOrderList({
             version needed the 256px this cell used to have. MEASURED rather
             than guessed: 192 clipped it by 11, because the trigger gives 16px
             back to the clear button and the face `truncate`s in silence. */}
-        <div className={searching ? PAUSED : undefined}>
-          <ControlField label="Window">
-            <div className="w-52">
-              <RangePicker
-                value={poRangeBounds(filters.range, today)}
-                onChange={setRange}
-                presets={PO_RANGE_PRESETS}
-                today={today}
-                ariaLabel="Date window"
-                placeholder="All time"
-              />
-            </div>
-          </ControlField>
+        {/* The filter toggle, flush against the search box and the window
+            (`-ml-4` takes back the row's gap). */}
+        <div className="-ml-4 flex items-end">
+          <FilterToggle
+            on={!filters.filtersOff}
+            idle={filtersIdle}
+            onToggle={() => update({ filtersOff: !filters.filtersOff })}
+          />
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Window">
+              <div className="w-52">
+                <RangePicker
+                  value={poRangeBounds(filters.range, today)}
+                  onChange={setRange}
+                  presets={PO_RANGE_PRESETS}
+                  today={today}
+                  ariaLabel="Date window"
+                  placeholder="All time"
+                />
+              </div>
+            </ControlField>
+          </div>
         </div>
 
         {/* A SET, not a one-of-N: "BakeMark and Chefs Warehouse" is the
             question this list is asked, and eighty vendors were never going to
             be a row of tabs. It sits with the controls that NARROW the list,
             and the picker grows its own find box past eight options. */}
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Vendors">
             <PickSet
               options={vendorOptions}
               value={filters.vendors}
-              onChange={(vendors) => update({ vendors })}
+              onChange={(vendors) => pick({ vendors })}
               allLabel="All vendors"
               noun="vendors"
               label="Which vendors to show"
@@ -963,12 +998,12 @@ export function PurchaseOrderList({
             AND THE CHOSEN STATUS IS ALWAYS IN THE LIST — see `statusTabs`,
             where keeping it is what makes the trigger read "Received" rather
             than the raw column value on a window that holds none. */}
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Status">
             <PickSet
               options={statusOptions}
               value={filters.status}
-              onChange={(next) => update({ status: next as PoStatus[] })}
+              onChange={(next) => pick({ status: next as PoStatus[] })}
               allLabel="All"
               noun="statuses"
               label="Which statuses to show"
@@ -995,8 +1030,9 @@ export function PurchaseOrderList({
 
       {capped && (
         <p className="border border-ink bg-mark-fill px-4 py-3 text-sm text-ink">
-          Showing the 500 most recent orders in this window — narrow the window
-          to see everything in it.
+          {filtersOffLoaded
+            ? "Showing the 500 most recent orders across every date — refine the search or switch the filters back on."
+            : "Showing the 500 most recent orders in this window — narrow the window to see everything in it."}
         </p>
       )}
 
@@ -1055,7 +1091,11 @@ export function PurchaseOrderList({
           po.status === "void" ? "text-faint [&_*]:text-faint" : ""
         }
         group={GROUP_LABEL[filters.sort] ? { label: GROUP_LABEL[filters.sort]! } : undefined}
-        empty={<p className="text-sm text-muted">No orders in this window.</p>}
+        empty={
+          <p className="text-sm text-muted">
+            {filtersOffLoaded ? "No orders match the search." : "No orders in this window."}
+          </p>
+        }
         // THE SELECTION BAR, pinned under the column labels (2026-12-08): the
         // Actions menu's selection rows from 2026-09-11, Mark ▸ and Documents ▸
         // still submenus, as small menus of their own. The busy word rides on

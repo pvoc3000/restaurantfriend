@@ -17,6 +17,7 @@ import {
   parseVendorFilter,
   VENDOR_FILTER_PARAM,
 } from "./vendorFilter";
+import { FILTERS_OFF_PARAM, filtersOffInParams } from "./filterMenus";
 
 /**
  * THE STATUS FILTER IS A SET (Mark, 2026-09-14), where it was one of the five
@@ -125,6 +126,11 @@ export type PoFilters = {
   /** Vendor NAMES; empty means every vendor. See lib/vendorFilter. */
   vendors: string[];
   range: PoRange;
+  /**
+   * `ui/FilterToggle` is off: Window, Vendors and Status set aside. The server
+   * reads it too — off, it loads every date rather than the window.
+   */
+  filtersOff: boolean;
   sort: PoSortKey;
   dir: SortDir;
 };
@@ -134,6 +140,7 @@ export const DEFAULT_PO_FILTERS: PoFilters = {
   status: [],
   vendors: [],
   range: "90",
+  filtersOff: false,
   sort: "order_date",
   dir: "desc",
 };
@@ -180,6 +187,9 @@ export function parsePoFilters(
     // A key wins over a pair; a pair wins over the fallback; half a pair is
     // nothing (`parseRangeParams`' rule).
     range: isRangeKey(range) ? range : (custom ?? fallback.range),
+    // Remembered like the filters it sets aside; the URL only ever says
+    // `off`, so its absence falls back rather than meaning on.
+    filtersOff: filtersOffInParams(params) || fallback.filtersOff,
     sort: (PO_SORT_KEYS as readonly string[]).includes(sort)
       ? (sort as PoSortKey)
       : fallback.sort,
@@ -204,6 +214,7 @@ export function serializePoView(filters: PoFilters): string {
   for (const s of filters.status) params.append("status", s);
   appendRange(params, filters.range);
   appendVendorFilter(params, filters.vendors);
+  if (filters.filtersOff) params.set(FILTERS_OFF_PARAM, "off");
   return params.toString();
 }
 
@@ -223,6 +234,7 @@ export function parsePoView(raw: string | undefined | null): Partial<PoFilters> 
   if (vendors.length > 0) view.vendors = vendors;
   if (isRangeKey(range)) view.range = range;
   else if (custom) view.range = custom;
+  view.filtersOff = q.get(FILTERS_OFF_PARAM) === "off";
   if ((PO_SORT_KEYS as readonly string[]).includes(sort)) view.sort = sort as PoSortKey;
   if (dir === "asc" || dir === "desc") view.dir = dir;
   return view;
@@ -234,6 +246,7 @@ export function poFiltersToQuery(filters: PoFilters): string {
   for (const s of filters.status) params.append("status", s);
   appendVendorFilter(params, filters.vendors);
   if (filters.range !== DEFAULT_PO_FILTERS.range) appendRange(params, filters.range);
+  if (filters.filtersOff) params.set(FILTERS_OFF_PARAM, "off");
   if (filters.sort !== DEFAULT_PO_FILTERS.sort) params.set("sort", filters.sort);
   if (filters.dir !== DEFAULT_PO_FILTERS.dir) params.set("dir", filters.dir);
   return params.toString();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { PageHeading } from "@/components/ui/PageHeading";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,7 +29,8 @@ import {
   shiftReportRangeToken,
 } from "@/lib/shiftReportRange";
 import { PAUSED } from "@/components/ui/FilterMenus";
-import { hrefWithSearch, useSearchLoadsAllDates } from "@/lib/searchWindow";
+import { FilterToggle } from "@/components/ui/FilterToggle";
+import { FILTERS_OFF_PARAM } from "@/lib/filterMenus";
 
 export type ShiftReportRow = {
   id: string;
@@ -81,7 +82,7 @@ export function ShiftReportsList({
   rows,
   today,
   range,
-  searchLoaded,
+  filtersOff,
   recentClosingDates,
   orgId,
   locationId,
@@ -95,8 +96,8 @@ export function ShiftReportsList({
   today: string;
   /** The date window the rows were loaded for — null is all time. */
   range: DateRange | null;
-  /** "all" when the server loaded every date for a search — `lib/searchWindow`. */
-  searchLoaded: string;
+  /** `?filters=off`: the server loaded every date, whatever `range` says. */
+  filtersOff: boolean;
   /** The last week's closing report dates, whatever `range` is showing. */
   recentClosingDates: string[];
   orgId: string;
@@ -121,18 +122,44 @@ export function ShiftReportsList({
   const [search, setSearch] = useRememberedView("shift-reports.search", "");
   const [failed, setFailed] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  // THE FILTER TOGGLE (`ui/FilterToggle`) is the URL's, like the window it
+  // lifts: off, the server loads every date. Optimistic, so the row dims on
+  // the click rather than when the page lands.
+  const [off, setOff] = useOptimistic(filtersOff);
 
   // The window is the URL's and the SERVER's: the page loads only the reports
-  // inside it. The default is left off the URL.
+  // inside it. The default is left off the URL. Picking one turns the filters
+  // back on, so `filters=off` does not ride along.
   function changeRange(picked: DateRange | null) {
     const token = shiftReportRangeToken(picked, today);
     startTransition(() => {
+      setOff(false);
       const params = new URLSearchParams();
       if (token !== DEFAULT_SHIFT_REPORT_RANGE) params.set("range", token);
-      // A search in progress rides along, so the page still loads every date.
-      if (search.trim()) params.set("q", search.trim());
       router.replace(params.size ? `/shift-reports?${params}` : "/shift-reports", { scroll: false });
     });
+  }
+
+  /** The filters on or off, everything else in the URL kept. */
+  function switchFilters(nextOff: boolean) {
+    if (nextOff === off) return;
+    startTransition(() => {
+      setOff(nextOff);
+      const url = new URL(window.location.href);
+      if (nextOff) url.searchParams.set(FILTERS_OFF_PARAM, "off");
+      else url.searchParams.delete(FILTERS_OFF_PARAM);
+      router.replace(url.pathname + url.search, { scroll: false });
+    });
+  }
+
+  /** Choosing a filter is asking for it: the filters come back on. */
+  function pickTier(next: Tier) {
+    setTier(next);
+    switchFilters(false);
+  }
+  function pickShift(next: ShiftSlot | "all") {
+    setShift(next);
+    switchFilters(false);
   }
 
   /**
@@ -176,22 +203,20 @@ export function ShiftReportsList({
   const draftCount = rows.filter((r) => r.status === "draft").length;
   const sentCount = rows.filter((r) => r.status === "sent").length;
 
-  // A search looks past Shift and Show (`lib/filterMenus`' rule); the Dates
-  // window holds, being what the server loaded.
-  const searching = search.trim() !== "";
-  // The Dates pause too, so the page is asked again for every date when a
-  // search starts, and for the window when it clears (`lib/searchWindow`).
-  useSearchLoadsAllDates(searching ? "all" : "", searchLoaded, () => hrefWithSearch(search));
+  // The search always refines; the toggle sets Dates, Shift and Show aside.
+  // Idle when all three are at their widest anyway — nothing to switch off.
+  const filtersIdle = range === null && shift === "all" && tier === "all";
+  const setAside = off && !filtersIdle;
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
     return withReason
       .filter((r) => {
-        if (term) return true;
+        if (setAside) return true;
         if (tier === "draft") return r.status === "draft";
         if (tier === "sent") return r.status === "sent";
         return true;
       })
-      .filter((r) => term !== "" || shift === "all" || r.shift === shift)
+      .filter((r) => setAside || shift === "all" || r.shift === shift)
       .filter((r) => {
         if (term === "") return true;
         // The narrative is searchable, which is what makes the archive worth
@@ -203,7 +228,7 @@ export function ShiftReportsList({
           SHIFT_SLOT_LABEL[r.shift].toLowerCase().includes(term)
         );
       });
-  }, [withReason, tier, shift, search]);
+  }, [withReason, tier, shift, search, setAside]);
 
   async function remove(row: ShiftReportRow) {
     const ok = await confirmDialog({
@@ -382,7 +407,11 @@ export function ShiftReportsList({
         columnChooser
         empty={
           <p className="text-sm text-muted">
-            {shift !== "all"
+            {search.trim()
+              ? "No reports match the search."
+              : setAside
+              ? "No shift reports here yet."
+              : shift !== "all"
               ? `No ${SHIFT_SLOT_LABEL[shift].toLowerCase()} reports here.`
               : tier === "draft"
               ? "No drafts — everything here has been sent."
@@ -404,33 +433,43 @@ export function ShiftReportsList({
               search
               icon={<SearchGlyph />}
             />
-            {/* The window straight after the search, where the PO, bill and
-                invoice lists put theirs (Mark, 2026-10-04). Never empty: ✕
-                would only mean the default, so it is not offered. */}
-            <div className={searching ? PAUSED : undefined}>
-              <ControlField label="Dates">
-                <div className="w-52">
-                  <RangePicker
-                    value={range}
-                    onChange={changeRange}
-                    presets={SHIFT_REPORT_RANGE_PRESETS}
-                    today={today}
-                    ariaLabel="Which shift reports to show, by date"
-                    placeholder="All Time"
-                    clearable={false}
-                  />
-                </div>
-              </ControlField>
+            {/* The filter toggle, flush against the search box and the first
+                filter it governs (`-ml-3` takes back the row's gap). */}
+            <div className="-ml-3 flex items-end">
+              <FilterToggle
+                on={!off}
+                idle={filtersIdle}
+                onToggle={() => switchFilters(!off)}
+              />
+              {/* The window straight after the search, where the PO, bill and
+                  invoice lists put theirs (Mark, 2026-10-04). Never empty: ✕
+                  would only mean the default, so it is not offered. */}
+              <div className={setAside ? PAUSED : undefined}>
+                <ControlField label="Dates">
+                  <div className="w-52">
+                    <RangePicker
+                      value={range}
+                      onChange={changeRange}
+                      presets={SHIFT_REPORT_RANGE_PRESETS}
+                      today={today}
+                      ariaLabel="Which shift reports to show, by date"
+                      placeholder="All Time"
+                      clearable={false}
+                    />
+                  </div>
+                </ControlField>
+              </div>
             </div>
             {/* Which shift (Mark, 2026-10-04). Counted like Show beside it,
                 over the rows the date window loaded. */}
-            <div className={searching ? PAUSED : undefined}>
+            <div className={setAside ? PAUSED : undefined}>
               <ControlField label="Shift">
                 <PickList
                   ariaLabel="Which shift"
                   variant="field"
                   value={shift}
-                  onPick={(next) => setShift(next as typeof shift)}
+                  repick
+                  onPick={(next) => pickShift(next as typeof shift)}
                   options={[
                     { value: "all", label: "All", hint: String(rows.length) },
                     ...(Object.keys(SHIFT_SLOT_LABEL) as ShiftSlot[]).map((slot) => ({
@@ -446,13 +485,14 @@ export function ShiftReportsList({
             {/* A captioned PICKLIST rather than tabs (Mark, 2026-09-10), the
                 purchasing lists' conversion: counts ride as hints, `fit`
                 sizes the trigger to its widest option. */}
-            <div className={searching ? PAUSED : undefined}>
+            <div className={setAside ? PAUSED : undefined}>
               <ControlField label="Show">
                 <PickList
                   ariaLabel="Which shift reports"
                   variant="field"
                   value={tier}
-                  onPick={(next) => setTier(next as typeof tier)}
+                  repick
+                  onPick={(next) => pickTier(next as typeof tier)}
                   options={[
                     { value: "draft", label: "Drafts", hint: String(draftCount) },
                     { value: "sent", label: "Sent", hint: String(sentCount) },

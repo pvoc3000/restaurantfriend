@@ -1002,14 +1002,14 @@ export function PurchaseOrderDetail({
   // ROWS OF THREE (Mark, 2026-09-11): ordered above, received below, and the
   // selection under them while there is one. A grid
   // of `auto` tracks sizes each column to its widest figure across BOTH rows,
-  // so Products ordered sits over Products received and so on down; `w-fit
-  // ml-auto` keeps the block on the right margin.
-  // In a box that matches the paperwork card below it (Mark, 2026-09-11) —
+  // so Products ordered sits over Products received and so on down.
+  // In a box that matches the paperwork card beside it (Mark, 2026-09-11;
+  // below it until 2026-12-08) —
   // the same border, ground and padding `PoAttachments` gives its drop zone,
   // so the column reads as two cards of one kind.
   const figures = (
     <div className="border border-ink bg-white px-4 py-3">
-      <div className="ml-auto grid w-fit grid-cols-[repeat(3,auto)] gap-x-8 gap-y-3">
+      <div className="grid w-fit grid-cols-[repeat(3,auto)] gap-x-8 gap-y-3">
         {/* Keyed by POSITION: the labels repeat since the ordered and received
             rows dropped their prefixes (2026-09-12), and the order is fixed. */}
         {stats.map((s, i) => (
@@ -1064,7 +1064,7 @@ export function PurchaseOrderDetail({
       )}
 
       {/* TWO COLUMNS (Mark, 2026-09-11): the order's fields, and beside them
-          the six figures over its paperwork — which came out of the pinned
+          the six figures and its paperwork (side by side since 2026-12-08) — which came out of the pinned
           footer.
 
           THEY STACK ONLY WHEN THEY MUST (Mark, 2026-09-12: they wrapped "so
@@ -1264,8 +1264,14 @@ export function PurchaseOrderDetail({
           )}
         </div>
 
-        <div className="min-w-0 flex-[999_1_24rem] space-y-[18px]">
-          {figures}
+        {/* THE FIGURES BESIDE THE PAPERWORK, not over it (Mark, 2026-12-08):
+            the figures card is only as wide as its three columns, so stacked
+            it left most of its own row empty and pushed the paperwork down.
+            A wrapping row, so a narrow window still stacks them; the two cards
+            stretch to one height. */}
+        <div className="flex min-w-0 flex-[999_1_24rem] flex-wrap items-stretch gap-[18px]">
+          <div className="grid flex-none">{figures}</div>
+          <div className="grid min-w-0 flex-[1_1_20rem]">
           {attachmentError ? (
             <p className="border border-accent px-4 py-3 text-sm text-accent">
               Could not load this order’s paperwork: {attachmentError}
@@ -1288,6 +1294,7 @@ export function PurchaseOrderDetail({
               poNumber={order.po_number}
             />
           )}
+          </div>
         </div>
       </div>
 

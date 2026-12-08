@@ -58,6 +58,7 @@ import {
   type OtDecision,
 } from "@/lib/timesheets";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 
 // v3: the hours columns were reordered to Worked · Regular · OT · Double ·
 // Break (Mark, 2026-08-05). The key covers widths, visibility AND ORDER, and a
@@ -221,6 +222,8 @@ export function TimesheetsList({
   const [issue, setIssue] = useState<IssueFilter>("all");
   /** Shop codes to show. Empty means every shop — `PickSet`'s rule. */
   const [shops, setShops] = useState<string[]>([]);
+  /** The filter toggle is off: Shops, Overtime and Issues set aside. */
+  const [filtersOff, setFiltersOff] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
     key: "employee",
     dir: "asc",
@@ -441,19 +444,27 @@ export function TimesheetsList({
       }));
   }, [rows, shops]);
 
-  // A search looks past Shops, Overtime and Issues (`lib/filterMenus`' rule);
-  // the pay period holds, being the page itself.
-  const searching = search.trim() !== "";
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Shops, Overtime and Issues aside. The pay period is not one of
+  // them, being the page itself. Idle when all three are at their widest.
+  const filtersIdle = shops.length === 0 && review === "all" && issue === "all";
+  const off = filtersOff && !filtersIdle;
+  /** Choosing a filter is asking for it: the filters come back on. */
+  const pick = <T,>(set: (value: T) => void) => (value: T) => {
+    set(value);
+    setFiltersOff(false);
+  };
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (q) {
-      return rows.filter((r) =>
-        `${r.employee_name} ${r.workday} ${r.location_code ?? ""} ${r.position ?? ""}`
-          .toLowerCase()
-          .includes(q)
-      );
-    }
-    let base = review === "needs_review" ? rows.filter((r) => needsReview.has(r.id)) : rows;
+    let base = q
+      ? rows.filter((r) =>
+          `${r.employee_name} ${r.workday} ${r.location_code ?? ""} ${r.position ?? ""}`
+            .toLowerCase()
+            .includes(q)
+        )
+      : rows;
+    if (off) return base;
+    if (review === "needs_review") base = base.filter((r) => needsReview.has(r.id));
     if (shops.length) {
       const chosen = new Set(shops);
       base = base.filter((r) => chosen.has(r.location_code ?? NO_SHOP));
@@ -466,7 +477,7 @@ export function TimesheetsList({
       });
     }
     return base;
-  }, [rows, search, review, needsReview, issue, issuesById, shops]);
+  }, [rows, search, review, needsReview, issue, issuesById, shops, off]);
 
   const sorted = useMemo(() => {
     const value = (r: TimesheetRow): string | number => {
@@ -546,6 +557,7 @@ export function TimesheetsList({
         setReview("all");
         setIssue("all");
         setShops([]);
+        setFiltersOff(false);
       }
     } else {
       // Nothing to jump to — record the nonce anyway, or this retries forever.
@@ -935,27 +947,37 @@ export function TimesheetsList({
         {/* SHOPS, several at once (Mark, 2026-09-15) — `PickSet`, where empty
             means every shop. Payroll is org-wide, so this is a filter rather
             than the working location. */}
-        <div className={searching ? PAUSED : undefined}>
-          <ControlField label="Shops">
-            <PickSet
-              options={shopOptions}
-              value={shops}
-              onChange={setShops}
-              allLabel="All shops"
-              noun="shops"
-              label="Which shops to show"
-              minWidth={200}
-            />
-          </ControlField>
+        {/* The filter toggle, flush against the search box and the first
+            filter it governs (`-ml-4` takes back the row's gap). */}
+        <div className="-ml-4 flex items-end">
+          <FilterToggle
+            on={!filtersOff}
+            idle={filtersIdle}
+            onToggle={() => setFiltersOff(!filtersOff)}
+          />
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Shops">
+              <PickSet
+                options={shopOptions}
+                value={shops}
+                onChange={pick(setShops)}
+                allLabel="All shops"
+                noun="shops"
+                label="Which shops to show"
+                minWidth={200}
+              />
+            </ControlField>
+          </div>
         </div>
 
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Overtime">
             <PickList
               ariaLabel="Overtime review"
               variant="field"
               value={review}
-              onPick={(next) => setReview(next as typeof review)}
+              repick
+              onPick={(next) => pick(setReview)(next as typeof review)}
               options={[
                 { value: "all", label: "All", hint: String(rows.length) },
                 { value: "needs_review", label: "Needs review", hint: String(needsReview.size) },
@@ -967,13 +989,14 @@ export function TimesheetsList({
 
         {/* ISSUES, between Overtime and Group by (Mark, 2026-09-15). Counts
             are over the whole pay period, like Overtime's beside it. */}
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Issues">
             <PickList
               ariaLabel="Issues"
               variant="field"
               value={issue}
-              onPick={(next) => setIssue(next as IssueFilter)}
+              repick
+              onPick={(next) => pick(setIssue)(next as IssueFilter)}
               options={[
                 { value: "all", label: "All", hint: String(rows.length) },
                 { value: "any", label: "Any issue", hint: String(issueCounts.get("any") ?? 0) },

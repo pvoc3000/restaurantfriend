@@ -67,22 +67,24 @@ export default async function PurchaseOrdersPage({
   // would otherwise start hiding this afternoon's orders (see lib/today).
   const today = todayInTimeZone(session.orgSettings.timezone ?? serverTimeZone());
   const bounds = poRangeBounds(filters.range, today);
-  // A SEARCH LOOKS PAST THE WINDOW (Mark, 2026-11-03), and past the 500 cap
-  // too: the database matches every word, all dates — `lib/searchQuery`.
+  // A SEARCH RUNS ON THE SERVER, past the 500 cap: the database matches every
+  // word — `lib/searchQuery`. IT SEARCHES WITHIN THE WINDOW (Mark,
+  // 2026-12-08): until then a search looked past the dates by itself; now the
+  // search refines the filters and `ui/FilterToggle` is how you set them
+  // aside, so the window is lifted only when the filters are OFF.
   const words = searchWords(filters.q);
-  if (words.length > 0) {
-    for (const w of words) {
-      const { data: vendorHits } = await supabase
-        .from("vendors")
-        .select("id")
-        .ilike("name", `*${w}*`)
-        .limit(100);
-      const clauses = [`po_number.ilike.*${w}*`, `status.ilike.*${w}*`];
-      if (vendorHits?.length) clauses.push(`vendor_id.in.(${vendorHits.map((v) => v.id).join(",")})`);
-      // One `or` per word; PostgREST ANDs them.
-      query = query.or(clauses.join(","));
-    }
-  } else if (bounds) {
+  for (const w of words) {
+    const { data: vendorHits } = await supabase
+      .from("vendors")
+      .select("id")
+      .ilike("name", `*${w}*`)
+      .limit(100);
+    const clauses = [`po_number.ilike.*${w}*`, `status.ilike.*${w}*`];
+    if (vendorHits?.length) clauses.push(`vendor_id.in.(${vendorHits.map((v) => v.id).join(",")})`);
+    // One `or` per word; PostgREST ANDs them.
+    query = query.or(clauses.join(","));
+  }
+  if (bounds && !filters.filtersOff) {
     query = query.gte("order_date", bounds.from);
     // A PRESET HAS NO UPPER BOUND (Mark, 2026-09-21) — a PO SCHEDULED for next
     // week must not fall off the list for being ahead of today.
@@ -176,6 +178,7 @@ export default async function PurchaseOrdersPage({
       activeLocationCode={session.activeLocation.code}
       capped={rows.length === 500}
       searchLoaded={filters.q.trim()}
+      filtersOffLoaded={filters.filtersOff}
       editable={canEditPage(session.membership.role, "/purchase-orders")}
       orgId={session.membership.org_id}
       locationId={session.activeLocation.id}

@@ -7,6 +7,7 @@ import type { SortDir } from "./tableSort";
 import { withFrom } from "./breadcrumbs";
 import { appendRange, isRangeKey, type PoRange } from "./poFilters";
 import { parseRangeParams } from "./dateRange";
+import { FILTERS_OFF_PARAM, filtersOffInParams } from "./filterMenus";
 import {
   appendVendorFilter,
   parseVendorFilter,
@@ -87,6 +88,11 @@ export type BillFilters = {
    * `ui/RangePicker` on this screen offers the same six.
    */
   range: PoRange;
+  /**
+   * `ui/FilterToggle` is off: Window, Vendors, Due, Status and Type set
+   * aside. The server reads it too — off, it loads every date.
+   */
+  filtersOff: boolean;
   sort: BillSortKey;
   dir: SortDir;
 };
@@ -110,6 +116,7 @@ export const DEFAULT_BILL_FILTERS: BillFilters = {
   aging: "all",
   kind: "all",
   range: "90",
+  filtersOff: false,
   sort: "due_date",
   dir: "asc",
 };
@@ -143,6 +150,8 @@ export function parseBillFilters(
     aging: isAgingFilter(aging) ? aging : fallback.aging,
     kind: isKindFilter(kind) ? kind : fallback.kind,
     range: isRangeKey(range) ? range : (custom ?? fallback.range),
+    // Remembered, as in lib/poFilters: the URL only ever says `off`.
+    filtersOff: filtersOffInParams(params) || fallback.filtersOff,
     sort: (BILL_SORT_KEYS as readonly string[]).includes(sort)
       ? (sort as BillSortKey)
       : fallback.sort,
@@ -163,6 +172,7 @@ export function serializeBillView(filters: BillFilters): string {
   });
   appendRange(params, filters.range);
   appendVendorFilter(params, filters.vendors);
+  if (filters.filtersOff) params.set(FILTERS_OFF_PARAM, "off");
   return params.toString();
 }
 
@@ -187,6 +197,7 @@ export function parseBillView(
   if (isKindFilter(kind)) view.kind = kind;
   if (isRangeKey(range)) view.range = range;
   else if (custom) view.range = custom;
+  view.filtersOff = q.get(FILTERS_OFF_PARAM) === "off";
   if ((BILL_SORT_KEYS as readonly string[]).includes(sort)) {
     view.sort = sort as BillSortKey;
   }
@@ -203,6 +214,7 @@ export function billFiltersToQuery(filters: BillFilters): string {
   if (filters.aging !== d.aging) params.set("aging", filters.aging);
   if (filters.kind !== d.kind) params.set("kind", filters.kind);
   if (filters.range !== d.range) appendRange(params, filters.range);
+  if (filters.filtersOff) params.set(FILTERS_OFF_PARAM, "off");
   if (filters.sort !== d.sort) params.set("sort", filters.sort);
   if (filters.dir !== d.dir) params.set("dir", filters.dir);
   return params.toString();

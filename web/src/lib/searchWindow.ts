@@ -4,33 +4,32 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 /**
- * A SEARCH LOOKS PAST THE DATE WINDOW TOO (Mark, 2026-11-03: "date ranges
- * across the whole app should also be paused when using the search bar").
+ * THE SERVER LOADS WHAT THE VIEW ASKS FOR, for the lists whose date window is
+ * a SERVER filter — they only ever loaded the window's rows.
  *
- * The client lists no longer do this — they have `ui/FilterToggle` instead.
- * The lists whose window is a SERVER filter only ever loaded the window's rows,
- * so pausing the picker alone would search a month and call it everything.
- * Their pages read `?q=` and widen what they load while it has text; this hook
- * is the client half — it re-runs the page when what the page loaded no longer
- * matches what the search wants.
+ * From 2026-11-03 to 2026-12-08 a search looked past the window by itself
+ * (Mark: "date ranges across the whole app should also be paused when using
+ * the search bar"). Now the search always REFINES, and `ui/FilterToggle` is
+ * how you set the filters aside — the window counts as one of them. So these
+ * pages read `?filters=off` (`filtersOffInParams`) and load every date while
+ * it is set, searching or not; this hook is the client half — it re-runs the
+ * page when what the page loaded no longer matches what the view wants.
  *
- * `wanted` and `loaded` are keys, compared as strings, so one hook serves both
- * kinds of page:
+ * Its users are the lists whose SEARCH runs on the server too (special
+ * orders, bills, purchase orders, which cap at 500 rows and could never hold
+ * every date). `wanted` and `loaded` are keys, compared as strings: the term
+ * plus the off flag, so typing or switching the filters re-runs the page —
+ * DEBOUNCED, so a word is one trip, not five. The search runs within the
+ * window unless the filters are off.
  *
- * - **All dates while searching** (shift reports, batch logs): the key is
- *   `"all"` or `""`, so only starting or clearing a search re-runs the page.
- *   Every keystroke in between filters what is already loaded.
- * - **The search on the server, within the window unless the filters are
- *   off** (special orders, since `ui/FilterToggle` reached it 2026-12-08): the
- *   key is the term plus the off flag, so typing or switching the filters
- *   re-runs it.
- * - **The search itself on the server** (bills, purchase orders, which cap at
- *   500 rows and could never hold every date): the key is the term, so the page
- *   re-runs as you type — DEBOUNCED, so a word is one trip, not five.
+ * Shift reports and batch logs read `?filters=off` too, but their search is
+ * in the browser over what is loaded, so they need no hook: the toggle
+ * navigates to the URL with `filters=off` set or removed, like their window.
  *
  * `loaded` is what the server says it did, so a re-run that lands settles the
- * comparison — no loop, and a page that arrives with `?q=` set needs no second
- * trip. The stored window is untouched, so clearing the search loads it again.
+ * comparison — no loop, and a page that arrives with its params set needs no
+ * second trip. The stored window is untouched, so switching the filters back
+ * on loads it again.
  */
 export function useSearchLoadsAllDates(
   wanted: string,
@@ -53,16 +52,4 @@ export function useSearchLoadsAllDates(
     );
     return () => window.clearTimeout(timer);
   }, [wanted, loaded, delayMs, router]);
-}
-
-/**
- * The address bar's own URL with `q` set to the search, or removed — for the
- * lists that otherwise keep their search out of the URL (shift reports, batch
- * logs), so the server can see that a search is on.
- */
-export function hrefWithSearch(q: string): string {
-  const url = new URL(window.location.href);
-  if (q.trim()) url.searchParams.set("q", q.trim());
-  else url.searchParams.delete("q");
-  return url.pathname + url.search;
 }

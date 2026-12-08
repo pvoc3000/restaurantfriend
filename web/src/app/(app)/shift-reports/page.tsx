@@ -11,8 +11,7 @@ import {
 import type { ShiftSlot } from "@/lib/shiftReports";
 
 import { shiftReportRangeBounds } from "@/lib/shiftReportRange";
-import type { RawSearchParams } from "@/lib/filterMenus";
-import { searchTerm } from "@/lib/searchQuery";
+import { filtersOffInParams, type RawSearchParams } from "@/lib/filterMenus";
 
 /** The missing-night sweep's own window — `ShiftReportsList`'s `GAP_DAYS`.
  *  Fetched apart from the list, which may be showing last March. */
@@ -62,11 +61,11 @@ export default async function ShiftReportsPage({
   // window happened to load.
   const rangeParam = Array.isArray(params.range) ? params.range[0] : params.range;
   const bounds = shiftReportRangeBounds(rangeParam, today);
-  // A SEARCH LOOKS PAST THE WINDOW (Mark, 2026-11-03): with `?q=` the query
-  // takes every date, and the picker still shows the window it will return
-  // to — `lib/searchWindow`.
-  const searchingAll = searchTerm(params.q) !== "";
-  const queryBounds = searchingAll ? null : bounds;
+  // THE FILTERS OFF TAKE EVERY DATE (Mark, 2026-12-08): with `?filters=off`
+  // (`ui/FilterToggle`) the query has no window, and the picker still shows
+  // the one it will return to. The search is the client's, within what loaded.
+  const filtersOff = filtersOffInParams(params);
+  const queryBounds = filtersOff ? null : bounds;
 
   // PAGED, because PostgREST returns at most 1,000 rows and says nothing: one
   // shop writes about that many reports a year, so "All Time" would quietly
@@ -175,7 +174,7 @@ export default async function ShiftReportsPage({
       rows={rows}
       today={today}
       range={bounds}
-      searchLoaded={searchingAll ? "all" : ""}
+      filtersOff={filtersOff}
       recentClosingDates={(recentClosings ?? []).map((r) => r.report_date as string)}
       orgId={session.membership.org_id}
       locationId={active.id}

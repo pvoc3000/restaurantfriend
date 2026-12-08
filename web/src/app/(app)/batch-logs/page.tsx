@@ -9,7 +9,7 @@ import { dateInTimeZone } from "@/lib/today";
 import { batchLogWindowBounds, parseBatchLogWindow } from "@/lib/batchLogFilters";
 import { BatchLogsIndex, type BatchLogRow } from "@/components/production/BatchLogsIndex";
 import { GenerateBatches } from "@/components/production/GenerateBatches";
-import { searchTerm } from "@/lib/searchQuery";
+import { filtersOffInParams } from "@/lib/filterMenus";
 
 /** One page of the window, swept until it runs out. See the call site. */
 async function fetchLogs(
@@ -96,12 +96,13 @@ export default async function BatchLogsPage({
   // dates somebody chose are both edges, and "August" must not include next
   // week.
   const bounds = batchLogWindowBounds(range, today);
-  // A SEARCH LOOKS PAST THE WINDOW (Mark, 2026-11-03): with `?q=` the query is
-  // All time's, and the picker still shows the window it will return to —
-  // `lib/searchWindow`.
-  const searchingAll = searchTerm(rawParams.q) !== "";
-  const from = searchingAll ? null : (bounds?.from ?? null);
-  const to = typeof range === "string" || searchingAll ? addDays(today, 21) : range.to;
+  // THE FILTERS OFF TAKE EVERY DATE (Mark, 2026-12-08): with `?filters=off`
+  // (`ui/FilterToggle`) the query is All time's, and the picker still shows
+  // the window it will return to. The search is the client's, within what
+  // loaded.
+  const filtersOff = filtersOffInParams(rawParams);
+  const from = filtersOff ? null : (bounds?.from ?? null);
+  const to = typeof range === "string" || filtersOff ? addDays(today, 21) : range.to;
 
   const [{ data: logs, error }, { data: members }] = await Promise.all([
     // POSTGREST RETURNS AT MOST 1,000 ROWS AND SAYS NOTHING ABOUT IT, and All
@@ -156,7 +157,7 @@ export default async function BatchLogsPage({
       <BatchLogsIndex
         rows={rows}
         range={range}
-        searchLoaded={searchingAll ? "all" : ""}
+        filtersOff={filtersOff}
         today={today}
         params={rawParams}
         locationCode={active.code}
@@ -175,7 +176,7 @@ export default async function BatchLogsPage({
         // and telling somebody their kitchen has never made anything — over six
         // years of history sitting one chip away — would be plainly false.
         note={
-          rows.length > 0 ? null : range === "all" ? (
+          rows.length > 0 ? null : range === "all" || filtersOff ? (
             <p className="max-w-[80ch] text-sm text-muted">
               No batch logs at {active.code} yet. Generating one turns that
               kitchen&rsquo;s weekly round into a batch to do per element — what

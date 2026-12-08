@@ -58,6 +58,7 @@ import { BillBatchActions } from "./BillBatchActions";
 import { NewBill } from "./NewBill";
 import type { BillListRow } from "@/app/(app)/bills/page";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 import { useSearchLoadsAllDates } from "@/lib/searchWindow";
 
 const BILL_WIDTHS_KEY = "rf.bills.columnWidths.v1";
@@ -161,6 +162,7 @@ export function BillList({
   today,
   capped,
   searchLoaded,
+  filtersOffLoaded,
   orgId,
   locationId,
   vendors,
@@ -173,8 +175,10 @@ export function BillList({
   /** The org's calendar day, computed once on the server — see lib/today. */
   today: string;
   capped: boolean;
-  /** The term the server searched for, all dates — `lib/searchWindow`. */
+  /** The term the server searched for — `lib/searchWindow`. */
   searchLoaded: string;
+  /** Whether the server loaded every date, the filters being off. */
+  filtersOffLoaded: boolean;
   orgId: string;
   locationId: string;
   /** Every ACTIVE vendor, order_type 'none' included — the landlord and the
@@ -207,14 +211,37 @@ export function BillList({
     window.history.replaceState(null, "", query ? `/bills?${query}` : "/bills");
   }
 
+  /** Choosing a filter is asking for it: the filters come back on. */
+  function pick(patch: Partial<BillFilters>) {
+    update({ ...patch, filtersOff: false });
+  }
+
   // The date window is a SERVER filter, so it has to re-run the page —
   // router.push rather than replaceState, and setFilters as well, because the
-  // push re-renders the server component without remounting this one.
+  // push re-renders the server component without remounting this one. Picking
+  // one turns the filters back on, and the cookie is written before the push —
+  // the PO list's reason: the URL never says "on", so the server reads it there.
   function setRange(picked: DateRange | null) {
-    const next = { ...filters, range: poRangeFromPicker(picked, today) };
+    const next = {
+      ...filters,
+      range: poRangeFromPicker(picked, today),
+      filtersOff: false,
+    };
     setFilters(next);
+    document.cookie = `${BILL_VIEW_COOKIE}=${serializeBillView(next)}; path=/; SameSite=Lax`;
     router.push(billListHref(next));
   }
+
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Window, Vendors, Due, Status and Type aside — the window on the
+  // server, which then loads every date. Idle when all five are at their widest.
+  const filtersIdle =
+    filters.range === "all" &&
+    filters.vendors.length === 0 &&
+    filters.aging === "all" &&
+    filters.status === "all" &&
+    filters.kind === "all";
+  const off = filters.filtersOff && !filtersIdle;
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -240,43 +267,46 @@ export function BillList({
   const beforeVendor = useMemo(() => {
     const words = filters.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return bills.filter((i) => {
-      // A search looks past Due, Status and Type (and Vendors, below) — the
-      // `lib/filterMenus` rule. The window holds: only it was loaded.
-      if (words.length === 0) {
-        if (filters.status !== "all" && stageOf(i) !== filters.status) return false;
-        if (filters.aging !== "all" && agingBucket(i.due_date, today) !== filters.aging) {
-          return false;
-        }
-        if (filters.kind !== "all" && i.is_credit !== (filters.kind === "credit")) return false;
-        return true;
+      if (words.length > 0) {
+        const haystack = [
+          i.invoice_number ?? "",
+          i.vendors?.name ?? "",
+          i.status,
+          ...i.purchase_orders.map((p) => p.po_number),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!words.every((w) => haystack.includes(w))) return false;
       }
-      const haystack = [
-        i.invoice_number ?? "",
-        i.vendors?.name ?? "",
-        i.status,
-        ...i.purchase_orders.map((p) => p.po_number),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return words.every((w) => haystack.includes(w));
+      if (off) return true;
+      if (filters.status !== "all" && stageOf(i) !== filters.status) return false;
+      if (filters.aging !== "all" && agingBucket(i.due_date, today) !== filters.aging) {
+        return false;
+      }
+      if (filters.kind !== "all" && i.is_credit !== (filters.kind === "credit")) return false;
+      return true;
     });
-  }, [bills, filters.status, filters.aging, filters.kind, filters.q, today]);
+  }, [bills, filters.status, filters.aging, filters.kind, filters.q, today, off]);
 
   const vendorOptions = useMemo(
     () => vendorFilterOptions(beforeVendor.map((i) => i.vendors?.name), filters.vendors),
     [beforeVendor, filters.vendors]
   );
 
-  const searching = filters.q.trim() !== "";
-  // The window pauses too, and the server searches every date — debounced,
-  // because the page caps at 500 and the term decides which 500.
-  useSearchLoadsAllDates(filters.q.trim(), searchLoaded, () => billListHref(filters));
+  // The server searches, within the window unless the filters are off — so
+  // it is asked again when the term changes (debounced, because the page caps
+  // at 500 and the term decides which 500) or the filters switch on or off.
+  useSearchLoadsAllDates(
+    `${filters.q.trim()}|${filters.filtersOff ? "off" : ""}`,
+    `${searchLoaded}|${filtersOffLoaded ? "off" : ""}`,
+    () => billListHref(filters)
+  );
   const visible = useMemo(
     () =>
-      searching
+      off
         ? beforeVendor
         : beforeVendor.filter((i) => matchesVendorFilter(i.vendors?.name, filters.vendors)),
-    [beforeVendor, filters.vendors, searching]
+    [beforeVendor, filters.vendors, off]
   );
 
   const sorted = useMemo(
@@ -916,27 +946,37 @@ export function BillList({
           icon={<SearchGlyph />}
         />
 
-        <div className={searching ? PAUSED : undefined}>
-          <ControlField label="Window">
-            {/* `w-52`, measured — see the PO list, whose range cell this is. */}
-            <div className="w-52">
-              <RangePicker
-                value={poRangeBounds(filters.range, today)}
-                onChange={setRange}
-                presets={PO_RANGE_PRESETS}
-                today={today}
-                ariaLabel="Date window"
-                placeholder="All time"            />
-            </div>
-          </ControlField>
+        {/* The filter toggle, flush against the search box and the window
+            (`-ml-4` takes back the row's gap). */}
+        <div className="-ml-4 flex items-end">
+          <FilterToggle
+            on={!filters.filtersOff}
+            idle={filtersIdle}
+            onToggle={() => update({ filtersOff: !filters.filtersOff })}
+          />
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Window">
+              {/* `w-52`, measured — see the PO list, whose range cell this is. */}
+              <div className="w-52">
+                <RangePicker
+                  value={poRangeBounds(filters.range, today)}
+                  onChange={setRange}
+                  presets={PO_RANGE_PRESETS}
+                  today={today}
+                  ariaLabel="Date window"
+                  placeholder="All time"
+                />
+              </div>
+            </ControlField>
+          </div>
         </div>
 
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Vendors">
             <PickSet
               options={vendorOptions}
               value={filters.vendors}
-              onChange={(vendors) => update({ vendors })}
+              onChange={(vendors) => pick({ vendors })}
               allLabel="All vendors"
               noun="vendors"
               label="Which vendors to show"
@@ -948,13 +988,14 @@ export function BillList({
 
         {/* Due, as a list rather than a row of tabs (Mark, 2026-09-08). The
             counts ride as HINTS, which is where the tabs carried them. */}
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Due">
             <PickList
               ariaLabel="Due"
               variant="field"
               value={filters.aging}
-              onPick={(aging) => update({ aging: aging as AgingFilter })}
+              repick
+              onPick={(aging) => pick({ aging: aging as AgingFilter })}
               options={agingTabs.map((b) => ({
                 value: b,
                 label: b === "all" ? "Any due date" : AGING_LABEL[b as AgingBucket],
@@ -970,13 +1011,14 @@ export function BillList({
             the row by a distance: **478px** with five stages and their counts,
             against 160 as a list, and that 478 was the whole reason this row
             could not be one line at any width. */}
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Status">
             <PickList
               ariaLabel="Status"
               variant="field"
               value={filters.status}
-              onPick={(status) => update({ status: status as BillStatusFilter })}
+              repick
+              onPick={(status) => pick({ status: status as BillStatusFilter })}
               options={statusTabs.map((s) => ({
                 value: s,
                 label: s === "all" ? "All" : BILL_STAGE_LABEL[s],
@@ -986,13 +1028,14 @@ export function BillList({
           </ControlField>
         </div>
 
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Type">
             <PickList
               ariaLabel="Type"
               variant="field"
               value={filters.kind}
-              onPick={(kind) => update({ kind: kind as BillKindFilter })}
+              repick
+              onPick={(kind) => pick({ kind: kind as BillKindFilter })}
               options={(["all", "bill", "credit"] as const).map((k) => ({
                 value: k,
                 label: BILL_KIND_LABEL[k],
@@ -1013,8 +1056,9 @@ export function BillList({
 
       {capped && (
         <p className="border border-ink bg-mark-fill px-4 py-3 text-sm text-ink">
-          Showing the 500 most recent bills in this window — narrow the window
-          to see everything in it.
+          {filtersOffLoaded
+            ? "Showing the 500 most recent bills across every date — refine the search or switch the filters back on."
+            : "Showing the 500 most recent bills in this window — narrow the window to see everything in it."}
         </p>
       )}
 
@@ -1075,7 +1119,11 @@ export function BillList({
                 ? { label: (i: BillListRow) => GROUP_LABEL[filters.sort]!(i, today) }
                 : undefined
             }
-            empty={<p className="text-sm text-muted">No bills in this window.</p>}
+            empty={
+              <p className="text-sm text-muted">
+                {filtersOffLoaded ? "No bills match the search." : "No bills in this window."}
+              </p>
+            }
           />
         )}
       </BillBatchActions>

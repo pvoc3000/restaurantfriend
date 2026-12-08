@@ -1597,3 +1597,25 @@ not as questions:
 - `searchingValues` had no callers left, so it is DELETED. Group 3 (the
   server-windowed lists — Bills, Purchase Orders, Shift Reports, Batch Logs,
   Timesheets) still has its own `searching` rules written inline.
+
+### 2026-12-08 — group 3: the server-windowed lists, dates count as filters
+
+- **Mark: "let's do group 3, dates count as filters."** Bills, Purchase Orders,
+  Shift Reports, Batch Logs and Timesheets have the toggle, and the date window
+  is one of the filters it governs: dimmed while off, counted for idle, and
+  picking a range switches the filters back on.
+- **THE SERVER CHANGED ON FOUR OF THEM.** These pages used to drop their date
+  bounds whenever `?q=` had text. Now they drop them only on `?filters=off`;
+  a search runs WITHIN the window otherwise. Bills and Purchase Orders still
+  search on the server (one `.or()` per word, the 500 cap kept) and key
+  `useSearchLoadsAllDates` on term + off, as Special Orders does. Shift Reports
+  and Batch Logs search in the browser, so they no longer use the hook at all:
+  the toggle navigates to the URL with `filters=off` set or removed, like their
+  window, and `?q=` is no longer read. `hrefWithSearch` lost its callers and is
+  deleted.
+- **Off persists**: in the URL on all four, and in the view cookie
+  (`rf.po.view`, `rf.bill.view`) on Bills and Purchase Orders, so a bare reload
+  keeps it — picking a range writes the cookie before navigating, or the server
+  would read the stale "off" first.
+- **Timesheets is the exception**: its pay period is the page, not a filter, so
+  it stays in force. The toggle governs Shops, Overtime and Issues only.

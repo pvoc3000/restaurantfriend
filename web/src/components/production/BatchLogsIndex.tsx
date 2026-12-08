@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useOptimistic, useTransition, type ReactNode } from "react";
 import { PageHeading } from "@/components/ui/PageHeading";
 import Link from "next/link";
 import { DataTable, type DataColumn, type DataGroup } from "@/components/catalog/DataTable";
@@ -24,7 +24,9 @@ import {
 } from "@/lib/batchLogFilters";
 import { SCHEDULE_CLASSES, scheduleLabel } from "@/lib/production";
 import { PAUSED } from "@/components/ui/FilterMenus";
-import { hrefWithSearch, useSearchLoadsAllDates } from "@/lib/searchWindow";
+import { FilterToggle } from "@/components/ui/FilterToggle";
+import { FILTERS_OFF_PARAM } from "@/lib/filterMenus";
+import type { DateRange } from "@/lib/dateRange";
 import { BatchLogRowMenu } from "@/components/production/PreviewBatchLog";
 
 export type BatchLogRow = {
@@ -79,7 +81,7 @@ const GROUP_KEY: Record<Exclude<Grouping, "none">, (r: BatchLogRow) => string> =
 export function BatchLogsIndex({
   rows,
   range,
-  searchLoaded,
+  filtersOff,
   today,
   params,
   locationCode,
@@ -93,8 +95,8 @@ export function BatchLogsIndex({
    * component, which means the URL (see lib/batchLogFilters).
    */
   range: BatchLogWindow;
-  /** "all" when the server loaded every date for a search — `lib/searchWindow`. */
-  searchLoaded: string;
+  /** `?filters=off`: the server loaded every date, whatever `range` says. */
+  filtersOff: boolean;
   /** The org's calendar day — the presets and the Today tier resolve on it. */
   today: string;
   /** Whatever else is in the URL, so a range keeps it. */
@@ -128,6 +130,44 @@ export function BatchLogsIndex({
   });
 
   const router = useRouter();
+  const [, startTransition] = useTransition();
+  // THE FILTER TOGGLE (`ui/FilterToggle`) is the URL's, like the window it
+  // lifts: off, the server loads every date. Optimistic, so the row dims on
+  // the click rather than when the page lands.
+  const [off, setOff] = useOptimistic(filtersOff);
+
+  /** The filters on or off, everything else in the URL kept. */
+  function switchFilters(nextOff: boolean) {
+    if (nextOff === off) return;
+    startTransition(() => {
+      setOff(nextOff);
+      const url = new URL(window.location.href);
+      if (nextOff) url.searchParams.set(FILTERS_OFF_PARAM, "off");
+      else url.searchParams.delete(FILTERS_OFF_PARAM);
+      router.replace(url.pathname + url.search, { scroll: false });
+    });
+  }
+
+  /** Picking a window is asking for it: the filters come back on, so
+   *  `filters=off` is not kept with the rest of the URL. */
+  function changeWindow(picked: DateRange | null) {
+    const rest = { ...params };
+    delete rest[FILTERS_OFF_PARAM];
+    startTransition(() => {
+      setOff(false);
+      router.push(batchLogRangeHref(batchLogWindowFromPicker(picked, today), rest));
+    });
+  }
+
+  /** Choosing a filter is asking for it: the filters come back on. */
+  function pickTier(next: Tier) {
+    setTier(next);
+    switchFilters(false);
+  }
+  function pickSchedule(next: string) {
+    setSchedule(next);
+    switchFilters(false);
+  }
 
   const counts = useMemo(
     () => ({
@@ -143,21 +183,24 @@ export function BatchLogsIndex({
     rows.filter((r) => r.schedule === value).length;
   const hasUnscheduled = rows.some((r) => r.schedule === null);
 
-  // A search looks past Show and Schedule (`lib/filterMenus`' rule); the
-  // Window holds, being what the server loaded.
-  const searching = term.trim() !== "";
-  // The Window pauses too, so the page is asked again for every date when a
-  // search starts, and for the window when it clears (`lib/searchWindow`).
-  useSearchLoadsAllDates(searching ? "all" : "", searchLoaded, () => hrefWithSearch(term));
+  // The search always refines; the toggle sets Window, Show and Schedule
+  // aside. Idle when all three are at their widest anyway — nothing to switch
+  // off. Group by only arranges, so it is not one of them.
+  const filtersIdle = range === "all" && tier === "all" && schedule === "all";
+  const setAside = off && !filtersIdle;
   const shown = useMemo(() => {
     const q = term.trim().toLowerCase();
     return rows.filter((r) => {
-      if (q) {
-        return [r.log_date, r.kitchenCode, scheduleLabel(r.schedule), r.generatedByName ?? "", r.note ?? ""]
+      if (
+        q &&
+        ![r.log_date, r.kitchenCode, scheduleLabel(r.schedule), r.generatedByName ?? "", r.note ?? ""]
           .join(" ")
           .toLowerCase()
-          .includes(q);
+          .includes(q)
+      ) {
+        return false;
       }
+      if (setAside) return true;
       if (tier === "open" && r.status !== "open") return false;
       if (tier === "today" && r.log_date !== today) return false;
       if (tier === "complete" && r.status !== "complete") return false;
@@ -165,7 +208,7 @@ export function BatchLogsIndex({
       if (schedule !== "all" && schedule !== "none" && r.schedule !== schedule) return false;
       return true;
     });
-  }, [rows, tier, schedule, term, today]);
+  }, [rows, tier, schedule, term, today, setAside]);
 
   const visible = useMemo(() => {
     const value = (r: BatchLogRow): string | number => {
@@ -379,30 +422,38 @@ export function BatchLogsIndex({
             the client yet (the order guide's day strip, for the same reason).
             `w-52`, the purchasing lists' measured width now the face carries a
             two-digit year. */}
-        <div className={searching ? PAUSED : undefined}>
-          <ControlField label="Window">
-            <div className="w-52">
-              <RangePicker
-                value={batchLogWindowBounds(range, today)}
-                onChange={(picked) =>
-                  router.push(batchLogRangeHref(batchLogWindowFromPicker(picked, today), params))
-                }
-                presets={BATCH_LOG_PRESETS}
-                today={today}
-                ariaLabel="How far back to look"
-                placeholder="All time"
-              />
-            </div>
-          </ControlField>
+        {/* The filter toggle, flush against the search box and the first
+            filter it governs (`-ml-4` takes back the row's gap). */}
+        <div className="-ml-4 flex items-end">
+          <FilterToggle
+            on={!off}
+            idle={filtersIdle}
+            onToggle={() => switchFilters(!off)}
+          />
+          <div className={setAside ? PAUSED : undefined}>
+            <ControlField label="Window">
+              <div className="w-52">
+                <RangePicker
+                  value={batchLogWindowBounds(range, today)}
+                  onChange={changeWindow}
+                  presets={BATCH_LOG_PRESETS}
+                  today={today}
+                  ariaLabel="How far back to look"
+                  placeholder="All time"
+                />
+              </div>
+            </ControlField>
+          </div>
         </div>
 
-        <div className={searching ? PAUSED : undefined}>
+        <div className={setAside ? PAUSED : undefined}>
           <ControlField label="Show">
             <PickList
               ariaLabel="Which logs"
               variant="field"
               value={tier}
-              onPick={(next) => setTier(next as Tier)}
+              repick
+              onPick={(next) => pickTier(next as Tier)}
               options={[
                 { value: "open", label: "Open", hint: String(counts.open) },
                 { value: "today", label: "Today", hint: String(counts.today) },
@@ -414,13 +465,14 @@ export function BatchLogsIndex({
           </ControlField>
         </div>
 
-        <div className={searching ? PAUSED : undefined}>
+        <div className={setAside ? PAUSED : undefined}>
           <ControlField label="Schedule">
             <PickList
               ariaLabel="Which schedule"
               variant="field"
               value={schedule}
-              onPick={(next) => setSchedule(next || "all")}
+              repick
+              onPick={(next) => pickSchedule(next || "all")}
               options={[
                 { value: "all", label: "All", hint: String(rows.length) },
                 ...SCHEDULE_CLASSES.map((value) => ({
