@@ -11,6 +11,7 @@ import { useRememberedView } from "@/lib/viewMemory";
 import { useShell } from "@/components/ShellProvider";
 import { ControlField } from "@/components/ui/ControlField";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterPower } from "@/components/ui/FilterPower";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { TextInput } from "@/components/ui/TextInput";
 import { SearchGlyph } from "@/components/ui/SearchGlyph";
@@ -101,6 +102,7 @@ export function OrderGuide({
   initialIgnoreDays,
   initialVendors,
   initialTerm,
+  initialFiltersOff,
   guideDate,
   today,
   locationId,
@@ -127,6 +129,8 @@ export function OrderGuide({
   initialVendors: string[];
   /** The remembered search term — see GuideView.term. */
   initialTerm: string;
+  /** The filters switched off — see GuideView.filtersOff. */
+  initialFiltersOff: boolean;
   guideDate: string;
   /** Today in the ORG's zone. `guideDate` is usually this and need not be. */
   today: string;
@@ -253,21 +257,27 @@ export function OrderGuide({
   // this stopped being a trap.
   const [term, setTerm] = useState(initialTerm);
   /**
-   * WHILE THE SEARCH BOX HAS TEXT THE FILTERS PAUSE (Mark, 2026-11-30: "searching
-   * for an item … but not being able to find it because of the filter options
-   * that are set") — the rule every list follows (`lib/filterMenus`'
-   * `searchingValues`, `/items`' `ListFilters`). Show, Vendors and Ignore Order
-   * Days stay as picked, dimmed (`PAUSED`), and the list is searched as if they
-   * were All, every vendor, and every day — the last except on the tablet,
-   * which has no day-blind mode at all (see `ignoreDays`). They come back the
-   * moment the box is cleared. `filter`, `vendors` and `ignoreDays` are still
-   * what is remembered and what the Show counts are drawn from; the `shown*`
-   * three are what the rows are filtered by.
+   * THE FILTERS HAVE A POWER BUTTON, AND THE SEARCH REFINES THEM (Mark,
+   * 2026-12-07). From 2026-11-30 a search paused the filters by itself, which
+   * was right when the filters were hiding what you searched for and wrong when
+   * you wanted to search WITHIN them. Now the search always refines, and
+   * `ui/FilterPower` between the search box and Show is how you set the
+   * filters aside — searching or not. Off, Show, Vendors and Ignore Order Days
+   * stay as picked, dimmed (`PAUSED`), and the list is shown as if they were
+   * All, every vendor, and every day — the last except on the tablet, which
+   * has no day-blind mode at all (see `ignoreDays`). `filter`, `vendors` and
+   * `ignoreDays` are still what is remembered and what the Show counts are
+   * drawn from; the `shown*` three are what the rows are filtered by.
    */
+  const [filtersOffSetting, setFiltersOff] = useState(initialFiltersOff);
+  /** The filters are already at their widest, so the button has nothing to do. */
+  const filtersIdle =
+    filter === "all" && vendors.length === 0 && (ignoreDays || tablet);
+  const filtersOff = filtersOffSetting && !filtersIdle;
   const searching = term.trim() !== "";
-  const shownFilter: GuideFilter = searching ? "all" : filter;
-  const shownVendors = useMemo(() => (searching ? [] : vendors), [searching, vendors]);
-  const shownIgnoreDays = ignoreDays || (searching && !tablet);
+  const shownFilter: GuideFilter = filtersOff ? "all" : filter;
+  const shownVendors = useMemo(() => (filtersOff ? [] : vendors), [filtersOff, vendors]);
+  const shownIgnoreDays = ignoreDays || (filtersOff && !tablet);
   // Grouping is client-side only — the rows are already loaded, so switching
   // between the walk, an A–Z list and a per-vendor view costs nothing.
   const [grouping, setGrouping] = useState<GuideGrouping>(initialGrouping);
@@ -325,6 +335,7 @@ export function OrderGuide({
   /** Changing what the list shows drops the expansions with it. */
   function changeFilter(next: GuideFilter) {
     setFilter(next);
+    setFiltersOff(false);
     setExpanded(new Set());
   }
 
@@ -335,11 +346,21 @@ export function OrderGuide({
 
   function toggleIgnoreDays() {
     setIgnoreDays((v) => !v);
+    setFiltersOff(false);
     setExpanded(new Set());
   }
 
   function changeVendors(next: string[]) {
     setVendors(next);
+    setFiltersOff(false);
+    setExpanded(new Set());
+  }
+
+  // Picking a value in any filter (above) switches them back on: choosing a
+  // filter is asking for it, and a dimmed picker that changed nothing would be
+  // a control that seems broken.
+  function toggleFilters() {
+    setFiltersOff(!filtersOff);
     setExpanded(new Set());
   }
 
@@ -352,8 +373,9 @@ export function OrderGuide({
       ignoreDays,
       vendors,
       term,
+      filtersOff,
     })}; path=/; SameSite=Lax`;
-  }, [weekday, filter, grouping, ignoreDays, vendors, term]);
+  }, [weekday, filter, grouping, ignoreDays, vendors, term, filtersOff]);
 
   /**
    * A TAP NEVER WAITS ON THE LAST ONE (Mark, 2026-09-28: the steppers "feel
@@ -1244,6 +1266,8 @@ export function OrderGuide({
           icon={<SearchGlyph />}
         />
 
+        <FilterPower on={!filtersOff} idle={filtersIdle} onToggle={toggleFilters} />
+
         {/* EVERY PICKER IS CAPTIONED NOW (Mark, 2026-09-10: "put labels above
             the picklists"), which retires the argument made the day before
             that only Group by needed one. It was right about Group by and
@@ -1262,7 +1286,7 @@ export function OrderGuide({
             The captions are VISUAL. Each control keeps its own `ariaLabel`,
             which is longer and better ("Which vendors to walk"), so nothing is
             announced twice. */}
-        <ControlField label="Show" className={searching ? PAUSED : undefined}>
+        <ControlField label="Show" className={filtersOff ? PAUSED : undefined}>
           {/* A LIST RATHER THAN FOUR TABS (Mark, 2026-09-10), which is the
               conversion `/bills` already made for its Due tabs and is made
               here for that one's reason: this band is the one thing on the
@@ -1290,6 +1314,7 @@ export function OrderGuide({
               const shortcut = GUIDE_VIEW_SHORTCUTS.find((v) => v.value === next);
               if (shortcut) {
                 setFilter(shortcut.filter);
+                setFiltersOff(false);
                 setGrouping(shortcut.grouping);
                 setExpanded(new Set());
                 window.scrollTo({ top: 0, behavior: "auto" });
@@ -1323,7 +1348,7 @@ export function OrderGuide({
             Generate POs read every row (`totals` is computed from `rows`), so
             a filtered walk can never quietly produce a partial order or read
             as under a minimum it has met. */}
-        <ControlField label="Vendors" className={searching ? PAUSED : undefined}>
+        <ControlField label="Vendors" className={filtersOff ? PAUSED : undefined}>
           <PickSet
             options={vendorOptions}
             value={vendors}
@@ -1379,7 +1404,7 @@ export function OrderGuide({
             `ignoreDays`, where the mode rather than the widget is what the
             shell drops. */}
         {!tablet && (
-          <div className={`pb-0.5 ${searching ? PAUSED : ""}`}>
+          <div className={`pb-0.5 ${filtersOff ? PAUSED : ""}`}>
             <Checkbox
               size="lg"
               checked={ignoreDays}
@@ -1403,7 +1428,9 @@ export function OrderGuide({
       {sections.length === 0 ? (
         <p className="pt-4 text-sm text-muted">
           {searching
-            ? "No lines match the search."
+            ? filtersOff || filtersIdle
+              ? "No lines match the search."
+              : "No lines match the search with the filters on."
             : filter === "favorites" || filter === "skipped"
             ? "No favorites for this day — nothing here has it in the vendor, item, and favorite order days. Switch to All to see everything orderable this day."
             : ignoreDays

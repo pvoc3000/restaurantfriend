@@ -1472,3 +1472,19 @@ not as questions:
   lift the day gates, since it has no day-blind mode at all. What is remembered,
   and the Show counts, still use the picked values. `ui/ControlField` gained an
   optional `className` for the dimming.
+
+### 2026-12-07 — the filters get a power button; the search refines again
+
+- **Replaces 2026-11-30's pause, on the guide only as a trial** (Mark:
+  "sometimes I do want the search bar to refine the filters, not bypass
+  them"). The search always narrows WITHIN the filters again, and a new
+  borderless power glyph, `ui/FilterPower`, sits between the search box and
+  Show. Lit while the filters narrow the list; pressed, Show, Vendors and
+  Ignore Order Days dim with `PAUSED` and the guide shows as All, every vendor
+  and (off the tablet) every day — searching or not. Picking a value in any of
+  the three, or a Show shortcut, switches them back on. When the filters are
+  already at their widest the button is unlit and disabled. The off state is
+  remembered in `rf.guide.view` (`off=1`, `GuideView.filtersOff`).
+- **If it works, it goes to the other lists that pause on search**
+  (`lib/filterMenus`' `searchingValues`, `/items`' `ListFilters` and the lists
+  using them). Not yet swept: until then those still pause by themselves.

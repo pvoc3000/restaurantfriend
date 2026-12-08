@@ -395,6 +395,13 @@ export type GuideView = {
    * seven hundred, which put you nowhere near where you left.
    */
   term: string;
+  /**
+   * The filters switched OFF with `ui/FilterPower` (Mark, 2026-12-07): Show,
+   * Vendors and Ignore Order Days keep their values but the list is shown as
+   * if each were at its widest. Remembered like the search, because a list
+   * you come back to should be the one you left.
+   */
+  filtersOff: boolean;
 };
 
 export const DEFAULT_GUIDE_VIEW: GuideView = {
@@ -403,6 +410,7 @@ export const DEFAULT_GUIDE_VIEW: GuideView = {
   ignoreDays: false,
   vendors: [],
   term: "",
+  filtersOff: false,
 };
 
 /**
@@ -430,6 +438,7 @@ export function parseGuideView(raw: string | undefined | null): GuideView {
     ignoreDays: q.get("ignore") === "1",
     vendors: parseVendorFilter(q.getAll(VENDOR_FILTER_PARAM)),
     term: (q.get("q") ?? "").slice(0, MAX_REMEMBERED_TERM),
+    filtersOff: q.get("off") === "1",
   };
 }
 
@@ -439,6 +448,7 @@ export function serializeGuideView(view: GuideView): string {
     group: view.grouping,
     ignore: view.ignoreDays ? "1" : "0",
     q: view.term.slice(0, MAX_REMEMBERED_TERM),
+    off: view.filtersOff ? "1" : "0",
   });
   appendVendorFilter(params, view.vendors);
   return params.toString();

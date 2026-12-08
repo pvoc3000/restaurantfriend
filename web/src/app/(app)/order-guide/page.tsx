@@ -193,6 +193,7 @@ export default async function OrderGuidePage({
       initialIgnoreDays={view.ignoreDays}
       initialVendors={view.vendors}
       initialTerm={view.term}
+      initialFiltersOff={view.filtersOff}
       guideDate={guideDate}
       today={today}
       locationId={locationId}

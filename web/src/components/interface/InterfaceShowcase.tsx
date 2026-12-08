@@ -46,6 +46,7 @@ import { DocumentViewer } from "@/components/ui/DocumentViewer";
 import { FORM_TEXTAREA } from "@/components/ui/fieldMetrics";
 import { FileDropZone } from "@/components/ui/FileDropZone";
 import { FilterMenus } from "@/components/ui/FilterMenus";
+import { FilterPower } from "@/components/ui/FilterPower";
 import { MacTitleBar } from "@/components/ui/MacTitleBar";
 import { MenuButton } from "@/components/ui/MenuButton";
 import { OpenRecordLink } from "@/components/ui/OpenRecordLink";
@@ -205,6 +206,19 @@ function Specimen({
 
 function Grid({ children }: { children: ReactNode }) {
   return <div className="grid gap-x-12 gap-y-10 md:grid-cols-2 xl:grid-cols-3">{children}</div>;
+}
+
+/** `ui/FilterPower` in its three states; the first two toggle. */
+function FilterPowerSpecimen() {
+  const [on, setOn] = useState(true);
+  const [off, setOff] = useState(false);
+  return (
+    <div className="flex items-center gap-4">
+      <FilterPower on={on} onToggle={() => setOn((v) => !v)} />
+      <FilterPower on={off} onToggle={() => setOff((v) => !v)} />
+      <FilterPower on idle onToggle={() => {}} />
+    </div>
+  );
 }
 
 /** What a control last reported, so a test can see it did something. */
@@ -1178,6 +1192,10 @@ function TablesBlock() {
             </button>
           }
         />
+      </Specimen>
+
+      <Specimen name="FilterPower · on · off · idle">
+        <FilterPowerSpecimen />
       </Specimen>
 
       {selected.size > 0 && (
