@@ -1492,3 +1492,5 @@ not as questions:
   when it's 'on'"). Black against mid-grey was too close. The blue is a new
   ink token, `--rf-blue-600` / `text-engaged`, kept for a control that is
   engaged rather than for any record state; off is `text-faint`.
+- **Flush against Show** (Mark, same day: "remove the gap"): the button and
+  Show are one gapless flex pair inside the row's `gap-4`.

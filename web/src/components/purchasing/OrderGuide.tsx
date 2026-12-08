@@ -1266,6 +1266,11 @@ export function OrderGuide({
           icon={<SearchGlyph />}
         />
 
+        {/* THE BUTTON SITS FLUSH AGAINST SHOW (Mark, 2026-12-07: "remove the
+            gap"), so it reads as belonging to the filters rather than as a
+            control of its own between them and the search. One flex pair with
+            no gap inside the row's gap-4. */}
+        <div className="flex items-end">
         <FilterPower on={!filtersOff} idle={filtersIdle} onToggle={toggleFilters} />
 
         {/* EVERY PICKER IS CAPTIONED NOW (Mark, 2026-09-10: "put labels above
@@ -1338,6 +1343,7 @@ export function OrderGuide({
             fit
           />
         </ControlField>
+        </div>
 
         {/* A SET, not a one-of-N — "BakeMark and Chefs Warehouse" is a real
             way to walk, and a day at DF01 spans dozens of vendors, so the
