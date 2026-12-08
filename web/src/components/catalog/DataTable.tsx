@@ -2,6 +2,7 @@
 
 import {
   Fragment,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -31,6 +32,8 @@ import { useScrollMemory } from "@/lib/scrollMemory";
 import {
   STICKY_HEAD_ROW,
   STICKY_HEAD_ROW_IN_PANE,
+  STICKY_PINNED_BAR,
+  STICKY_PINNED_BAR_IN_PANE,
   useExactViewportHeight,
   useFillViewportHeight,
   useOverflowOnlyWhenNeeded,
@@ -253,6 +256,7 @@ export function DataTable<T>({
   leading,
   dense = false,
   resetFooter = true,
+  pinnedBar,
 }: {
   rows: T[];
   columns: DataColumn<T>[];
@@ -498,6 +502,26 @@ export function DataTable<T>({
    * person dragged, and a line offering to undo it is desk furniture there.
    */
   resetFooter?: boolean;
+  /**
+   * A band pinned DIRECTLY UNDER THE COLUMN LABELS, sticking with them as the
+   * rows scroll — for what you can do with the ticked rows (Mark, 2026-12-07,
+   * on the schedule record: "what you can do with checked rows should be
+   * immediately apparent"). A bar under the table, or a row in the Actions
+   * menu, both sit wherever the page put them; this sits where you are looking
+   * when you tick a box.
+   *
+   * Pass it only while it has something to say (`null` otherwise), so the
+   * labels sit on the rows the rest of the time. It is a second head row, one
+   * `th` spanning every column, offset by the label row's MEASURED height
+   * (`--rf-thead-h`, set on this table alone) for the masthead's reason: the
+   * labels wrap, so any constant is wrong at some width.
+   *
+   * WHAT WAS TRIED THE SAME DAY: no rule under the bar (a stray strip on the
+   * rows); the rule moved down to the bar alone (Mark didn't like it); and the
+   * label row itself turning into the bar, Mail-style ("i miss the header").
+   * What stayed is a BOX — see STICKY_PINNED_BAR.
+   */
+  pinnedBar?: ReactNode;
 }) {
   const defaultWidths = useMemo<ColumnWidths>(
     () => Object.fromEntries(columns.map((c) => [c.key, c.width])),
@@ -607,6 +631,24 @@ export function DataTable<T>({
     movable: isMovableColumn(c),
   }));
   const movableVisible = dragSlots.filter((s) => s.movable).length;
+
+  // The label row's height, for `pinnedBar` to stack beneath. On the TABLE and
+  // not `<html>` (`usePublishedHeight`'s choice), because it is this table's
+  // own fact and a page may carry two. Written to the style directly, so a
+  // reflow re-renders nothing.
+  const hasPinnedBar = pinnedBar !== undefined && pinnedBar !== null && pinnedBar !== false;
+  const hasRows = rows.length > 0;
+  useLayoutEffect(() => {
+    const row = headRowRef.current;
+    const table = row?.closest("table");
+    if (!hasPinnedBar || !row || !table) return;
+    const publish = () =>
+      table.style.setProperty("--rf-thead-h", `${row.getBoundingClientRect().height}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [hasPinnedBar, hasRows]);
 
   const [internalSort, setInternalSort] = useState<{ key: string; dir: SortDir } | null>(
     defaultSort ? { key: defaultSort.key, dir: defaultSort.dir ?? "asc" } : null
@@ -883,6 +925,13 @@ export function DataTable<T>({
                 </ColumnHeader>
               ))}
             </tr>
+            {hasPinnedBar ? (
+              <tr className={scroll ? STICKY_PINNED_BAR_IN_PANE : STICKY_PINNED_BAR}>
+                <th colSpan={visibleColumns.length} className="px-3 pb-3 pt-2 text-left font-normal">
+                  {pinnedBar}
+                </th>
+              </tr>
+            ) : null}
           </thead>
           <tbody>
             {sorted.map((row, index) => {

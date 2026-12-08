@@ -813,6 +813,34 @@ export function ScheduleLines({
         compactBelow={1200}
         columnChooser
         group={group}
+        // THE SELECTION BAR, pinned under the column labels (Mark, 2026-12-07:
+        // "when items are selected it's always visible"). It sat under the
+        // table until then, which on a night of 80 lines put it a screen below
+        // the box you had just ticked.
+        pinnedBar={
+          editable && checked.size > 0 ? (
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              <span className="font-medium">
+                {checked.size} {checked.size === 1 ? "item" : "items"} selected
+              </span>
+              <button
+                type="button"
+                onClick={() => void removeLines([...checked])}
+                disabled={busy}
+                className={DANGER_BUTTON_CLASS}
+              >
+                {busy ? "Removing…" : "Remove from this schedule"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setChecked(new Set())}
+                className="ml-auto text-muted underline underline-offset-[3px] hover:text-ink"
+              >
+                Clear
+              </button>
+            </div>
+          ) : null
+        }
         // THE NIGHT'S GRAND TOTALS (Mark, 2026-09-19) — `lineTotals`, the
         // same sums each group's subtotal shows. Once any par differs from the
         // plan, the par total wears the DELTA from the plan's total to its
@@ -878,28 +906,6 @@ export function ScheduleLines({
         }
       />
 
-      {editable && checked.size > 0 ? (
-        <div className="flex flex-wrap items-center gap-4 border border-ink bg-white px-4 py-3 text-sm">
-          <span className="font-medium">
-            {checked.size} {checked.size === 1 ? "item" : "items"} selected
-          </span>
-          <button
-            type="button"
-            onClick={() => void removeLines([...checked])}
-            disabled={busy}
-            className={DANGER_BUTTON_CLASS}
-          >
-            {busy ? "Removing…" : "Remove from this schedule"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setChecked(new Set())}
-            className="ml-auto text-muted underline underline-offset-[3px] hover:text-ink"
-          >
-            Clear
-          </button>
-        </div>
-      ) : null}
     </section>
   );
 }

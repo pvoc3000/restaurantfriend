@@ -118,6 +118,25 @@ export const STICKY_HEAD_ROW_IN_PANE =
   "[&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-white [&>th]:shadow-[inset_0_-2px_0_var(--rf-neutral-900)]";
 
 /**
+ * `DataTable`'s `pinnedBar` — a second head row that sticks UNDER the column
+ * labels rather than on top of them, offset by the label row's measured
+ * height (`--rf-thead-h`, which DataTable sets on its own table; seeded at 0
+ * here, so a first frame before the measurement lands on the labels rather
+ * than below the rows).
+ *
+ * A BOX (Mark, 2026-12-07: "add side borders to the box"): the labels' 2px
+ * rule is its top, and it draws its own bottom and sides in the same weight —
+ * all inset shadows, for the reason the label row gives (a sticky cell under
+ * border-collapse loses its borders as it detaches).
+ */
+export const STICKY_PINNED_BAR =
+  "[&>th]:sticky [&>th]:top-[calc(var(--rf-header-h)_+_var(--rf-thead-h,0px))] [&>th]:z-20 [&>th]:bg-white [&>th]:shadow-[inset_0_-2px_0_var(--rf-neutral-900),inset_2px_0_0_var(--rf-neutral-900),inset_-2px_0_0_var(--rf-neutral-900)]";
+
+/** The same, for a table that scrolls inside its own pane. */
+export const STICKY_PINNED_BAR_IN_PANE =
+  "[&>th]:sticky [&>th]:top-[var(--rf-thead-h,0px)] [&>th]:z-10 [&>th]:bg-white [&>th]:shadow-[inset_0_-2px_0_var(--rf-neutral-900),inset_2px_0_0_var(--rf-neutral-900),inset_-2px_0_0_var(--rf-neutral-900)]";
+
+/**
  * Head-row classes for a table on a CHROME-LESS FULL-SCREEN route — the shift
  * report's runner and the checklist walk. Its cells stick under that surface's
  * own black banner, at whatever height the banner currently is.
