@@ -1069,8 +1069,9 @@ export function PurchaseOrderDetail({
           (2026-09-11). The figures sat over the paperwork until 2026-12-08,
           and then beside it on its left until Mark swapped them the same day.
 
-          A grid row stretches each cell to the tallest, so the two cards are
-          the fields column's height (or the paperwork's, when it has more).
+          A grid row stretches each cell to the tallest, so the figures card
+          is the row's height. The paperwork card keeps its own: it opens in
+          flow, and stretched it ran into the table below when opened.
           Three columns from 1,180px, where each is ~360px — what the figures
           card needs for "RECEIVED TOTAL" and its two neighbors. From 768px the
           fields and paperwork share a row and the figures run full width
@@ -1267,8 +1268,7 @@ export function PurchaseOrderDetail({
           )}
         </div>
 
-        {/* `grid` so each card fills the cell's stretched height. */}
-        <div className="grid min-w-0">
+        <div className="min-w-0">
           {attachmentError ? (
             <p className="border border-accent px-4 py-3 text-sm text-accent">
               Could not load this order’s paperwork: {attachmentError}
@@ -1292,6 +1292,7 @@ export function PurchaseOrderDetail({
             />
           )}
         </div>
+        {/* `grid` so the card fills the cell's stretched height. */}
         <div className="grid min-w-0 min-[768px]:col-span-2 min-[1180px]:col-span-1">
           {figures}
         </div>
