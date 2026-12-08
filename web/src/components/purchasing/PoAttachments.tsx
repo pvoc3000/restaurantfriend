@@ -105,7 +105,8 @@ export function PoAttachments({
     /* DOWN, because the panel heads its own column beside the order's
        fields (Mark, 2026-09-11) rather than being pinned to the bottom of the
        window. It opens and closes ONLY with its toggle (Mark, 2026-09-11), in
-       flow (`push`), so the lines table moves down to make room.
+       flow (`push`), so the lines table moves down to make room, and it
+       starts open (2026-12-08).
 
        NO BOX (Mark, 2026-12-08): it was a bordered card until it sat in a row
        between the unboxed fields and the boxed figures. The drop zone is the
@@ -117,6 +118,8 @@ export function PoAttachments({
       clickOnly
       push
       bare
+      // Open on arrival (Mark, 2026-12-08); the toggle folds it away.
+      defaultOpen
       label="the filed paperwork"
       header={(toggle) => (
         <FileDropZone

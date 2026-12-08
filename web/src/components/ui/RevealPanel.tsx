@@ -55,8 +55,14 @@ export function RevealPanel({
   clickOnly = false,
   push = false,
   bare = false,
+  defaultOpen = false,
   children,
 }: {
+  /**
+   * Start OPEN, as if the toggle had already been pressed (Mark, 2026-12-08,
+   * PO detail's paperwork). The toggle still closes it.
+   */
+  defaultOpen?: boolean;
   /**
    * No box on the body when it sits IN FLOW (`push` open, or `alwaysOpen`) —
    * for a header that has no box either, where a bordered body would hang off
@@ -101,7 +107,7 @@ export function RevealPanel({
   header: (toggle: ReactNode) => ReactNode;
   children: ReactNode;
 }) {
-  const [pinned, setPinned] = useState(false);
+  const [pinned, setPinned] = useState(defaultOpen);
   const [pointerIn, setPointerIn] = useState(false);
   const [focusIn, setFocusIn] = useState(false);
 
@@ -127,7 +133,11 @@ export function RevealPanel({
       // holding the panel open changes only the arrow.
       className="mac-disclosure flex h-[22px] w-[22px] shrink-0 items-center justify-center border border-ink bg-white text-[9px] leading-none text-ink"
     >
-      {open ? (direction === "up" ? "▼" : "▲") : direction === "up" ? "▲" : "▼"}
+      {/* DOWN is `DataTable`'s expander's glyphs too (Mark, 2026-12-08):
+          ▶ closed, ▼ open, where it had pointed ▼ to open and ▲ to close. UP
+          still points the way the body will go, since a footer's body opens
+          above it. */}
+      {direction === "up" ? (open ? "▼" : "▲") : open ? "▼" : "▶"}
     </button>
   );
 
