@@ -124,7 +124,10 @@ export function PoAttachments({
           label={`Drop to attach as ${ATTACHMENT_KIND_LABEL[kind].toLowerCase()}`}
           onFiles={(files) => void upload(files, kind)}
           onReject={(rejected) => reportError(attachmentRejection(rejected))}
-          className="space-y-3 border border-ink bg-white px-4 py-3"
+          // `h-full`: the purchase order's grid stretches this column to the
+          // row's height, and the card fills it (Mark, 2026-12-08). Where the
+          // parent has no set height it resolves to auto and changes nothing.
+          className="h-full space-y-3 border border-ink bg-white px-4 py-3"
         >
       <div className="flex flex-wrap items-center gap-4">
         {attachments.length > 0 && toggle}

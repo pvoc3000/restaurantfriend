@@ -1005,7 +1005,7 @@ export function PurchaseOrderDetail({
   // so Products ordered sits over Products received and so on down;
   // `justify-between` spreads the three across the card's column (2026-12-08).
   // In a box that matches the paperwork card beside it (Mark, 2026-09-11;
-  // below it until 2026-12-08) —
+  // above it until 2026-12-08) —
   // the same border, ground and padding `PoAttachments` gives its drop zone,
   // so the column reads as two cards of one kind.
   const figures = (
@@ -1064,15 +1064,16 @@ export function PurchaseOrderDetail({
         header([], null)
       )}
 
-      {/* THREE EQUAL COLUMNS (Mark, 2026-12-08): the order's fields, the six
-          figures, and its paperwork — which came out of the pinned footer
-          (2026-09-11). The figures sat over the paperwork until 2026-12-08.
+      {/* THREE EQUAL COLUMNS (Mark, 2026-12-08): the order's fields, its
+          paperwork, and the six figures — which came out of the pinned footer
+          (2026-09-11). The figures sat over the paperwork until 2026-12-08,
+          and then beside it on its left until Mark swapped them the same day.
 
           A grid row stretches each cell to the tallest, so the two cards are
           the fields column's height (or the paperwork's, when it has more).
           Three columns from 1,180px, where each is ~360px — what the figures
           card needs for "RECEIVED TOTAL" and its two neighbors. From 768px the
-          fields and figures share a row and the paperwork runs full width
+          fields and paperwork share a row and the figures run full width
           beneath; below that all three stack. Both breakpoints are arbitrary
           on purpose: Tailwind sorts `md:` AFTER `min-[1180px]:`, so the
           two-column rule won at every width. */}
@@ -1266,9 +1267,8 @@ export function PurchaseOrderDetail({
           )}
         </div>
 
-        {/* `grid` so the card inside fills the cell's stretched height. */}
-        <div className="grid min-w-0">{figures}</div>
-        <div className="grid min-w-0 min-[768px]:col-span-2 min-[1180px]:col-span-1">
+        {/* `grid` so each card fills the cell's stretched height. */}
+        <div className="grid min-w-0">
           {attachmentError ? (
             <p className="border border-accent px-4 py-3 text-sm text-accent">
               Could not load this order’s paperwork: {attachmentError}
@@ -1291,6 +1291,9 @@ export function PurchaseOrderDetail({
               poNumber={order.po_number}
             />
           )}
+        </div>
+        <div className="grid min-w-0 min-[768px]:col-span-2 min-[1180px]:col-span-1">
+          {figures}
         </div>
       </div>
 
