@@ -175,7 +175,9 @@ export function FilterMenus<T>({
           variant="field"
           ariaLabel={dimension.label}
           value={values[dimension.key] ?? dimensionDefault(dimension)}
-          // Choosing a filter is asking for it: the filters come back on.
+          // Choosing a filter is asking for it: the filters come back on —
+          // even re-choosing the value already showing (`repick`).
+          repick
           onPick={(next) => onChange(withFiltersOff({ ...values, [dimension.key]: next }, false))}
           options={[
             /* A MENU THAT RESTS SOMEWHERE OTHER THAN "ALL" DECLARES ITS

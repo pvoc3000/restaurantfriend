@@ -651,6 +651,21 @@ export function SpecialOrdersList({
   // bulk commands all mean these.
   const visible = useMemo(() => [...pinned, ...filtered], [pinned, filtered]);
   /**
+   * WHAT THE MENUS COUNT OVER: the search AND the Dates window, which is not
+   * one of the dimensions the bar is handed — so without this a menu read
+   * "Active 2" over a list showing none (found 2026-12-08: two undated quotes,
+   * loaded beside the window for the Kind menu's templates, counted but not
+   * shown). An order pinned by a waiting email passes the window, as it does
+   * in the list. Invoices' `ranged` is the same idea.
+   */
+  const windowed = useMemo(() => {
+    if (dateless) return searched;
+    const view = dimensions.filter((d) => d.key === "view");
+    return searched.filter(
+      (r) => r.waiting_since !== null || applyListFilters([r], view, applied).length === 1
+    );
+  }, [searched, dimensions, applied, dateless]);
+  /**
    * THE SERVER LOADS WHAT THE VIEW ASKS FOR: the search runs there (past the
    * 500 cap), and with the filters OFF it loads every date rather than the
    * window (Mark, 2026-12-08 — until then a search alone lifted the dates).
@@ -1223,7 +1238,7 @@ export function SpecialOrdersList({
 
       <div className="space-y-3">
         <FilterMenus
-          rows={searched}
+          rows={windowed}
           total={rows.length}
           noun="orders"
           /* EVERY DIMENSION BUT THE WINDOW. `view` is still a dimension — it is

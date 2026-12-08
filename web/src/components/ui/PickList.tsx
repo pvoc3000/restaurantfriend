@@ -111,11 +111,19 @@ export function PickList({
   panelMinWidth = 168,
   defaultOpen = false,
   onClose,
+  repick = false,
 }: {
   value: string | null;
   options: PickOption[];
   /** Called with the chosen value; "" when cleared. Choosing IS the edit. */
   onPick: (next: string) => void;
+  /**
+   * Call `onPick` even when the value chosen is the one already set (default:
+   * a no-op). For a filter menu beside `ui/FilterToggle`: with the filters off,
+   * choosing the value the menu already shows means "use this filter", and
+   * should switch them back on.
+   */
+  repick?: boolean;
   placeholder?: string;
   disabled?: boolean;
   /**
@@ -373,7 +381,7 @@ export function PickList({
       }
     }
 
-    if (next !== (value ?? "")) onPick(next);
+    if (repick || next !== (value ?? "")) onPick(next);
     triggerRef.current?.focus();
   }
 

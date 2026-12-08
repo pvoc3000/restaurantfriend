@@ -1564,3 +1564,10 @@ not as questions:
   used to drop the window whenever there was a search; it now applies it unless
   `?filters=off`, and the search narrows within it (`special-orders/page.tsx`).
   See 04g.
+- **Checked in the browser the same day** (Special Orders, Invoices, Events).
+  Two fixes came out of it: (1) Special Orders' menu COUNTS ignored the Dates
+  window — "Active 2" over an empty list, two undated quotes loaded beside the
+  window — so the bar now counts over `windowed`, as Invoices counts over
+  `ranged`; (2) re-choosing the value a menu already shows did nothing, so it
+  could not switch the filters back on — `PickList` gained `repick`, used by
+  `FilterMenus` and the guide's Show.

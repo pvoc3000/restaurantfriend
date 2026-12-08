@@ -1334,6 +1334,8 @@ export function OrderGuide({
           <PickList
             ariaLabel="Guide filter"
             variant="field"
+            // Re-choosing the tier on show switches the filters back on.
+            repick
             value={filter}
             onPick={(next) => {
               // Below the rule, the two shortcuts: a filter and a grouping in
