@@ -90,6 +90,9 @@ const SHOW_ITEM_PAR: boolean = false;
 /** No item open — one array, so the remembered-view fallback is stable. */
 const NONE_OPEN: string[] = [];
 
+/** Ignore Order Days is parked (2026-12-08) — see `ignoreDaysOffered`. */
+const IGNORE_DAYS_OFFERED = false;
+
 export function OrderGuide({
   rows,
   lastPurchases,
@@ -248,7 +251,23 @@ export function OrderGuide({
    * instruction to turn it on.
    */
   const tablet = useShell() === "tablet";
-  const ignoreDays = tablet ? false : ignoreDaysSetting;
+  /**
+   * THE CHECKBOX IS PARKED EVERYWHERE, NOT ONLY ON THE TABLET (Mark,
+   * 2026-12-08: "I can't remember the last time I needed it … keep the code in
+   * place for when we revisit it"). Since `ui/FilterToggle`, switching the
+   * filters off already lifts the day gates, which was this mode's FileMaker
+   * purpose (`g_IgnoreOrderDayWhenSearching_b`). What only the checkbox could
+   * do is lift them UNDER Show and Vendors — "every Bakemark line, any day".
+   * It returns when that has a reason, or a better control than a checkbox
+   * (a captioned Days menu, an "Any day" beside the date, a Show shortcut —
+   * all weighed the same day). Flip this to bring it back; everything behind
+   * it — the state, the cookie's `ignore=1`, `toggleIgnoreDays`, the
+   * checkbox — is intact. Parked by the tablet's rule above: the VALUE is
+   * forced false, so a stale cookie cannot leave the gates lifted with
+   * nothing on screen to put them back.
+   */
+  const ignoreDaysOffered = IGNORE_DAYS_OFFERED && !tablet;
+  const ignoreDays = ignoreDaysOffered ? ignoreDaysSetting : false;
   // Which vendors the walk is narrowed to — empty means all of them.
   const [vendors, setVendors] = useState<string[]>(initialVendors);
   // Remembered with the rest of the view since 2026-08-03 (Mark). Seeded from
@@ -1413,7 +1432,7 @@ export function OrderGuide({
             AND ON A TABLET IT IS NOT HERE AT ALL (Mark, 2026-09-10) — see
             `ignoreDays`, where the mode rather than the widget is what the
             shell drops. */}
-        {!tablet && (
+        {ignoreDaysOffered && (
           <div className={`pb-0.5 ${filtersOff ? PAUSED : ""}`}>
             <Checkbox
               size="lg"
@@ -1443,14 +1462,15 @@ export function OrderGuide({
               : "No lines match the search with the filters on."
             : filter === "favorites" || filter === "skipped"
             ? "No favorites for this day — nothing here has it in the vendor, item, and favorite order days. Switch to All to see everything orderable this day."
-            : ignoreDays
+            : shownIgnoreDays
               ? "No lines match. Every orderable line is listed — check the search box."
-              : tablet
-                ? // The tablet has no switch to name (see `ignoreDays`), and a
-                  // sentence pointing at a control that is not there is worse
-                  // than no sentence at all.
+              : tablet || filtersIdle
+                ? // Nothing on screen widens the days here — the tablet has no
+                  // day-blind mode, and an idle toggle has nothing to switch
+                  // off — and a sentence pointing at a control that does
+                  // nothing is worse than no sentence at all.
                   "No lines for this day — no vendor takes orders and no item is scheduled."
-                : "No lines for this day — no vendor takes orders and no item is scheduled. Turn on “Ignore ordering days” to see everything orderable."}
+                : "No lines for this day — no vendor takes orders and no item is scheduled. Switch the filters off to see everything orderable."}
         </p>
       ) : (
         // The list is in the PAGE's flow — no pane, no second scrollbar (Mark,

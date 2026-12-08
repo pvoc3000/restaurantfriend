@@ -1511,3 +1511,22 @@ not as questions:
   pair wears `-ml-4`, cancelling the row's gap before it. Not done by moving
   the search into the pair, which would let the pair take the search's
   flexible width and push Vendors and Group by right.
+
+### 2026-12-08 — Ignore Order Days is parked
+
+- **The checkbox is hidden; its code stays** (Mark: "all of those are valid
+  criticisms of the checkbox. I can't remember the last time I needed it").
+  The criticisms: it was the one uncaptioned checkbox in a row of captioned
+  menus; it is really a property of the DAY, which the date chooses; its name
+  says how it works rather than what you see; and it is a setting you leave
+  on for what is usually a one-off look. And since 2026-12-07 the filter
+  toggle's OFF already lifts the day gates — FileMaker's own name for this was
+  `g_IgnoreOrderDayWhenSearching_b`.
+- `IGNORE_DAYS_OFFERED = false` parks it by the tablet's rule: the VALUE is
+  forced false, not just the widget hidden, so an old `ignore=1` cookie cannot
+  leave the gates lifted with nothing on screen to turn them back. The empty
+  state's "Turn on Ignore ordering days" became "Switch the filters off".
+- What a return would have to justify: lifting the day gates while Show and
+  Vendors still apply. Candidate controls, if it does: a captioned Days menu
+  (Due today · Any day) after Vendors; "Any day" beside the date (risk: read
+  as "no pars"); a one-shot Show shortcut instead of a mode.

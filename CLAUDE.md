@@ -406,6 +406,19 @@ feature.** `docs/master-plan.md` has the overall roadmap.
 
 ## Open threads (pinned by Mark — don't act without asking)
 
+- **IGNORE ORDER DAYS IS PARKED, NOT DELETED** (Mark, 2026-12-08: "I can't
+  remember the last time I needed it … keep the code in place for when we
+  revisit it"). The guide's checkbox is hidden on every shell by
+  `IGNORE_DAYS_OFFERED = false` in `components/purchasing/OrderGuide.tsx`;
+  the state, the cookie's `ignore=1`, `toggleIgnoreDays` and the checkbox
+  are all still there. Switching the filters off (`ui/FilterToggle`) already
+  lifts the day gates, which was its FileMaker purpose; what is lost is
+  lifting them UNDER Show and Vendors ("every Bakemark line, any day").
+  Revisit when there is a reason for that, or a better control than a
+  checkbox — a captioned Days menu (Due today · Any day), "Any day" beside the
+  date, or a one-shot Show shortcut were the candidates. See
+  `docs/history/04-order-guide-and-pos.md`, 2026-12-08.
+
 - **CUSTOMER INVOICES (A/R) — BUILT, the textbook model (migrations 124–147,
   live 2026-10-01).** Mark, 2026-09-27: "Make Restaurant Friend use the
   textbook model." Invoices and orders are related but separate. The full
