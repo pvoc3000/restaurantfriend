@@ -1002,14 +1002,15 @@ export function PurchaseOrderDetail({
   // ROWS OF THREE (Mark, 2026-09-11): ordered above, received below, and the
   // selection under them while there is one. A grid
   // of `auto` tracks sizes each column to its widest figure across BOTH rows,
-  // so Products ordered sits over Products received and so on down.
+  // so Products ordered sits over Products received and so on down;
+  // `justify-between` spreads the three across the card's column (2026-12-08).
   // In a box that matches the paperwork card beside it (Mark, 2026-09-11;
   // below it until 2026-12-08) —
   // the same border, ground and padding `PoAttachments` gives its drop zone,
   // so the column reads as two cards of one kind.
   const figures = (
     <div className="border border-ink bg-white px-4 py-3">
-      <div className="grid w-fit grid-cols-[repeat(3,auto)] gap-x-8 gap-y-3">
+      <div className="grid grid-cols-[repeat(3,auto)] justify-between gap-x-8 gap-y-3">
         {/* Keyed by POSITION: the labels repeat since the ordered and received
             rows dropped their prefixes (2026-09-12), and the order is fixed. */}
         {stats.map((s, i) => (
@@ -1063,20 +1064,21 @@ export function PurchaseOrderDetail({
         header([], null)
       )}
 
-      {/* TWO COLUMNS (Mark, 2026-09-11): the order's fields, and beside them
-          the six figures and its paperwork (side by side since 2026-12-08) — which came out of the pinned
-          footer.
+      {/* THREE EQUAL COLUMNS (Mark, 2026-12-08): the order's fields, the six
+          figures, and its paperwork — which came out of the pinned footer
+          (2026-09-11). The figures sat over the paperwork until 2026-12-08.
 
-          THEY STACK ONLY WHEN THEY MUST (Mark, 2026-09-12: they wrapped "so
-          early"). This was a grid that went two-column at `xl`, 1280px, whatever
-          the content needed — about 1,040px, so between ~1,090 and 1,280 it
-          stacked for nothing. Now a wrapping flex row: the fields may shrink
-          from 26rem to 22rem, the right column wants at least 24rem, the gap is
-          48px (was 96), and the row breaks only when those can't share a line —
-          roughly an 830px window with the shorter figure labels. */}
-      <div className="flex flex-wrap items-start gap-x-12 gap-y-6">
-        <div className="min-w-0 max-w-[26rem] flex-[1_1_22rem] space-y-6">
-          <dl className="grid max-w-[26rem] grid-cols-[8rem_1fr] items-center gap-x-4 gap-y-2 text-sm">
+          A grid row stretches each cell to the tallest, so the two cards are
+          the fields column's height (or the paperwork's, when it has more).
+          Three columns from 1,180px, where each is ~360px — what the figures
+          card needs for "RECEIVED TOTAL" and its two neighbors. From 768px the
+          fields and figures share a row and the paperwork runs full width
+          beneath; below that all three stack. Both breakpoints are arbitrary
+          on purpose: Tailwind sorts `md:` AFTER `min-[1180px]:`, so the
+          two-column rule won at every width. */}
+      <div className="grid grid-cols-1 gap-x-8 gap-y-6 min-[768px]:grid-cols-2 min-[1180px]:grid-cols-3">
+        <div className="min-w-0 space-y-6">
+          <dl className="grid grid-cols-[8rem_1fr] items-center gap-x-4 gap-y-2 text-sm">
             {/* Status leads the fields (Mark, 2026-09-11) — it moved here out of
                 the Process box, which is gone. */}
             <dt className="text-[12px] uppercase leading-6 tracking-[0.12em] text-subtle">
@@ -1264,14 +1266,9 @@ export function PurchaseOrderDetail({
           )}
         </div>
 
-        {/* THE FIGURES BESIDE THE PAPERWORK, not over it (Mark, 2026-12-08):
-            the figures card is only as wide as its three columns, so stacked
-            it left most of its own row empty and pushed the paperwork down.
-            A wrapping row, so a narrow window still stacks them; the two cards
-            stretch to one height. */}
-        <div className="flex min-w-0 flex-[999_1_24rem] flex-wrap items-stretch gap-[18px]">
-          <div className="grid flex-none">{figures}</div>
-          <div className="grid min-w-0 flex-[1_1_20rem]">
+        {/* `grid` so the card inside fills the cell's stretched height. */}
+        <div className="grid min-w-0">{figures}</div>
+        <div className="grid min-w-0 min-[768px]:col-span-2 min-[1180px]:col-span-1">
           {attachmentError ? (
             <p className="border border-accent px-4 py-3 text-sm text-accent">
               Could not load this order’s paperwork: {attachmentError}
@@ -1294,7 +1291,6 @@ export function PurchaseOrderDetail({
               poNumber={order.po_number}
             />
           )}
-          </div>
         </div>
       </div>
 
