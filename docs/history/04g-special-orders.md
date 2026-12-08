@@ -6745,3 +6745,16 @@ check, since Mark's go-ahead had been for 228.
   `InventoryItemActions`, `PrintPacket`) WRAPS THE TABLE rather than sitting in
   the bar. The bar is a sticky header cell, and a dialog drawn inside one is
   stuck in its stacking context, under the masthead.
+
+### 2026-12-08 — the list's search stays inside the Dates window
+
+- The filter toggle (`ui/FilterToggle`, built into `ui/FilterMenus`) reached
+  `/special-orders`. A search no longer lifts the Dates window and the menus
+  by itself; it refines them, and switching the filters off (`?filters=off`,
+  remembered in the view cookie — `SPECIAL_ORDER_VIEW_KEYS` gained `filters`)
+  is what loads every date. `page.tsx` applies the window when
+  `!filtersOff` rather than when there is no search, and still runs the search
+  in the database, so a match outside the 500 most recent is still found.
+  The list re-runs the page when the term or the off flag changes
+  (`useSearchLoadsAllDates`, keyed on both). Full story in
+  `docs/history/04-order-guide-and-pos.md`, 2026-12-07/08.

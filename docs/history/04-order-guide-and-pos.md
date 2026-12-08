@@ -1545,3 +1545,22 @@ not as questions:
   `InventoryItemActions`, `PrintPacket`) WRAPS THE TABLE rather than sitting in
   the bar. The bar is a sticky header cell, and a dialog drawn inside one is
   stuck in its stacking context, under the masthead.
+
+### 2026-12-08 — the filter toggle leaves the guide
+
+- **Built into `ui/FilterMenus`** (Mark: "Yes, do group 1"), so the seven lists
+  on that bar have it — Special Orders, Customers, Invoices, Credit Memos,
+  Events, Elements, Production Items — and none of them pauses on a search any
+  more. `lib/filterMenus` gained `appliedFilterValues`, `withFiltersOff`,
+  `filtersAreOff`, `filtersIdle` and `filtersOffInParams`; off is
+  `?filters=off`. `holdsWhileSearching` became `alwaysApplies` (the events
+  Show tier), since it now means "not governed by the toggle".
+  `searchingValues` stays for the lists not yet moved (the hand-rolled rows:
+  Inventory, Recipes, Plans, Tasks and the rest — "group 2"), and the five
+  server-windowed lists ("group 3") still lift their dates on a search.
+- **A DATE WINDOW IS A FILTER, so the toggle governs it.** Invoices' Issued and
+  Special Orders' Dates moved out of `leading` into the new `filtersLeading`
+  slot, after the toggle. On Special Orders that changed the SERVER: the page
+  used to drop the window whenever there was a search; it now applies it unless
+  `?filters=off`, and the search narrows within it (`special-orders/page.tsx`).
+  See 04g.

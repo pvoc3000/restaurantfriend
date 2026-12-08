@@ -17,9 +17,13 @@ import { useRouter } from "next/navigation";
  * `wanted` and `loaded` are keys, compared as strings, so one hook serves both
  * kinds of page:
  *
- * - **All dates while searching** (special orders, shift reports, batch logs):
- *   the key is `"all"` or `""`, so only starting or clearing a search re-runs
- *   the page. Every keystroke in between filters what is already loaded.
+ * - **All dates while searching** (shift reports, batch logs): the key is
+ *   `"all"` or `""`, so only starting or clearing a search re-runs the page.
+ *   Every keystroke in between filters what is already loaded.
+ * - **The search on the server, within the window unless the filters are
+ *   off** (special orders, since `ui/FilterToggle` reached it 2026-12-08): the
+ *   key is the term plus the off flag, so typing or switching the filters
+ *   re-runs it.
  * - **The search itself on the server** (bills, purchase orders, which cap at
  *   500 rows and could never hold every date): the key is the term, so the page
  *   re-runs as you type — DEBOUNCED, so a word is one trip, not five.

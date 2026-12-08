@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAppSession } from "@/lib/session";
 import { daysAfter, renderedAt, serverTimeZone, todayInTimeZone } from "@/lib/today";
 import type { RawSearchParams } from "@/lib/filterMenus";
-import { parseFilterSearch } from "@/lib/filterMenus";
+import { filtersOffInParams, parseFilterSearch } from "@/lib/filterMenus";
 import {
   SPECIAL_ORDER_VIEW_COOKIE,
   hasViewParams,
@@ -161,13 +161,18 @@ export default async function SpecialOrdersPage({
     .limit(500);
 
   /**
-   * A SEARCH LOOKS PAST THE WINDOW (Mark, 2026-11-03), and past the 500 cap:
-   * the database matches every word, all dates (`lib/searchQuery`), across
-   * what the client searches — number, title, to-do and the customer. One `or`
-   * per word, which PostgREST ANDs. The calendar below keeps the window's span:
-   * it is drawn beside the list, not searched.
+   * A SEARCH RUNS ON THE SERVER, past the 500 cap (Mark, 2026-11-03): the
+   * database matches every word (`lib/searchQuery`), across what the client
+   * searches — number, title, to-do and the customer. One `or` per word, which
+   * PostgREST ANDs.
+   *
+   * IT SEARCHES WITHIN THE WINDOW (Mark, 2026-12-08). From 2026-11-03 a search
+   * looked past the dates by itself; now the search refines the filters and
+   * `ui/FilterToggle` is how you set them aside, so the window is lifted only
+   * when the filters are OFF (`?filters=off`) — searching or not.
    */
   const search = parseFilterSearch(viewParams).trim();
+  const filtersOff = filtersOffInParams(viewParams);
   const words = searchWords(search);
   for (const w of words) {
     const clauses = [`number.ilike.*${w}*`, `title.ilike.*${w}*`, `todo.ilike.*${w}*`];
@@ -180,7 +185,7 @@ export default async function SpecialOrdersPage({
       clauses.push(`customer_id.in.(${customerHits.map((c) => c.id).join(",")})`);
     query = query.or(clauses.join(","));
   }
-  if (bounds && words.length === 0) {
+  if (bounds && !filtersOff) {
     query = query.or(
       [
         `and(event_date.gte.${bounds.from},event_date.lte.${bounds.to})`,
@@ -304,7 +309,7 @@ export default async function SpecialOrdersPage({
     const last = eventDates[eventDates.length - 1];
     const ahead = daysAfter(today, 60);
     let span = { from: first < today ? first : today, to: last > ahead ? last : ahead };
-    if (bounds) {
+    if (bounds && !filtersOff) {
       span = {
         from: bounds.from > span.from ? bounds.from : span.from,
         to: bounds.to < span.to ? bounds.to : span.to,
@@ -379,6 +384,7 @@ export default async function SpecialOrdersPage({
     <SpecialOrdersList
       rows={rows}
       searchLoaded={search}
+      filtersOffLoaded={filtersOff}
       today={today}
       thresholds={settings.attention}
       canWrite={canEditPage(session.membership.role, "/special-orders")}

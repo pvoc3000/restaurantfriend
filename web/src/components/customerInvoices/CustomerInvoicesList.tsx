@@ -23,7 +23,9 @@ import { usePublishRecordSet } from "@/lib/recordSet";
 import { withFrom } from "@/lib/breadcrumbs";
 import {
   applyListFilters,
-  searchingValues,
+  appliedFilterValues,
+  filtersAreOff,
+  withFiltersOff,
   filterHref,
   parseFilterSearch,
   parseFilterValues,
@@ -148,7 +150,8 @@ export function CustomerInvoicesList({
   const changeSearch = (next: string) => { setSearch(next); writeUrl(filters, next, sort); };
   const changeSort = (next: ListSort) => { setSort(next); writeUrl(filters, search, next); };
   const changeRange = (picked: DateRange | null) =>
-    changeFilters({ ...filters, issued: invoiceRangeToken(picked, today) });
+    // Picking a window is asking for it, so the filters come back on.
+    changeFilters(withFiltersOff({ ...filters, issued: invoiceRangeToken(picked, today) }, false));
   const rangeBounds = useMemo(
     () => invoiceRangeBounds(filters.issued ?? DEFAULT_INVOICE_RANGE, today),
     [filters.issued, today]
@@ -163,21 +166,19 @@ export function CustomerInvoicesList({
   }, [rows, search]);
 
   // What the menus count over: the search AND the window, since the window is
-  // not one of the dimensions they are handed.
-  // While searching the window pauses with the menus (`searchingValues`), so
-  // the menus count over every match.
+  // not one of the dimensions they are handed. With the filters off the window
+  // is set aside with the menus, so they count over every match.
+  const off = filtersAreOff(filters);
   const ranged = useMemo(
-    () =>
-      search.trim()
-        ? searched
-        : searched.filter((r) => inInvoiceRange(r.issued_on, rangeBounds)),
-    [searched, rangeBounds, search]
+    () => (off ? searched : searched.filter((r) => inInvoiceRange(r.issued_on, rangeBounds))),
+    [searched, rangeBounds, off]
   );
 
-  // The search looks past the menus — `searchingValues`.
+  // The search REFINES the menus; the bar's filter toggle sets them aside —
+  // `appliedFilterValues`.
   const applied = useMemo(
-    () => searchingValues(dimensions, filters, search),
-    [dimensions, filters, search]
+    () => appliedFilterValues(dimensions, filters),
+    [dimensions, filters]
   );
   const visible = useMemo(
     () => applyListFilters(searched, dimensions, applied),
@@ -298,7 +299,6 @@ export function CustomerInvoicesList({
         noun="invoices"
         dimensions={menuDimensions}
         values={filters}
-        search={search}
         onChange={changeFilters}
         showCount={false}
         rowAction={
@@ -311,39 +311,39 @@ export function CustomerInvoicesList({
           </div>
         }
         leading={
-          <>
-            <div className={`${SEARCH_PEN} space-y-1.5`}>
-              <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-                Search
-              </span>
-              <TextInput
-                value={search}
-                onValueChange={changeSearch}
-                fullWidth
-                search
-                aria-label="Search invoices"
-                clearLabel="Clear the search"
-                icon={<SearchGlyph />}
-              />
-            </div>
-            {/* The window straight after the search — where the PO, bill and
-                special order lists all put theirs. */}
-            <div className={`w-44 space-y-1.5 ${search.trim() ? PAUSED : ""}`}>
-              <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-                Issued
-              </span>
-              <RangePicker
-                value={rangeBounds}
-                onChange={changeRange}
-                presets={INVOICE_RANGE_PRESETS}
-                today={today}
-                ariaLabel="Which invoices to show, by the date issued"
-                className="w-full"
-              />
-            </div>
-          </>
+          <div className={`${SEARCH_PEN} space-y-1.5`}>
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              Search
+            </span>
+            <TextInput
+              value={search}
+              onValueChange={changeSearch}
+              fullWidth
+              search
+              aria-label="Search invoices"
+              clearLabel="Clear the search"
+              icon={<SearchGlyph />}
+            />
+          </div>
         }
-
+        filtersLeadingActive={rangeBounds !== null}
+        filtersLeading={
+          /* The window first among the filters, after the toggle — where
+             the PO, bill and special order lists all put theirs. */
+          <div className={`w-44 space-y-1.5 ${off ? PAUSED : ""}`}>
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              Issued
+            </span>
+            <RangePicker
+              value={rangeBounds}
+              onChange={changeRange}
+              presets={INVOICE_RANGE_PRESETS}
+              today={today}
+              ariaLabel="Which invoices to show, by the date issued"
+              className="w-full"
+            />
+          </div>
+        }
       />
 
       <DataTable

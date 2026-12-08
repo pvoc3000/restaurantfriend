@@ -55,7 +55,9 @@ import { usePublishRecordSet } from "@/lib/recordSet";
 import { withFrom } from "@/lib/breadcrumbs";
 import {
   applyListFilters,
-  searchingValues,
+  appliedFilterValues,
+  filtersAreOff,
+  withFiltersOff,
   filterHref,
   parseFilterSearch,
   parseFilterValues,
@@ -277,6 +279,7 @@ export function SpecialOrdersList({
   initialFilters,
   initialSearch = "",
   searchLoaded,
+  filtersOffLoaded,
   capped = false,
   topUpError = null,
   dayMarks = {},
@@ -304,8 +307,10 @@ export function SpecialOrdersList({
   takenBy: string;
   initialFilters?: RawSearchParams;
   initialSearch?: string;
-  /** The term the server searched for, all dates — `lib/searchWindow`. */
+  /** The term the server searched for — `lib/searchWindow`. */
   searchLoaded: string;
+  /** Whether the server loaded with the filters off, so every date. */
+  filtersOffLoaded: boolean;
   capped?: boolean;
   /**
    * Why the standing-order top-up did not run, if it did not.
@@ -575,7 +580,8 @@ export function SpecialOrdersList({
    * keep showing the old window on the control.
    */
   function changeRange(picked: DateRange | null) {
-    const next = { ...filters, view: orderRangeToken(picked, today) };
+    // Picking a window is asking for it, so the filters come back on.
+    const next = withFiltersOff({ ...filters, view: orderRangeToken(picked, today) }, false);
     setFilters(next);
     writeUrl(next, search, sort, true);
   }
@@ -606,10 +612,11 @@ export function SpecialOrdersList({
    * control says so for itself — it reads "All Time" and goes disabled.
    */
   const dateless = kindFilterIsDateless(filters.kind ?? "");
-  // The search looks past the menus — `searchingValues`.
+  // The search REFINES the menus; the bar's filter toggle sets them aside —
+  // `appliedFilterValues`.
   const applied = useMemo(
-    () => searchingValues(dimensions, filters, search),
-    [dimensions, filters, search]
+    () => appliedFilterValues(dimensions, filters),
+    [dimensions, filters]
   );
   const filtered = useMemo(
     () =>
@@ -644,13 +651,17 @@ export function SpecialOrdersList({
   // bulk commands all mean these.
   const visible = useMemo(() => [...pinned, ...filtered], [pinned, filtered]);
   /**
-   * THE DATES PAUSE WITH THE MENUS (Mark, 2026-11-03), and since the server
-   * loaded only the window — 500 at most — it is asked again, for every date,
-   * as you type (`lib/searchWindow`). Clearing the search loads the window back.
+   * THE SERVER LOADS WHAT THE VIEW ASKS FOR: the search runs there (past the
+   * 500 cap), and with the filters OFF it loads every date rather than the
+   * window (Mark, 2026-12-08 — until then a search alone lifted the dates).
+   * So it is asked again when the term changes, debounced, or the filters are
+   * switched on or off (`lib/searchWindow`). The key carries both.
    */
-  const searching = search.trim() !== "";
-  useSearchLoadsAllDates(search.trim(), searchLoaded, () =>
-    filterHref(PATH, dimensions, filters, search, sort)
+  const off = filtersAreOff(filters);
+  useSearchLoadsAllDates(
+    `${search.trim()}|${off ? "off" : ""}`,
+    `${searchLoaded}|${filtersOffLoaded ? "off" : ""}`,
+    () => filterHref(PATH, dimensions, filters, search, sort)
   );
 
   /**
@@ -1221,55 +1232,57 @@ export function SpecialOrdersList({
              See the dimension's own note. */
           dimensions={menuDimensions}
           values={filters}
-          search={search}
           onChange={changeFilters}
           leading={
-            <>
-              <div className={`${SEARCH_PEN} space-y-1.5`}>
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-                  Search
-                </span>
-                <TextInput
-                  value={search}
-                  onValueChange={changeSearch}
-                  fullWidth
-                  // `search` for the sunken dress (Mark, 2026-09-13); `fullWidth`
-                  // still decides the width, the caption block wearing the pen.
-                  search
-                  aria-label="Search special orders"
-                  clearLabel="Clear the search"
-                  icon={<SearchGlyph />}
-                />
-              </div>
-              {/* THE WINDOW SITS FIRST AMONG THE FILTERS, straight after the
-                  search, which is where the PO list and the bill list both put
-                  theirs. LABELLED "DATES" (Mark, 2026-10-13) — it was "Show",
-                  the name of the menu it replaced, and comments here still
-                  call it that. */}
-              <div className={`w-44 space-y-1.5 ${searching ? PAUSED : ""}`}>
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-                  Dates
-                </span>
-                <RangePicker
-                  /* "All Time" WHILE IT IS OFF, not the window it would apply.
-                     A disabled control still reading "Upcoming" over a list of
-                     templates would be the screen contradicting itself; null
-                     matches the `all` preset, so the face says what is actually
-                     in force. The STORED value is untouched underneath. */
-                  value={
-                    dateless
-                      ? null
-                      : orderRangeBounds(filters.view ?? DEFAULT_ORDER_RANGE, today)
-                  }
-                  onChange={changeRange}
-                  presets={ORDER_RANGE_PRESETS}
-                  today={today}
-                  disabled={dateless}
-                  ariaLabel="Which orders to show"
-                  className="w-full"
-                />
-              </div>
-            </>
+            <div className={`${SEARCH_PEN} space-y-1.5`}>
+              <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                Search
+              </span>
+              <TextInput
+                value={search}
+                onValueChange={changeSearch}
+                fullWidth
+                // `search` for the sunken dress (Mark, 2026-09-13); `fullWidth`
+                // still decides the width, the caption block wearing the pen.
+                search
+                aria-label="Search special orders"
+                clearLabel="Clear the search"
+                icon={<SearchGlyph />}
+              />
+            </div>
+          }
+          /* THE WINDOW SITS FIRST AMONG THE FILTERS, straight after the
+             toggle, which is where the PO list and the bill list put theirs
+             after their search. LABELLED "DATES" (Mark, 2026-10-13) — it was
+             "Show", the name of the menu it replaced, and comments here still
+             call it that. */
+          filtersLeadingActive={
+            !dateless && orderRangeBounds(filters.view ?? DEFAULT_ORDER_RANGE, today) !== null
+          }
+          filtersLeading={
+            <div className={`w-44 space-y-1.5 ${off ? PAUSED : ""}`}>
+              <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                Dates
+              </span>
+              <RangePicker
+                /* "All Time" WHILE IT IS OFF, not the window it would apply.
+                   A disabled control still reading "Upcoming" over a list of
+                   templates would be the screen contradicting itself; null
+                   matches the `all` preset, so the face says what is actually
+                   in force. The STORED value is untouched underneath. */
+                value={
+                  dateless
+                    ? null
+                    : orderRangeBounds(filters.view ?? DEFAULT_ORDER_RANGE, today)
+                }
+                onChange={changeRange}
+                presets={ORDER_RANGE_PRESETS}
+                today={today}
+                disabled={dateless}
+                ariaLabel="Which orders to show"
+                className="w-full"
+              />
+            </div>
           }
           // `PageHeading` states the count now — see `showCount`.
           showCount={false}

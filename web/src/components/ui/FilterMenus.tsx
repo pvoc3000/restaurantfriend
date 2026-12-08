@@ -1,15 +1,19 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 import { PickList } from "@/components/ui/PickList";
 import {
   FILTER_ALL,
   activeFilterCount,
+  appliedFilterValues,
   clearedFilters,
   dimensionDefault,
   filterCounts,
+  filtersAreOff,
+  filtersIdle,
   matchesDimension,
-  searchingValues,
+  withFiltersOff,
   type FilterDimension,
   type FilterValues,
 } from "@/lib/filterMenus";
@@ -46,6 +50,15 @@ import {
  *    screen looks unfiltered — so the bar always says how many of how many, and
  *    offers one gesture back. That is the same failure the empty-table fix was
  *    about: never leave someone looking at nothing with no way out.
+ *
+ * AND A `ui/FilterToggle` BEFORE THE FIRST FILTER (Mark, 2026-12-08), flush
+ * against the search box on one side and the filters on the other. Off, every
+ * menu but the `alwaysApplies` ones dims (`PAUSED`) and stops filtering
+ * (`appliedFilterValues`); picking a value in any of them switches the filters
+ * back on. The search box REFINES the filters — the caller filters its rows by
+ * `appliedFilterValues`, never by `searchingValues`, which this bar used to
+ * apply. Clear and the toggle are different gestures: Clear puts every menu
+ * back to rest, the toggle sets them aside and keeps them.
  */
 export function FilterMenus<T>({
   rows,
@@ -58,7 +71,8 @@ export function FilterMenus<T>({
   trailing,
   rowAction,
   showCount = true,
-  search = "",
+  filtersLeading,
+  filtersLeadingActive = false,
 }: {
   /**
    * The rows BEFORE these menus, but after anything else that narrows the list
@@ -74,7 +88,8 @@ export function FilterMenus<T>({
   /** Plural, lower case: "elements". Only ever read in that sentence. */
   noun?: string;
   /**
-   * Goes at the head of the menu row — the list's search box, in practice.
+   * Goes at the head of the menu row, BEFORE the filter toggle — the list's
+   * search box, and any picker that `alwaysApplies` (the events Show tier).
    *
    * It belongs INSIDE this component rather than beside it because the summary
    * line below has to span the whole row: a search box laid out as a sibling of
@@ -119,21 +134,85 @@ export function FilterMenus<T>({
    */
   showCount?: boolean;
   /**
-   * The list's search term. While it has text the menus PAUSE — they stay as
-   * picked, dimmed, and stop filtering — see `searchingValues`. The caller
-   * must filter its own rows with the same rule, so the table and this bar
-   * agree; omitting it keeps the old AND-with-search behaviour.
+   * A FILTER THE CALLER DRAWS ITSELF, after the toggle and before the menus —
+   * the date window, which is a `RangePicker` rather than a menu but is a
+   * dimension all the same, so the toggle governs it. The caller dims it with
+   * `PAUSED` while `filtersAreOff(values)`.
    */
-  search?: string;
+  filtersLeading?: ReactNode;
+  /**
+   * Whether `filtersLeading` is narrowing the list right now. It is not one of
+   * `dimensions`, so without this a list filtered ONLY by its date window
+   * would read as having nothing to switch off.
+   */
+  filtersLeadingActive?: boolean;
 }) {
-  const searching = search.trim() !== "";
-  const applied = searchingValues(dimensions, values, search);
+  const off = filtersAreOff(values);
+  const idle = !filtersLeadingActive && filtersIdle(dimensions, values);
+  const applied = appliedFilterValues(dimensions, values);
   const counts = filterCounts(rows, dimensions, applied);
   const active = activeFilterCount(dimensions, values);
   const shown = rows.filter((row) =>
     dimensions.every((d) => matchesDimension(d, row, applied))
   ).length;
   const population = total ?? rows.length;
+
+  const menus = dimensions.map((dimension) => {
+    const forThis = counts[dimension.key] ?? {};
+    return (
+      // The label sits ABOVE the menu, which is the rule a filter's
+      // caption already follows here (the inventory list's "Last
+      // ordered"): beside it, each menu would start at a different left
+      // edge and the row would stop reading as a row.
+      <div
+        key={dimension.key}
+        className={`space-y-1.5 ${off && !dimension.alwaysApplies ? PAUSED : ""}`}
+      >
+        <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+          {dimension.label}
+        </span>
+        <PickList
+          variant="field"
+          ariaLabel={dimension.label}
+          value={values[dimension.key] ?? dimensionDefault(dimension)}
+          // Choosing a filter is asking for it: the filters come back on.
+          onPick={(next) => onChange(withFiltersOff({ ...values, [dimension.key]: next }, false))}
+          options={[
+            /* A MENU THAT RESTS SOMEWHERE OTHER THAN "ALL" DECLARES ITS
+               OWN "All" (2026-09-29, the special order list's Status,
+               which rests on Not Cancelled). The bar's "All" is the empty
+               value, and an empty value writes no parameter — so it would
+               read as the default on the next reload and "All" could
+               never be kept. `defaultValue`'s note says the same thing. */
+            ...(dimensionDefault(dimension) === FILTER_ALL
+              ? [
+                  {
+                    value: FILTER_ALL,
+                    label: dimension.allLabel ?? "All",
+                    hint: String(forThis[FILTER_ALL] ?? 0),
+                  },
+                ]
+              : []),
+            ...dimension.options.map((option) => ({
+              ...option,
+              // The count REPLACES a declared hint rather than joining
+              // it: two greys after a two-word label is a cluttered
+              // menu, and on a filter the number is the useful one.
+              hint: String(forThis[option.value] ?? 0),
+            })),
+          ]}
+          // 160px, measured rather than chosen: at 176 a bar of five
+          // menus plus the search box wanted 1196px against the 1121 a
+          // 1280 window gives, so Price wrapped to a line of its own and
+          // read as a mistake. At 160 the same bar is 1084 and the row
+          // holds. The panel is sized to its own contents, so a long
+          // option ("Granulated Sugar") is still read in full where it is
+          // chosen; only the resting trigger truncates.
+          className="w-40"
+        />
+      </div>
+    );
+  });
 
   return (
     <div className="space-y-2">
@@ -159,61 +238,21 @@ export function FilterMenus<T>({
       {trailing ? <div className="flex justify-end">{trailing}</div> : null}
       <div className="flex flex-wrap items-end gap-3">
         {leading}
-        {dimensions.map((dimension) => {
-          const forThis = counts[dimension.key] ?? {};
-          return (
-            // The label sits ABOVE the menu, which is the rule a filter's
-            // caption already follows here (the inventory list's "Last
-            // ordered"): beside it, each menu would start at a different left
-            // edge and the row would stop reading as a row.
-            <div
-              key={dimension.key}
-              className={`space-y-1.5 ${searching && !dimension.holdsWhileSearching ? PAUSED : ""}`}
-            >
-              <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-                {dimension.label}
-              </span>
-              <PickList
-                variant="field"
-                ariaLabel={dimension.label}
-                value={values[dimension.key] ?? dimensionDefault(dimension)}
-                onPick={(next) => onChange({ ...values, [dimension.key]: next })}
-                options={[
-                  /* A MENU THAT RESTS SOMEWHERE OTHER THAN "ALL" DECLARES ITS
-                     OWN "All" (2026-09-29, the special order list's Status,
-                     which rests on Not Cancelled). The bar's "All" is the empty
-                     value, and an empty value writes no parameter — so it would
-                     read as the default on the next reload and "All" could
-                     never be kept. `defaultValue`'s note says the same thing. */
-                  ...(dimensionDefault(dimension) === FILTER_ALL
-                    ? [
-                        {
-                          value: FILTER_ALL,
-                          label: dimension.allLabel ?? "All",
-                          hint: String(forThis[FILTER_ALL] ?? 0),
-                        },
-                      ]
-                    : []),
-                  ...dimension.options.map((option) => ({
-                    ...option,
-                    // The count REPLACES a declared hint rather than joining
-                    // it: two greys after a two-word label is a cluttered
-                    // menu, and on a filter the number is the useful one.
-                    hint: String(forThis[option.value] ?? 0),
-                  })),
-                ]}
-                // 160px, measured rather than chosen: at 176 a bar of five
-                // menus plus the search box wanted 1196px against the 1121 a
-                // 1280 window gives, so Price wrapped to a line of its own and
-                // read as a mistake. At 160 the same bar is 1084 and the row
-                // holds. The panel is sized to its own contents, so a long
-                // option ("Granulated Sugar") is still read in full where it is
-                // chosen; only the resting trigger truncates.
-                className="w-40"
-              />
-            </div>
-          );
-        })}
+        {/* THE TOGGLE SITS FLUSH ON BOTH SIDES (the order guide's arrangement):
+            `-ml-3` takes back the row's gap before it, so it touches the search
+            box, and it shares a gapless pair with the FIRST thing it governs —
+            the caller's `filtersLeading` if there is one, else the first menu.
+            Only that pair is grouped; every other menu stays its own cell of
+            the wrapping row, so a long bar still wraps menu by menu. */}
+        <div className={`${leading ? "-ml-3 " : ""}flex items-end`}>
+          <FilterToggle
+            on={!off}
+            idle={idle}
+            onToggle={() => onChange(withFiltersOff(values, !off))}
+          />
+          {filtersLeading ?? menus[0]}
+        </div>
+        {filtersLeading ? menus : menus.slice(1)}
         {/* `flex-1 justify-end`, not `ml-auto`: an auto margin takes the row's
             free space before a flexing search in `leading` can (`SEARCH_PEN`). */}
         {rowAction ? <div className="flex flex-1 justify-end">{rowAction}</div> : null}
@@ -248,9 +287,9 @@ export function FilterMenus<T>({
 }
 
 /**
- * How a paused control looks: still readable, so you can see what comes back
- * when the search is cleared, but plainly not in force. Still clickable — a
- * pick made now is kept for when the search is cleared.
+ * How a paused control looks — filters switched off, or (on the lists not yet
+ * moved to `ui/FilterToggle`) a search in progress: still readable, so you can
+ * see what comes back, but plainly not in force.
  */
 export const PAUSED = "opacity-50 transition-opacity";
 

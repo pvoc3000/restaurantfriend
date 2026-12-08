@@ -67,6 +67,8 @@ export const SPECIAL_ORDER_VIEW_KEYS = [
   "kitchen",
   "pickup",
   "todo",
+  // `ui/FilterToggle` switched off — `lib/filterMenus`' FILTERS_OFF_PARAM.
+  "filters",
 ] as const;
 
 export function hasViewParams(params: RawSearchParams | null | undefined): boolean {

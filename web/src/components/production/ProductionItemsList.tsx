@@ -13,7 +13,7 @@ import { usePublishRecordSet } from "@/lib/recordSet";
 import { withFrom } from "@/lib/breadcrumbs";
 import {
   applyListFilters,
-  searchingValues,
+  appliedFilterValues,
   filterHref,
   parseFilterSearch,
   parseFilterValues,
@@ -278,10 +278,11 @@ export function ProductionItemsList({
     );
   }, [rows, search]);
 
-  // The search looks past the menus — `searchingValues`.
+  // The search REFINES the menus; the bar's filter toggle sets them aside —
+  // `appliedFilterValues`.
   const applied = useMemo(
-    () => searchingValues(dimensions, filters, search),
-    [dimensions, filters, search]
+    () => appliedFilterValues(dimensions, filters),
+    [dimensions, filters]
   );
   const visible = useMemo(
     () => applyListFilters(searched, dimensions, applied),
@@ -604,7 +605,6 @@ export function ProductionItemsList({
           noun="items"
           dimensions={dimensions}
           values={filters}
-          search={search}
           onChange={changeFilters}
           // `PageHeading` states the count now — see `showCount`.
           showCount={false}

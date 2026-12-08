@@ -89,14 +89,15 @@ export type FilterDimension<T> = {
    */
   defaultValue?: string;
   /**
-   * KEEPS FILTERING WHILE THE SEARCH BOX HAS TEXT — see `searchingValues`.
+   * KEEPS FILTERING WHEN THE FILTERS ARE OFF — see `appliedFilterValues` — and,
+   * on the lists that still pause on a search, while the search box has text
+   * (`searchingValues`).
    *
-   * Every other dimension pauses during a search, date windows included (Mark,
-   * 2026-11-03 — the server-loaded ones re-fetch, see `lib/searchWindow`). This
-   * is for a picker that chooses between two different LISTS rather than
-   * narrowing one: the events Show tier, notes or shift ratings.
+   * Every other dimension is set aside, date windows included. This is for a
+   * picker that chooses between two different LISTS rather than narrowing one:
+   * the events Show tier, notes or shift ratings.
    */
-  holdsWhileSearching?: boolean;
+  alwaysApplies?: boolean;
 };
 
 /** What this dimension says when nothing has been chosen. */
@@ -197,7 +198,7 @@ export function activeFilterCount<T>(
  * not.
  *
  * So while there is a search term, every dimension reads as "All" except the
- * ones marked `holdsWhileSearching`. The stored values are NOT touched — this
+ * ones marked `alwaysApplies`. The stored values are NOT touched — this
  * returns a separate record for filtering and counting, and the menus keep
  * showing what you picked, so clearing the search puts the view back exactly
  * as it was. A dimension resting on a real value ("Active", "Open") pauses
@@ -213,7 +214,67 @@ export function searchingValues<T>(
 ): FilterValues {
   if (!search.trim()) return values;
   const next: FilterValues = { ...values };
-  for (const d of dimensions) if (!d.holdsWhileSearching) next[d.key] = FILTER_ALL;
+  for (const d of dimensions) if (!d.alwaysApplies) next[d.key] = FILTER_ALL;
+  return next;
+}
+
+/**
+ * THE FILTERS HAVE AN OFF SWITCH, AND THE SEARCH REFINES THEM (Mark,
+ * 2026-12-07 on the order guide, 2026-12-08 on every `ui/FilterMenus` list).
+ *
+ * `searchingValues` above paused the menus whenever the search box had text,
+ * which was right when they hid what you typed and wrong when you wanted to
+ * search WITHIN them. On a list that has `ui/FilterToggle` the search always
+ * refines, and the toggle is how you set the filters aside — searching or not.
+ * `searchingValues` stays for the lists that have not moved over yet.
+ *
+ * "Off" rides in the values record under `FILTERS_OFF_PARAM`, so it travels
+ * through `onChange`, the URL and a list's view cookie with no new plumbing,
+ * and `clearedFilters` drops it (Clear means back to rest, filters on).
+ */
+export const FILTERS_OFF_PARAM = "filters";
+const FILTERS_OFF = "off";
+
+export function filtersAreOff(values: FilterValues): boolean {
+  return values[FILTERS_OFF_PARAM] === FILTERS_OFF;
+}
+
+/** The same question of a raw query — for a server page reading its URL. */
+export function filtersOffInParams(params: RawSearchParams): boolean {
+  return one(params[FILTERS_OFF_PARAM]) === FILTERS_OFF;
+}
+
+/** `values` with the filters switched on or off, nothing else changed. */
+export function withFiltersOff(values: FilterValues, off: boolean): FilterValues {
+  const next = { ...values };
+  if (off) next[FILTERS_OFF_PARAM] = FILTERS_OFF;
+  else delete next[FILTERS_OFF_PARAM];
+  return next;
+}
+
+/**
+ * Nothing the toggle governs is narrowing the list — every dimension it would
+ * set aside is already at "All" — so there is nothing to switch off. A
+ * dimension RESTING on a real value ("Active") is narrowing, and counts.
+ */
+export function filtersIdle<T>(dimensions: FilterDimension<T>[], values: FilterValues): boolean {
+  return dimensions.every(
+    (d) => d.alwaysApplies || (values[d.key] ?? dimensionDefault(d)) === FILTER_ALL
+  );
+}
+
+/**
+ * What the list is filtered BY: the values as picked, or — with the filters
+ * off — every dimension at "All" except the `alwaysApplies` ones. The stored
+ * values are untouched, so switching back on restores the view exactly.
+ */
+export function appliedFilterValues<T>(
+  dimensions: FilterDimension<T>[],
+  values: FilterValues
+): FilterValues {
+  if (!filtersAreOff(values)) return values;
+  const next: FilterValues = { ...values };
+  for (const d of dimensions) if (!d.alwaysApplies) next[d.key] = FILTER_ALL;
   return next;
 }
 
@@ -282,6 +343,7 @@ export function parseFilterValues<T>(
     else if (dimensionDefault(dimension) !== FILTER_ALL)
       values[dimension.key] = dimensionDefault(dimension);
   }
+  if (one(params[FILTERS_OFF_PARAM]) === FILTERS_OFF) values[FILTERS_OFF_PARAM] = FILTERS_OFF;
   return values;
 }
 
@@ -345,6 +407,7 @@ export function filterQuery<T>(
     // The RESTING value writes nothing, so the plain list keeps one address.
     if (chosen !== dimensionDefault(dimension)) params.set(dimension.key, chosen);
   }
+  if (filtersAreOff(values)) params.set(FILTERS_OFF_PARAM, FILTERS_OFF);
   if (sort) {
     params.set(SORT_PARAM, sort.key);
     params.set(DIR_PARAM, sort.dir);

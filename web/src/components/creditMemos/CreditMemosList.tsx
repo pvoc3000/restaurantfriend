@@ -13,7 +13,7 @@ import { usePublishRecordSet } from "@/lib/recordSet";
 import { withFrom } from "@/lib/breadcrumbs";
 import {
   applyListFilters,
-  searchingValues,
+  appliedFilterValues,
   filterHref,
   parseFilterSearch,
   parseFilterValues,
@@ -117,10 +117,11 @@ export function CreditMemosList({
       [r.numberText, r.customer, r.invoice ?? "", r.order ?? "", r.reason].some((v) => v.toLowerCase().includes(q))
     );
   }, [rows, search]);
-  // The search looks past the menus — `searchingValues`.
+  // The search REFINES the menus; the bar's filter toggle sets them aside —
+  // `appliedFilterValues`.
   const applied = useMemo(
-    () => searchingValues(dimensions, filters, search),
-    [dimensions, filters, search]
+    () => appliedFilterValues(dimensions, filters),
+    [dimensions, filters]
   );
   const visible = useMemo(() => applyListFilters(searched, dimensions, applied), [searched, dimensions, applied]);
 
@@ -252,7 +253,6 @@ export function CreditMemosList({
         noun="credit memos"
         dimensions={dimensions}
         values={filters}
-        search={search}
         onChange={changeFilters}
         showCount={false}
         leading={

@@ -14,7 +14,13 @@
 import {
   FILTER_ALL,
   activeFilterCount,
+  appliedFilterValues,
   applyListFilters,
+  FILTERS_OFF_PARAM,
+  filtersAreOff,
+  filtersIdle,
+  filtersOffInParams,
+  withFiltersOff,
   clearedFilters,
   dimensionDefault,
   filterCounts,
@@ -434,4 +440,52 @@ test("a menu still rests at All, so none of the above moved it", () => {
   eq(parseFilterValues(DIMS, {}), {});
   eq(clearedFilters(DIMS), { active: "", kind: "", schedule: "" });
   eq(activeFilterCount(DIMS, {}), 0);
+});
+
+// --- ui/FilterToggle: the filters switched off (2026-12-08) -----------------
+
+test("FILTERS OFF: every dimension reads All, so every row shows", () => {
+  const picked = withFiltersOff({ kind: "made", schedule: "WEEKLY" }, true);
+  eq(names(applyListFilters(rows, DIMS, appliedFilterValues(DIMS, picked))), names(rows));
+});
+
+test("off leaves the PICKED values alone, so switching back restores the view", () => {
+  const picked = { kind: "made", schedule: "WEEKLY" };
+  const off = withFiltersOff(picked, true);
+  eq(off.kind, "made");
+  eq(withFiltersOff(off, false), picked);
+  eq(names(applyListFilters(rows, DIMS, appliedFilterValues(DIMS, withFiltersOff(off, false)))), ["Bear Claw"]);
+});
+
+test("on, the values apply exactly as picked", () => {
+  const picked = { kind: "made" };
+  eq(appliedFilterValues(DIMS, picked), picked);
+});
+
+test("an alwaysApplies dimension keeps filtering with the filters off", () => {
+  const HELD: FilterDimension<Row> = { ...KIND, key: "held", alwaysApplies: true };
+  const dims = [HELD, SCHEDULE];
+  const off = withFiltersOff({ held: "made", schedule: "WEEKLY" }, true);
+  eq(names(applyListFilters(rows, dims, appliedFilterValues(dims, off))), ["Bear Claw", "Egg Wash"]);
+});
+
+test("IDLE: nothing to switch off while every governed menu is at All", () => {
+  eq(filtersIdle(DIMS, {}), true);
+  eq(filtersIdle(DIMS, { kind: "made" }), false);
+  // A dimension RESTING on a real value is filtering, so it is not idle.
+  eq(filtersIdle(TIERS, parseFilterValues(TIERS, {})), false);
+  eq(filtersIdle([{ ...KIND, alwaysApplies: true }], { kind: "made" }), true);
+});
+
+test("off rides the URL as filters=off and reads back", () => {
+  const off = withFiltersOff({ kind: "made" }, true);
+  eq(filterQuery(DIMS, off), "kind=made&filters=off");
+  eq(filtersAreOff(parseFilterValues(DIMS, { kind: "made", [FILTERS_OFF_PARAM]: "off" })), true);
+  eq(filtersAreOff(parseFilterValues(DIMS, { kind: "made" })), false);
+  eq(filtersOffInParams({ filters: "off" }), true);
+  eq(filtersOffInParams({ filters: "on" }), false);
+});
+
+test("Clear switches the filters back on, because it drops the off flag", () => {
+  eq(filtersAreOff(clearedFilters(DIMS)), false);
 });
