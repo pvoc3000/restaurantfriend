@@ -296,7 +296,7 @@ export function TimesheetsList({
   };
 
   /** Where the recompute differs from what the row currently SAYS. */
-  const needsReview = useMemo(() => {
+  const recomputeDiffers = useMemo(() => {
     const out = new Set<string>();
     for (const r of rows) {
       const p = proposals.get(r.id);
@@ -305,6 +305,28 @@ export function TimesheetsList({
     }
     return out;
   }, [rows, proposals]);
+
+  /**
+   * THE QUEUE IS WHAT NOBODY HAS DECIDED YET (Mark, 2026-12-08). A row a person
+   * KEPT (`ot_decision = 'manual'`, with its required reason) still disagrees
+   * with the recompute — that is what keeping means — and counting it here left
+   * it in Needs review forever: a holiday shift paid as time and a half by
+   * agreement sat in the count, where the next reviewer's Adopt would have
+   * quietly undone the agreement.
+   *
+   * Only the QUEUE drops it. The row's own expansion still shows the recompute
+   * and both buttons (`recomputeDiffers`), so the decision stays visible and
+   * reversible. Safe because nothing in the app edits punches: a kept decision
+   * cannot go stale behind the queue's back, and a re-import already treats a
+   * non-'source' row as edited (`lib/importReview`).
+   */
+  const needsReview = useMemo(() => {
+    const out = new Set<string>();
+    for (const r of rows) {
+      if (recomputeDiffers.has(r.id) && r.ot_decision !== "manual") out.add(r.id);
+    }
+    return out;
+  }, [rows, recomputeDiffers]);
 
   /**
    * The meal-break findings, derived here exactly as the worksheet derives them.
@@ -679,7 +701,7 @@ export function TimesheetsList({
    * which is a measurement rather than a taste.
    */
   function proposedFor(r: TimesheetRow, field: keyof Split): number | null {
-    if (!needsReview.has(r.id)) return null;
+    if (!recomputeDiffers.has(r.id)) return null;
     const p = proposals.get(r.id);
     if (!p) return null;
     const stored =
@@ -1171,7 +1193,7 @@ export function TimesheetsList({
             <ShiftDetail
               row={r}
               editable={editable}
-              proposal={needsReview.has(r.id) ? (proposals.get(r.id) ?? null) : null}
+              proposal={recomputeDiffers.has(r.id) ? (proposals.get(r.id) ?? null) : null}
               finding={breakFindings.get(r.id) ?? null}
               dayShifts={shiftsPerWorkday.get(`${r.employee_id}|${r.workday}`) ?? 1}
               premium={premiums[`${r.employee_id}|${r.workday}|meal`] ?? null}

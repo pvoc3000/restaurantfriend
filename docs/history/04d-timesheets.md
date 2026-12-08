@@ -1191,3 +1191,13 @@
    the dialog body has to set it to `-1.5rem` — NEGATIVE, because a sticky
    edge is measured inside the scroller's `p-6`, and `0px` left a 24px strip
    with rows scrolling through it (measured flush after the fix).
+   **2026-12-08 — A KEPT ROW LEAVES NEEDS REVIEW.** A holiday shift promised
+   at time and a half was paid by moving its hours from regular to OT and
+   keeping them (`ot_decision = 'manual'`, with a reason). That exposed that
+   the queue counted every row the recompute disagrees with, kept or not, so a
+   Keep never left it and a later Adopt would undo the agreement.
+   `needsReview` now skips `manual` rows; a new `recomputeDiffers` set still
+   drives the row's expansion (the Adopt/Keep block) and the cells' proposed
+   figures, so a kept decision stays visible and reversible. Safe because no
+   screen edits punches. On the pay stub such a premium reads as overtime; a
+   separate holiday earning would have to be a dollar amount entered in Gusto.
