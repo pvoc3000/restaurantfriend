@@ -1201,3 +1201,11 @@
    figures, so a kept decision stays visible and reversible. Safe because no
    screen edits punches. On the pay stub such a premium reads as overtime; a
    separate holiday earning would have to be a dollar amount entered in Gusto.
+   **2026-12-08 — EXPORT TIMESHEETS IN THE ACTIONS MENU; "CLOSE PAY PERIOD…"
+   IS NOW "REVIEW PAY PERIOD…"** (Mark). The menu row opened a panel where
+   Close is only one of two buttons, so it is named for what it opens; the
+   panel's title follows. Export Timesheets sits below it and is the panel's
+   own Export — downloads within the click, marks the period exported — minus
+   the caveat list, which never blocked an export. If marking exported fails,
+   the panel opens to show why. The Close Pay Period button inside the panel
+   keeps its name: that one does close.

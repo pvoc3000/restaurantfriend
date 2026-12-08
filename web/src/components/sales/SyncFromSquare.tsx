@@ -171,7 +171,7 @@ export function SyncFromSquare({
    * screen play no part: what you are LOOKING at is a view, and a 90-day view
    * should not make the pull slower.
    *
-   * A caller with a `range` skips the question — the Close Pay Period panel's
+   * A caller with a `range` skips the question — the Review Pay Period panel's
    * range IS the answer.
    */
   const lastSeven = (t: string): DateRange => ({ from: addDays(t, -6), to: t });

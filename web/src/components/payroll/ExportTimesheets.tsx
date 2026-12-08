@@ -262,6 +262,9 @@ export function ExportTimesheets({
         setFailed(
           `The file downloaded, but the period was not marked exported${error ? `: ${error.message}` : "."}`
         );
+        // The failure is drawn inside the panel, so an export taken from the
+        // Actions menu opens it to say so rather than failing out of sight.
+        setOpen(true);
         return;
       }
       // STAY: Close Pay Period, now the primary, is the next act, taken once
@@ -354,12 +357,31 @@ export function ExportTimesheets({
       {/* IN THE MENU (2026-09-12) — pass `children` and this hands back
           its row instead of drawing a button; the dialog below is
           unchanged and still belongs to this component. */}
+      {/* EXPORT TIMESHEETS IS A MENU ROW TOO, and REVIEW names the panel
+          (Mark, 2026-12-08). The panel is where the period is READ — worksheet,
+          caveats, status — and Close is only one of its two buttons, so
+          "Close Pay Period…" promised an act the row doesn't take. Export from
+          the menu is the panel's own Export button: it downloads inside the
+          click (`ActionMenu` runs `onSelect` in the same gesture, which Safari
+          needs) and marks the period exported. It skips the panel's caveat
+          list, which is advisory and never blocked an export; Review is one row
+          above it for anyone who wants to read them first. Hidden when the
+          worksheet failed to build, exactly as the panel's button is. */}
       {children ? (
         children([
           {
-            label: "Close Pay Period…",
+            label: "Review Pay Period…",
             onSelect: () => setOpen(true),
           },
+          ...(worksheetError
+            ? []
+            : [
+                {
+                  label: "Export Timesheets",
+                  onSelect: exportTimesheets,
+                  disabled: pending,
+                },
+              ]),
         ])
       ) : (
         <button
@@ -367,13 +389,13 @@ export function ExportTimesheets({
           onClick={() => setOpen(true)}
           className={shifts.length > 0 ? PRIMARY_BUTTON_CLASS : BUTTON}
         >
-          Close pay period…
+          Review pay period…
         </button>
       )}
 
       {open && (
         <Dialog
-          title={`Close pay period · ${formatPeriodRange(period)}`}
+          title={`Review pay period · ${formatPeriodRange(period)}`}
           onClose={() => !pending && setOpen(false)}
           busy={pending}
           width="max-w-5xl"

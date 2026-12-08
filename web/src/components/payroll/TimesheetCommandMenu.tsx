@@ -41,7 +41,7 @@ function group(items: ActionMenuItem[]): ActionMenuItem[] {
  *
  *   Import Timesheets · New Timesheet · Delete Timesheets…   (the shifts)
  *   ─────
- *   New Pay Period · Recalculate Workdays… · Sync Tips from Square · Close Pay Period…   (the period)
+ *   New Pay Period · Recalculate Workdays… · Sync Tips from Square · Review Pay Period… · Export Timesheets   (the period)
  *
  * IMPORT LEADS, which is that same bar's other decided fact: importing IS the
  * routine and typing a shift by hand is the exception (Mark, 2026-08-22,
@@ -78,7 +78,7 @@ export function TimesheetCommandMenu({
   deleteSheets: DeleteProps | null;
   /**
    * Sync Tips from Square over the period's dates (Mark, 2026-09-29) — the
-   * same sync as `/sales` and the Close Pay Period panel. Null until a period
+   * same sync as `/sales` and the Review Pay Period panel. Null until a period
    * is chosen. `editable` because a tip figure is only written for a day an
    * open period covers (064), so on a closed one it would pull sales and feed
    * nothing.
