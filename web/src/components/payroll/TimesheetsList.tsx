@@ -1011,21 +1011,26 @@ export function TimesheetsList({
           </ControlField>
         </div>
 
-        <ControlField label="Group by">
-          <PickList
-            ariaLabel="Group by"
-            variant="field"
-            value={grouping}
-            onPick={(next) => setGrouping(next as Grouping)}
-            options={[
-              { value: "employee", label: "Employee" },
-              { value: "workday", label: "Day" },
-              { value: "location", label: "Shop" },
-              { value: "none", label: "None" },
-            ]}
-            fit
-          />
-        </ControlField>
+        {/* GROUP BY SITS AT THE RIGHT EDGE (Mark, 2026-12-08), apart from the
+            filters: it changes how rows are arranged, not which rows show, so
+            the filter toggle never pauses it. `ml-auto` takes the row's slack. */}
+        <div className="ml-auto">
+          <ControlField label="Group by">
+            <PickList
+              ariaLabel="Group by"
+              variant="field"
+              value={grouping}
+              onPick={(next) => setGrouping(next as Grouping)}
+              options={[
+                { value: "employee", label: "Employee" },
+                { value: "workday", label: "Day" },
+                { value: "location", label: "Shop" },
+                { value: "none", label: "None" },
+              ]}
+              fit
+            />
+          </ControlField>
+        </div>
 
         {/* THE TWO COMMANDS THAT WERE HERE — New timesheet and Import
             timesheets — are rows of the title row's Actions menu since
