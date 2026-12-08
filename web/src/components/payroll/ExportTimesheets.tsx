@@ -166,10 +166,12 @@ export function ExportTimesheets({
     unknownEarningColumns: { name: string; column: string; dollars: number }[];
     homebaseShiftsWithoutRate: number;
   };
-  /** Hand this component's row to an `ActionMenu` instead of drawing a
+  /** Hand this component's rows to an `ActionMenu` instead of drawing a
    *  button — `OrderCommandMenu`'s arrangement, so the dialog, its writes and
-   *  its confirms stay here and only the command's PLACE moves. */
-  children?: (items: ActionMenuItem[]) => ReactNode;
+   *  its confirms stay here and only the command's PLACE moves. Review and
+   *  Export come back SEPARATELY because they sit in different groups of the
+   *  menu: Review with the period, Export with the shifts. */
+  children?: (review: ActionMenuItem[], exportRows: ActionMenuItem[]) => ReactNode;
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -364,16 +366,18 @@ export function ExportTimesheets({
           the menu is the panel's own Export button: it downloads inside the
           click (`ActionMenu` runs `onSelect` in the same gesture, which Safari
           needs) and marks the period exported. It skips the panel's caveat
-          list, which is advisory and never blocked an export; Review is one row
-          above it for anyone who wants to read them first. Hidden when the
+          list, which is advisory and never blocked an export; Review Pay Period
+          is in the menu's period group for anyone who wants to read them first. Hidden when the
           worksheet failed to build, exactly as the panel's button is. */}
       {children ? (
-        children([
-          {
-            label: "Review Pay Period…",
-            onSelect: () => setOpen(true),
-          },
-          ...(worksheetError
+        children(
+          [
+            {
+              label: "Review Pay Period…",
+              onSelect: () => setOpen(true),
+            },
+          ],
+          worksheetError
             ? []
             : [
                 {
@@ -381,8 +385,8 @@ export function ExportTimesheets({
                   onSelect: exportTimesheets,
                   disabled: pending,
                 },
-              ]),
-        ])
+              ]
+        )
       ) : (
         <button
           type="button"

@@ -39,13 +39,14 @@ function group(items: ActionMenuItem[]): ActionMenuItem[] {
  * act on the SHIFTS — search them, group them, add one — while these act on the
  * PERIOD". So:
  *
- *   Import Timesheets · New Timesheet · Delete Timesheets…   (the shifts)
+ *   New Timesheet · Import Timesheets · Export Timesheets · Delete Timesheets…   (the shifts)
  *   ─────
- *   New Pay Period · Recalculate Workdays… · Sync Tips from Square · Review Pay Period… · Export Timesheets   (the period)
+ *   New Pay Period · Recalculate Workdays… · Sync Tips from Square · Review Pay Period…   (the period)
  *
- * IMPORT LEADS, which is that same bar's other decided fact: importing IS the
- * routine and typing a shift by hand is the exception (Mark, 2026-08-22,
- * reversing his own earlier call). RECALCULATE IS IN THE PERIOD GROUP because
+ * NEW LEADS, THEN IMPORT, THEN EXPORT (Mark, 2026-12-08): the shifts come in,
+ * go out to Gusto, and Delete — the destructive one — stays last. This
+ * reverses 2026-08-22's "Import leads"; Export moved into this group from the
+ * period's, beside the panel it is also a button of. RECALCULATE IS IN THE PERIOD GROUP because
  * `page.tsx` already put it there in as many words — "it acts on the PERIOD, so
  * it belongs in this row rather than with the shift filters below" — even
  * though what it rewrites is a column on the shifts.
@@ -87,8 +88,8 @@ export function TimesheetCommandMenu({
 }) {
   const router = useRouter();
 
-  const withClose = (render: (items: ActionMenuItem[]) => ReactNode) =>
-    close ? <ExportTimesheets {...close}>{render}</ExportTimesheets> : render([]);
+  const withClose = (render: (review: ActionMenuItem[], exportRows: ActionMenuItem[]) => ReactNode) =>
+    close ? <ExportTimesheets {...close}>{render}</ExportTimesheets> : render([], []);
   const withDelete = (render: (items: ActionMenuItem[]) => ReactNode) =>
     deleteSheets ? <DeleteTimesheets {...deleteSheets}>{render}</DeleteTimesheets> : render([]);
   // Outermost, because it draws its progress and result BENEATH what it wraps
@@ -117,7 +118,7 @@ export function TimesheetCommandMenu({
           {(periodRows) => (
             <RecalculateWorkdays {...recalculate}>
               {(recalcRows) =>
-                withClose((closeRows) => withDelete((deleteRows) => (
+                withClose((reviewRows, exportRows) => withDelete((deleteRows) => (
                   <ActionMenu
                     ariaLabel="Actions for this pay period"
                     minWidth={240}
@@ -126,13 +127,14 @@ export function TimesheetCommandMenu({
                       // has only `onSelect`. The cost is cmd-click, which the
                       // PO list's row menu already decided is worth one entry
                       // and not worth an href on every menu in the app.
+                      ...sheetRows,
                       {
                         label: "Import Timesheets",
                         onSelect: () => router.push("/timesheets/import"),
                       },
-                      ...sheetRows,
+                      ...exportRows,
                       ...deleteRows,
-                      ...group([...periodRows, ...recalcRows, ...syncRows, ...closeRows]),
+                      ...group([...periodRows, ...recalcRows, ...syncRows, ...reviewRows]),
                     ]}
                   />
                 )))

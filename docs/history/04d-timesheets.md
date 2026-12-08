@@ -1209,3 +1209,8 @@
    the caveat list, which never blocked an export. If marking exported fails,
    the panel opens to show why. The Close Pay Period button inside the panel
    keeps its name: that one does close.
+   **Same day — the menu reordered** (Mark): New Timesheet · Import Timesheets
+   · Export Timesheets · Delete Timesheets…, then the period group ending in
+   Review Pay Period…. New now leads Import, reversing 2026-08-22.
+   `ExportTimesheets` hands back its two rows separately so they can sit in
+   different groups.
