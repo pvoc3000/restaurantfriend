@@ -1488,3 +1488,7 @@ not as questions:
 - **If it works, it goes to the other lists that pause on search**
   (`lib/filterMenus`' `searchingValues`, `/items`' `ListFilters` and the lists
   using them). Not yet swept: until then those still pause by themselves.
+- **Lit is BLUE, off is LIGHT grey** (Mark, same day: "i'm struggling to tell
+  when it's 'on'"). Black against mid-grey was too close. The blue is a new
+  ink token, `--rf-blue-600` / `text-engaged`, kept for a control that is
+  engaged rather than for any record state; off is `text-faint`.
