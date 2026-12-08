@@ -1266,11 +1266,15 @@ export function OrderGuide({
           icon={<SearchGlyph />}
         />
 
-        {/* THE BUTTON SITS FLUSH AGAINST SHOW (Mark, 2026-12-07: "remove the
-            gap"), so it reads as belonging to the filters rather than as a
-            control of its own between them and the search. One flex pair with
-            no gap inside the row's gap-4. */}
-        <div className="flex items-end">
+        {/* THE BUTTON SITS FLUSH ON BOTH SIDES (Mark, 2026-12-07: "remove the
+            gap", first against Show, then against the search box). Against
+            Show it is one gapless flex pair; against the search, `-ml-4` takes
+            back the row's gap-4, because putting the search inside the pair
+            would let the pair claim the search's flexible width and push
+            Vendors and Group by right. The cost: if the row ever wraps at this
+            point, the pair hangs 16px past the left margin — it does not at
+            any window the guide is used in. */}
+        <div className="-ml-4 flex items-end">
         <FilterToggle on={!filtersOff} idle={filtersIdle} onToggle={toggleFilters} />
 
         {/* EVERY PICKER IS CAPTIONED NOW (Mark, 2026-09-10: "put labels above

@@ -1507,3 +1507,7 @@ not as questions:
   the states apart, and black-when-set is the app's own set-filter rule.
   "Bypass" was considered and rejected: it names the OFF state, so the button
   would be lit when the filters are not working.
+- **Flush against the search box too** (Mark, same day): the toggle-and-Show
+  pair wears `-ml-4`, cancelling the row's gap before it. Not done by moving
+  the search into the pair, which would let the pair take the search's
+  flexible width and push Vendors and Group by right.
