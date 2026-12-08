@@ -51,6 +51,7 @@ import { makeComparator, type SortValue } from "@/lib/tableSort";
 import { withFrom } from "@/lib/breadcrumbs";
 import { usePublishRecordSet } from "@/lib/recordSet";
 import { DataTable, type DataColumn } from "@/components/catalog/DataTable";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { RowMenu } from "@/components/ui/RowMenu";
 import type { PoListRow } from "@/app/(app)/purchase-orders/page";
@@ -838,104 +839,29 @@ export function PurchaseOrderList({
           </div>
         </div>
 
-        {/* ONE "ACTIONS" MENU FOR THE SELECTION (Mark, 2026-09-11), replacing a
-            Documents menu and five buttons that between them made the selection
-            bar six commands wide and wrapping. It is the special order record's
-            move a fortnight on, and the same argument that put Documents behind
-            a trigger in the first place — which is why that menu is a SUBMENU
-            here rather than a sibling.
+        {/* THE ACTIONS MENU, BESIDE THE WINDOW TOTAL AND TOP-ALIGNED (Mark,
+            2026-09-11). It held the selection's commands as well — Mark ▸,
+            Documents ▸, Delete, Clear Selection — until 2026-12-08, when they
+            moved to the bar pinned under the column labels
+            (`ui/SelectionBar`), so what you can do with ticked rows is on
+            screen the moment you tick one. New Purchase Order… stays here.
 
-            BESIDE THE WINDOW TOTAL AND TOP-ALIGNED (Mark's placement), which
-            is where every record screen already keeps its commands: `ml-auto`
-            on the total pushes the pair to the right margin, and the row's
-            `items-start` puts both their tops on the title's own line.
-
-            ALWAYS RENDERED AND ALWAYS LIVE, never hidden and not greyed with
-            an empty selection (Mark asked, 2026-09-11, whether an enabled menu
-            over disabled options was alright — it is, and it is the better
-            half). `NewTimesheet`'s rule says disable rather than hide, and its
-            own escape clause is that a greyed control explains itself only on
-            hover, which an iPad has none of, so it needs words on screen. A
-            dead TRIGGER has none available; opened, the menu explains itself
-            completely — "Sent (0)" is the whole reason, on the row it is about.
-            So the button only greys while a batch is running, and the header
-            never changes shape on a tick.
-
-            `ui/ActionMenu` runs `onSelect` inside the click that closes it, so
-            `renderPoPdf`'s synchronous `openWindowNow` is still within the
-            gesture and a preview is not popup-blocked.
-
-            THE COUNTS RIDE IN THE LABELS ("Sent (3)"), which is where the
-            buttons carried them. `ActionMenuItem` takes no hint, so those
-            buttons' `title` tooltips are gone — and the count is the half worth
-            keeping, because it is what makes a greyed row explicable on an
-            iPad, which has no hover to explain it. */}
+            `ml-auto` on the total pushes the pair to the right margin, and
+            the row's `items-start` puts both their tops on the title's own
+            line. */}
         {editable && (
           <NewPurchaseOrder orgId={orgId} locationId={locationId} today={today}>
           {(openNewPo) => (
           <ActionMenu
-            label={batchBusyLabel ?? "Actions"}
-            ariaLabel={
-              checked.size === 0
-                ? "Actions — select orders first"
-                : `Actions for ${checked.size} selected orders`
-            }
-            disabled={batchBusy !== null}
+            label="Actions"
+            ariaLabel="Purchase order actions"
             triggerClassName={BUTTON_CLASS}
             minWidth={220}
             items={[
-              // The one row that does not read the selection (Mark, 2026-09-14).
+              // The one row that does not read the selection (Mark,
+              // 2026-09-14), and since 2026-12-08 the only one: the rest are on
+              // the selection bar pinned under the column labels.
               { label: "New Purchase Order…", onSelect: openNewPo },
-              {
-                label: "Mark",
-                separatorBefore: true,
-                disabled: nothingTicked,
-                items: [
-                  {
-                    label: `Sent (${selectedDrafts.length})`,
-                    disabled: selectedDrafts.length === 0,
-                    onSelect: batchMarkSent,
-                  },
-                  {
-                    label: `Received (${selectedReceivable.length})`,
-                    disabled: selectedReceivable.length === 0,
-                    onSelect: batchMarkReceived,
-                  },
-                  {
-                    label: `Closed (${selectedCloseable.length})`,
-                    disabled: selectedCloseable.length === 0,
-                    onSelect: batchClose,
-                  },
-                ],
-              },
-              {
-                label: "Documents",
-                disabled: nothingTicked,
-                items: [
-                  { label: "Preview POs", onSelect: () => void batchPdf("po", "open") },
-                  { label: "Download POs", onSelect: () => void batchPdf("po", "download") },
-                  {
-                    label: "Preview Shopping Lists",
-                    onSelect: () => void batchPdf("shopping", "open"),
-                  },
-                  {
-                    label: "Download Shopping Lists",
-                    onSelect: () => void batchPdf("shopping", "download"),
-                  },
-                ],
-              },
-              {
-                label: "Delete",
-                danger: true,
-                separatorBefore: true,
-                disabled: nothingTicked,
-                onSelect: batchDelete,
-              },
-              {
-                label: "Clear Selection",
-                disabled: nothingTicked,
-                onSelect: () => setChecked(new Set()),
-              },
             ]}
           />
           )}
@@ -1130,6 +1056,67 @@ export function PurchaseOrderList({
         }
         group={GROUP_LABEL[filters.sort] ? { label: GROUP_LABEL[filters.sort]! } : undefined}
         empty={<p className="text-sm text-muted">No orders in this window.</p>}
+        // THE SELECTION BAR, pinned under the column labels (2026-12-08): the
+        // Actions menu's selection rows from 2026-09-11, Mark ▸ and Documents ▸
+        // still submenus, as small menus of their own. The busy word rides on
+        // the button whose command is running.
+        pinnedBar={
+          editable && !nothingTicked ? (
+            <SelectionBar
+              count={checked.size}
+              noun={["order", "orders"]}
+              onClear={() => setChecked(new Set())}
+              items={[
+                {
+                  label:
+                    batchBusy === "sent" || batchBusy === "received" || batchBusy === "closed"
+                      ? batchBusyLabel!
+                      : "Mark",
+                  disabled: batchBusy !== null,
+                  items: [
+                    {
+                      label: `Sent (${selectedDrafts.length})`,
+                      disabled: selectedDrafts.length === 0,
+                      onSelect: batchMarkSent,
+                    },
+                    {
+                      label: `Received (${selectedReceivable.length})`,
+                      disabled: selectedReceivable.length === 0,
+                      onSelect: batchMarkReceived,
+                    },
+                    {
+                      label: `Closed (${selectedCloseable.length})`,
+                      disabled: selectedCloseable.length === 0,
+                      onSelect: batchClose,
+                    },
+                  ],
+                },
+                {
+                  label: batchBusy?.includes(":") ? batchBusyLabel! : "Documents",
+                  disabled: batchBusy !== null,
+                  items: [
+                    { label: "Preview POs", onSelect: () => void batchPdf("po", "open") },
+                    { label: "Download POs", onSelect: () => void batchPdf("po", "download") },
+                    {
+                      label: "Preview Shopping Lists",
+                      onSelect: () => void batchPdf("shopping", "open"),
+                    },
+                    {
+                      label: "Download Shopping Lists",
+                      onSelect: () => void batchPdf("shopping", "download"),
+                    },
+                  ],
+                },
+                {
+                  label: batchBusy === "delete" ? "Deleting…" : "Delete",
+                  danger: true,
+                  disabled: batchBusy !== null,
+                  onSelect: batchDelete,
+                },
+              ]}
+            />
+          ) : null
+        }
       />
     </div>
   );

@@ -50,6 +50,7 @@ import { DataTable, type DataColumn } from "@/components/catalog/DataTable";
 import { createClient } from "@/lib/supabase/client";
 import { invokeQbo } from "@/lib/qboClient";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { ATTACHMENT_BUCKET, SIGNED_URL_TTL_SECONDS } from "@/lib/attachments";
 import { openWindowNow, showBlob, downloadBlob } from "@/lib/poProcessing";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -771,6 +772,28 @@ export function BillList({
       render([])
     );
 
+  /** THE SELECTION BAR (2026-12-08), pinned under the column labels — the
+   *  Actions menu's selection rows from 2026-09-11, in their order. */
+  const bar = (batchRows: ActionMenuItem[]) =>
+    nothingTicked ? null : (
+      <SelectionBar
+        count={checked.size}
+        noun={["bill", "bills"]}
+        onClear={() => setChecked(new Set())}
+        items={[
+          {
+            label: scansBusy ? "Merging…" : "Documents",
+            disabled: scansBusy,
+            items: [
+              { label: "Preview Paperwork", onSelect: () => openScans("open") },
+              { label: "Download Paperwork", onSelect: () => openScans("download") },
+            ],
+          },
+          ...batchRows,
+        ]}
+      />
+    );
+
   const agingTabs: AgingFilter[] = [
     "all",
     ...AGING_ORDER.filter((b) => (agingCounts[b] ?? 0) > 0 || b === filters.aging),
@@ -835,6 +858,11 @@ export function BillList({
             Clear Selection. It replaces a Check QuickBooks button, a New
             bill button and a selection bar carrying two more.
 
+            SINCE 2026-12-08 THE SELECTION'S ROWS ARE BACK ON A BAR — pinned
+            under the column labels this time (`ui/SelectionBar`), so it is
+            on screen wherever you tick — and this menu keeps the three that
+            read no selection: New Bill, New Credit Memo, Check QuickBooks.
+
             THE TWO COMPONENTS THAT OWN THEIR COMMANDS KEEP OWNING THEM —
             `NewBill` its dialog and duplicate warning, `BillBatchActions`
             its confirms, the approval RPC's row count and the document order on
@@ -847,47 +875,16 @@ export function BillList({
             ("Approve (0)"), so the menu explains itself where a dead trigger
             could not — the PO list's rule, argued there at length. */}
         {withNewBill((newInvoice) => (
-          <BillBatchActions
-            selected={sorted.filter((i) => checked.has(i.id))}
-            orgId={orgId}
-            canEdit={canEdit}
-            canApprove={canApprove}
-            onReport={(message, tone) => {
-              setBatchReport({ message, tone });
-              setChecked(new Set());
-            }}
-          >
-            {(batchRows) => (
-              <ActionMenu
-                label={scansBusy ? "Merging…" : qboBusy ? "Checking…" : "Actions"}
-                ariaLabel={
-                  nothingTicked
-                    ? "Actions — select bills first"
-                    : `Actions for ${checked.size} selected bills`
-                }
-                disabled={scansBusy || qboBusy}
-                minWidth={230}
-                items={[
-                  ...newInvoice,
-                  {
-                    label: "Documents",
-                    disabled: nothingTicked,
-                    items: [
-                      { label: "Preview Paperwork", onSelect: () => openScans("open") },
-                      { label: "Download Paperwork", onSelect: () => openScans("download") },
-                    ],
-                  },
-                  { label: "Check QuickBooks", onSelect: () => void checkQuickBooks() },
-                  ...batchRows,
-                  {
-                    label: "Clear Selection",
-                    disabled: nothingTicked,
-                    onSelect: () => setChecked(new Set()),
-                  },
-                ]}
-              />
-            )}
-          </BillBatchActions>
+          <ActionMenu
+            label={qboBusy ? "Checking…" : "Actions"}
+            ariaLabel="Bill actions"
+            disabled={qboBusy}
+            minWidth={230}
+            items={[
+              ...newInvoice,
+              { label: "Check QuickBooks", onSelect: () => void checkQuickBooks() },
+            ]}
+          />
         ))}
       </div>
 
@@ -1044,27 +1041,44 @@ export function BillList({
         </p>
       )}
 
-      <DataTable
-        rows={sorted}
-        columns={columns}
-        rowKey={(i) => i.id}
-        // Eleven columns summing to 1338, the width the PO list's own columns
-        // were tuned to. Tax and Freight came off on 2026-09-02 and PO Date
-        // took part of what they left; the compact set drops Lines.
-        compactBelow={1280}
-        storageKey={BILL_WIDTHS_KEY}
-        columnChooser
-        sort={{ key: filters.sort, dir: filters.dir }}
-        onSortChange={(next) =>
-          update({ sort: next.key as BillSortKey, dir: next.dir })
-        }
-        group={
-          GROUP_LABEL[filters.sort]
-            ? { label: (i: BillListRow) => GROUP_LABEL[filters.sort]!(i, today) }
-            : undefined
-        }
-        empty={<p className="text-sm text-muted">No bills in this window.</p>}
-      />
+      {/* `BillBatchActions` WRAPS THE TABLE so its push-progress dialog is
+          drawn outside the pinned bar — inside it, the dialog would sit in a
+          sticky header cell's stacking context, under the masthead. */}
+      <BillBatchActions
+        selected={sorted.filter((i) => checked.has(i.id))}
+        orgId={orgId}
+        canEdit={canEdit}
+        canApprove={canApprove}
+        onReport={(message, tone) => {
+          setBatchReport({ message, tone });
+          setChecked(new Set());
+        }}
+      >
+        {(batchRows) => (
+          <DataTable
+            pinnedBar={bar(batchRows)}
+            rows={sorted}
+            columns={columns}
+            rowKey={(i) => i.id}
+            // Eleven columns summing to 1338, the width the PO list's own columns
+            // were tuned to. Tax and Freight came off on 2026-09-02 and PO Date
+            // took part of what they left; the compact set drops Lines.
+            compactBelow={1280}
+            storageKey={BILL_WIDTHS_KEY}
+            columnChooser
+            sort={{ key: filters.sort, dir: filters.dir }}
+            onSortChange={(next) =>
+              update({ sort: next.key as BillSortKey, dir: next.dir })
+            }
+            group={
+              GROUP_LABEL[filters.sort]
+                ? { label: (i: BillListRow) => GROUP_LABEL[filters.sort]!(i, today) }
+                : undefined
+            }
+            empty={<p className="text-sm text-muted">No bills in this window.</p>}
+          />
+        )}
+      </BillBatchActions>
     </div>
   );
 }

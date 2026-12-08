@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { PickList } from "@/components/ui/PickList";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useScheduleSearch } from "@/components/production/ScheduleSearch";
-import { BUTTON_CLASS, DANGER_BUTTON_CLASS } from "@/components/ui/buttons";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { RowMenu } from "@/components/ui/RowMenu";
 import { Steppers } from "@/components/ui/Steppers";
 import { useLatestWrite } from "@/lib/latestWrite";
@@ -827,36 +827,24 @@ export function ScheduleLines({
         // the box you had just ticked.
         pinnedBar={
           editable && checked.size > 0 ? (
-            <div className="flex flex-wrap items-center gap-4 text-sm">
-              <span className="font-medium">
-                {checked.size} {checked.size === 1 ? "item" : "items"} selected
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  void duplicateLines(sorted.filter((r) => checked.has(r.id)))
-                }
-                disabled={busy !== null}
-                className={BUTTON_CLASS}
-              >
-                {busy === "duplicate" ? "Duplicating…" : "Duplicate"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void removeLines([...checked])}
-                disabled={busy !== null}
-                className={DANGER_BUTTON_CLASS}
-              >
-                {busy === "remove" ? "Removing…" : "Remove from this schedule"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setChecked(new Set())}
-                className="ml-auto text-muted underline underline-offset-[3px] hover:text-ink"
-              >
-                Clear
-              </button>
-            </div>
+            <SelectionBar
+              count={checked.size}
+              noun={["item", "items"]}
+              onClear={() => setChecked(new Set())}
+              items={[
+                {
+                  label: busy === "duplicate" ? "Duplicating…" : "Duplicate",
+                  disabled: busy !== null,
+                  onSelect: () => void duplicateLines(sorted.filter((r) => checked.has(r.id))),
+                },
+                {
+                  label: busy === "remove" ? "Removing…" : "Remove from this schedule",
+                  danger: true,
+                  disabled: busy !== null,
+                  onSelect: () => void removeLines([...checked]),
+                },
+              ]}
+            />
           ) : null
         }
         // THE NIGHT'S GRAND TOTALS (Mark, 2026-09-19) — `lineTotals`, the

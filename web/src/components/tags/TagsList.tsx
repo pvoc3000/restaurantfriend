@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { confirmDialog } from "@/lib/confirm";
 import { RowMenu } from "@/components/ui/RowMenu";
-import { DANGER_BUTTON_CLASS } from "@/components/ui/buttons";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { urlFilterParams } from "@/lib/filterMenus";
 import { deleteTags, duplicateTag } from "./tagWrites";
 
@@ -361,43 +361,6 @@ export function TagsList({
         )}
       </div>
 
-      {/* Below the filters rather than under the table (Mark, 2026-09-06):
-          a list of 84 puts a bar under the table a screen away from the
-          boxes you are ticking. */}
-      {checked.size > 0 ? (
-        <div className="flex flex-wrap items-center gap-4 border border-ink bg-white px-4 py-3 text-sm">
-          <span className="font-medium">
-            {checked.size} {checked.size === 1 ? "tag" : "tags"} selected
-          </span>
-          {/* The options sit before the buttons they change. */}
-          <Checkbox checked={hidePrice} onChange={setHidePrice}>
-            Hide Price
-          </Checkbox>
-          {TAG_SIZES.map((s) => (
-            <PrintTags
-              key={s}
-              size={s}
-              tags={selected}
-              locationCode={locationCode}
-              today={today}
-              hidePrice={hidePrice}
-            />
-          ))}
-          {editable && (
-            <button type="button" className={DANGER_BUTTON_CLASS} disabled={busy} onClick={() => void remove(selected)}>
-              Delete
-            </button>
-          )}
-          {failed && <span className="text-accent">{failed}</span>}
-          <button
-            type="button"
-            onClick={() => setChecked(new Set())}
-            className="ml-auto text-muted underline underline-offset-[3px] hover:text-ink"
-          >
-            Clear
-          </button>
-        </div>
-      ) : null}
 
       {failed && checked.size === 0 && <p className="text-sm text-accent">{failed}</p>}
       <DataTable
@@ -405,6 +368,43 @@ export function TagsList({
         columns={columns}
         rowKey={(r) => r.id}
         storageKey="rf.tags.v1"
+        // THE SELECTION BAR, pinned under the column labels (2026-12-08). It sat
+        // between the filters and the table from 2026-09-06 (Mark: "a list of
+        // 84 puts a bar under the table a screen away"), which was nearer, but
+        // still scrolled off with the filters.
+        pinnedBar={
+          checked.size > 0 ? (
+            <SelectionBar
+              count={checked.size}
+              noun={["tag", "tags"]}
+              onClear={() => setChecked(new Set())}
+              // The option sits before the buttons it changes.
+              before={
+                <>
+                  <Checkbox checked={hidePrice} onChange={setHidePrice}>
+                    Hide Price
+                  </Checkbox>
+                  {TAG_SIZES.map((s) => (
+                    <PrintTags
+                      key={s}
+                      size={s}
+                      tags={selected}
+                      locationCode={locationCode}
+                      today={today}
+                      hidePrice={hidePrice}
+                    />
+                  ))}
+                </>
+              }
+              items={
+                editable
+                  ? [{ label: "Delete", danger: true, disabled: busy, onSelect: () => void remove(selected) }]
+                  : []
+              }
+              after={failed ? <span className="text-accent">{failed}</span> : null}
+            />
+          ) : null
+        }
         sort={sort}
         onSortChange={setSort}
         compactBelow={1280}

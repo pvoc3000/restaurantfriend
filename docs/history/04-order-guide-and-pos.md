@@ -1530,3 +1530,18 @@ not as questions:
   Vendors still apply. Candidate controls, if it does: a captioned Days menu
   (Due today · Any day) after Vendors; "Any day" beside the date (risk: read
   as "no pars"); a one-shot Show shortcut instead of a mode.
+
+### 2026-12-08 — the PO selection's commands pin under the column labels
+
+- `/purchase-orders`: Mark ▾ and Documents ▾ (still submenus, as small menus on the bar) and Delete. The busy word rides on the button that is running. The Actions menu keeps New Purchase Order… alone.
+- The PO record: Move Selected… (drafts) and Delete Selected… left the record's Actions menu for a bar over the line table.
+- Since 2026-12-07 the schedule record's bar sits pinned under the column
+  labels (`DataTable`'s `pinnedBar`, Mark: "what you can do with checked rows
+  should be immediately apparent"). On 2026-12-08 every list with a selection
+  took it, through one part, `ui/SelectionBar`, which takes the
+  `ActionMenuItem`s the Actions menus already built. The menu keeps only what
+  reads no selection; Clear Selection became the bar's Clear.
+- A component that draws a dialog (`BillBatchActions`, `SpecialOrderBatchActions`,
+  `InventoryItemActions`, `PrintPacket`) WRAPS THE TABLE rather than sitting in
+  the bar. The bar is a sticky header cell, and a dialog drawn inside one is
+  stuck in its stacking context, under the masthead.

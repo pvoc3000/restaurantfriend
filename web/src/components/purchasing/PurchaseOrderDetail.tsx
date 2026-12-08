@@ -43,6 +43,7 @@ import { AddPoLines } from "./AddPoLines";
 import { MovePoLines } from "./MovePoLines";
 import { ProcessPo, type ProcessingContext } from "./ProcessPo";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { RowMenu } from "@/components/ui/RowMenu";
 import { confirmAndDeletePurchaseOrders } from "./deletePurchaseOrders";
 import { nextDeliveryDate } from "@/lib/poProcessing";
@@ -826,7 +827,7 @@ export function PurchaseOrderDetail({
     },
 
     // A row's own ⋯ (Mark, 2026-09-14) — Delete Item, the same `deleteLines`
-    // the Actions menu's Delete Selected… runs. Unlabelled, so the Columns menu
+    // the selection bar's Delete Selected… runs. Unlabelled, so the Columns menu
     // never offers to hide it; write roles only, since its one entry writes.
     ...(canEditLines
       ? [
@@ -840,7 +841,7 @@ export function PurchaseOrderDetail({
                   l.vendor_items?.inventory_items?.name ?? l.description ?? "this line"
                 }`}
                 items={[
-                  // The same dialog the Actions menu's Move Selected… opens.
+                  // The same dialog the selection bar's Move Selected… opens.
                   ...(canMoveLines
                     ? [
                         {
@@ -932,29 +933,9 @@ export function PurchaseOrderDetail({
             ? group([{ label: "Mark PO", items: markItems, disabled: busy }])
             : []),
           ...group(receivingItems),
-          // The line selection's commands (Mark, 2026-09-11) — they replaced a
-          // band that held nothing but Delete. Offered only while a line is
-          // ticked; `deleteLines` still confirms and names received quantities.
-          // Move Selected… (2026-10-12) leads, on a draft only.
-          ...(canEditLines && checkedLines.size > 0
-            ? group([
-                ...(canMoveLines
-                  ? [
-                      {
-                        label: "Move Selected…",
-                        onSelect: () => setMovingIds([...checkedLines]),
-                        disabled: busy,
-                      },
-                    ]
-                  : []),
-                {
-                  label: "Delete Selected…",
-                  onSelect: () => void deleteLines([...checkedLines]),
-                  danger: true,
-                  disabled: busy,
-                },
-              ])
-            : []),
+          // The line selection's commands were here from 2026-09-11 until
+          // 2026-12-08; they are on the bar pinned under the line table's
+          // column labels now (`ui/SelectionBar`).
           // Last and red, with a rule above it (Mark, 2026-09-14).
           ...(canEditLines
             ? group([
@@ -1359,6 +1340,38 @@ export function PurchaseOrderDetail({
             : ""
         }
         empty={<p className="text-sm text-muted">This order has no lines.</p>}
+        // THE LINE SELECTION'S COMMANDS, pinned under the column labels
+        // (2026-12-08) — the schedule record's bar. They were Actions menu rows
+        // from 2026-09-11, offered only while a line was ticked, which put them
+        // a scroll above the line you had ticked. Move Selected… leads, on a
+        // draft only; `deleteLines` still confirms and names received
+        // quantities.
+        pinnedBar={
+          canEditLines && checkedLines.size > 0 ? (
+            <SelectionBar
+              count={checkedLines.size}
+              noun={["line", "lines"]}
+              onClear={() => setCheckedLines(new Set())}
+              items={[
+                ...(canMoveLines
+                  ? [
+                      {
+                        label: "Move Selected…",
+                        onSelect: () => setMovingIds([...checkedLines]),
+                        disabled: busy,
+                      },
+                    ]
+                  : []),
+                {
+                  label: "Delete Selected…",
+                  onSelect: () => void deleteLines([...checkedLines]),
+                  danger: true,
+                  disabled: busy,
+                },
+              ]}
+            />
+          ) : null
+        }
       />
 
       {movingIds && (

@@ -1094,3 +1094,17 @@ Verified in the browser pane at 800 and 1440 wide: the grip took the box from
 pane's drag tool does not send them) and the editor opened at 207; two
 columns at 1440; the note field 472px with Add note ending at the row's edge;
 Add Note… opened the field focused. Nothing was saved to the record.
+
+### 2026-12-08 — the documents selection's commands pin under the column labels
+
+- `/documents`: Open Selected, Duplicate Selected and Delete Selected are on the bar. The menu keeps New Document…. A role that cannot create sees no menu, since Open Selected was its only use.
+- Since 2026-12-07 the schedule record's bar sits pinned under the column
+  labels (`DataTable`'s `pinnedBar`, Mark: "what you can do with checked rows
+  should be immediately apparent"). On 2026-12-08 every list with a selection
+  took it, through one part, `ui/SelectionBar`, which takes the
+  `ActionMenuItem`s the Actions menus already built. The menu keeps only what
+  reads no selection; Clear Selection became the bar's Clear.
+- A component that draws a dialog (`BillBatchActions`, `SpecialOrderBatchActions`,
+  `InventoryItemActions`, `PrintPacket`) WRAPS THE TABLE rather than sitting in
+  the bar. The bar is a sticky header cell, and a dialog drawn inside one is
+  stuck in its stacking context, under the masthead.

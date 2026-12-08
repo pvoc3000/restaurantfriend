@@ -620,9 +620,11 @@ export function SpecialOrderBatchActions({
   }
 
   /**
-   * ALWAYS RENDERED AND ALWAYS LIVE, greying only while something runs — the
-   * PO list's rule. The COUNTS in the labels are what explain a row that would
-   * do nothing, where a dead trigger could not.
+   * THE ROWS OF THE LIST'S SELECTION BAR (2026-12-08; the Actions menu's until
+   * then), in the bar's order: Set Status ▾, Set To-do ▾, Record Payment…,
+   * Create Invoice…, More ▾, Delete Selected…. They grey only while something
+   * runs. The COUNTS in the labels are what explain a row that would do
+   * nothing — "Record Payment… (0)" when nothing ticked is unpaid.
    */
   const items: ActionMenuItem[] = canWrite
     ? [
@@ -698,27 +700,6 @@ export function SpecialOrderBatchActions({
         },
         {
           /**
-           * THE ELLIPSIS MEANS A DIALOG FOLLOWS, as it does everywhere else in
-           * this app. It asks which date and what it should say — see the
-           * dialog's own note.
-           *
-           * INVOICE PAID IS ON THE LIST HERE TOO, and `Mark Paid` below stays
-           * where it is. That is two doors to one COLUMN and not two
-           * implementations: this one writes a date somebody chose, that one is
-           * the named verb with the balance warning attached, and Mark asked
-           * for it by name. Deleting it to tidy the menu would take away the
-           * thing he uses to take away the thing he might.
-           */
-          label: busy === "dates" ? "Setting…" : `Set Completion Date… (${selected.length})`,
-          onSelect: () => {
-            setDateColumn("");
-            setDateValue(today);
-            setDating(true);
-          },
-          disabled: busy !== null || selected.length === 0,
-        },
-        {
-          /**
            * IT REPLACED `Mark Paid` (Mark, 2026-09-20). That row stamped a DATE
            * and said in its own confirm that it was not recording the money,
            * which was the right thing for a menu row to do and the wrong place
@@ -747,9 +728,41 @@ export function SpecialOrderBatchActions({
           disabled: busy !== null || selected.length === 0,
         },
         {
-          label: busy === "flags" ? "Resolving…" : `Resolve Flags (${flagged.length})`,
-          onSelect: () => void resolveFlags(),
-          disabled: busy !== null || flagged.length === 0,
+          /**
+           * MORE ▾ (2026-12-08): the two rows used least, so the bar pinned
+           * under the list's column labels stays one line at a desk width —
+           * seven buttons wrapped it. Delete stays out, last and red.
+           */
+          label: "More",
+          disabled: busy !== null || selected.length === 0,
+          items: [
+            {
+              /**
+               * THE ELLIPSIS MEANS A DIALOG FOLLOWS, as it does everywhere else in
+               * this app. It asks which date and what it should say — see the
+               * dialog's own note.
+               *
+               * INVOICE PAID IS ON THE LIST HERE TOO, and `Mark Paid` below stays
+               * where it is. That is two doors to one COLUMN and not two
+               * implementations: this one writes a date somebody chose, that one is
+               * the named verb with the balance warning attached, and Mark asked
+               * for it by name. Deleting it to tidy the menu would take away the
+               * thing he uses to take away the thing he might.
+               */
+              label: busy === "dates" ? "Setting…" : `Set Completion Date… (${selected.length})`,
+              onSelect: () => {
+                setDateColumn("");
+                setDateValue(today);
+                setDating(true);
+              },
+              disabled: busy !== null || selected.length === 0,
+            },
+            {
+              label: busy === "flags" ? "Resolving…" : `Resolve Flags (${flagged.length})`,
+              onSelect: () => void resolveFlags(),
+              disabled: busy !== null || flagged.length === 0,
+            },
+          ],
         },
         {
           label: busy === "delete" ? "Deleting…" : `Delete Selected… (${selected.length})`,

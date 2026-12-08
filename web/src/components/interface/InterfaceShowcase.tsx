@@ -62,6 +62,7 @@ import { RecordNav } from "@/components/ui/RecordNav";
 import { RevealPanel } from "@/components/ui/RevealPanel";
 import { RowMenu } from "@/components/ui/RowMenu";
 import { SearchGlyph } from "@/components/ui/SearchGlyph";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { Steppers } from "@/components/ui/Steppers";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { SectionNav } from "@/components/ui/SectionNav";
@@ -1198,25 +1199,6 @@ function TablesBlock() {
         <FilterToggleSpecimen />
       </Specimen>
 
-      {selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-4 border border-ink bg-white px-4 py-3">
-          <span className="text-[12px] font-semibold uppercase tracking-[0.06em]">{selected.size} selected</span>
-          <button
-            type="button"
-            className={DANGER_BUTTON_CLASS}
-            onClick={async () => {
-              if (!(await confirmDialog({ title: `Delete ${selected.size} items?`, tone: "danger", confirmLabel: "Delete" }))) return;
-              setRows((rs) => rs.filter((r) => !selected.has(r.id)));
-              setSelected(new Set());
-            }}
-          >
-            Delete
-          </button>
-          <button type="button" className="ml-auto text-[12px] uppercase tracking-[0.06em] text-muted hover:text-ink" onClick={() => setSelected(new Set())}>
-            Clear
-          </button>
-        </div>
-      )}
 
       <Specimen name="DataTable · sort, resize, reorder, columns menu, group, totals, expand" wide>
         <DataTable
@@ -1245,6 +1227,35 @@ function TablesBlock() {
             render: (r) => <p className="px-4 py-3 text-sm">{r.note}</p>,
           }}
           empty={<p className="px-4 py-6 text-sm text-muted">No items match.</p>}
+          // `ui/SelectionBar` on `pinnedBar` — tick a row to see it pin under
+          // the labels.
+          pinnedBar={
+            selected.size > 0 ? (
+              <SelectionBar
+                count={selected.size}
+                noun={["item", "items"]}
+                onClear={() => setSelected(new Set())}
+                items={[
+                  {
+                    label: "Mark",
+                    items: [
+                      { label: "Ordered", onSelect: () => {} },
+                      { label: "Received", onSelect: () => {} },
+                    ],
+                  },
+                  {
+                    label: "Delete",
+                    danger: true,
+                    onSelect: async () => {
+                      if (!(await confirmDialog({ title: `Delete ${selected.size} items?`, tone: "danger", confirmLabel: "Delete" }))) return;
+                      setRows((rs) => rs.filter((r) => !selected.has(r.id)));
+                      setSelected(new Set());
+                    },
+                  },
+                ]}
+              />
+            ) : null
+          }
         />
       </Specimen>
 

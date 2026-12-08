@@ -134,3 +134,17 @@
    in the browser, ticking it on Pride Donuts saved, set the box on the 2x3.5
    and 2x8 previews with the sheet's breaks, and was ticked off again; `/tags`
    loads with the new select.
+
+### 2026-12-08 — the tag selection's bar pins under the column labels
+
+- `/tags`: the bar between the filters and the table (2026-09-06) is now pinned under the column labels, with Hide Price first, the print buttons, Delete and the refusal line unchanged.
+- Since 2026-12-07 the schedule record's bar sits pinned under the column
+  labels (`DataTable`'s `pinnedBar`, Mark: "what you can do with checked rows
+  should be immediately apparent"). On 2026-12-08 every list with a selection
+  took it, through one part, `ui/SelectionBar`, which takes the
+  `ActionMenuItem`s the Actions menus already built. The menu keeps only what
+  reads no selection; Clear Selection became the bar's Clear.
+- A component that draws a dialog (`BillBatchActions`, `SpecialOrderBatchActions`,
+  `InventoryItemActions`, `PrintPacket`) WRAPS THE TABLE rather than sitting in
+  the bar. The bar is a sticky header cell, and a dialog drawn inside one is
+  stuck in its stacking context, under the masthead.

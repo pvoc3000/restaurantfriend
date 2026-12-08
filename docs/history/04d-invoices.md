@@ -1095,3 +1095,17 @@ bill existed but only offered to make another one. Two fixes:
   third answer as No.
 `billsForOrder` now returns each bill's dates, oldest first, and both features
 read it.
+
+### 2026-12-08 — the bill selection's commands pin under the column labels
+
+- `/bills`: Documents ▾, Approve (n), Push to QuickBooks (n) and Delete Selected… are on the bar. The menu keeps New Bill, New Credit Memo and Check QuickBooks.
+- Since 2026-12-07 the schedule record's bar sits pinned under the column
+  labels (`DataTable`'s `pinnedBar`, Mark: "what you can do with checked rows
+  should be immediately apparent"). On 2026-12-08 every list with a selection
+  took it, through one part, `ui/SelectionBar`, which takes the
+  `ActionMenuItem`s the Actions menus already built. The menu keeps only what
+  reads no selection; Clear Selection became the bar's Clear.
+- A component that draws a dialog (`BillBatchActions`, `SpecialOrderBatchActions`,
+  `InventoryItemActions`, `PrintPacket`) WRAPS THE TABLE rather than sitting in
+  the bar. The bar is a sticky header cell, and a dialog drawn inside one is
+  stuck in its stacking context, under the masthead.

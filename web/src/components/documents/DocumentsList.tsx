@@ -13,6 +13,7 @@ import { ControlField } from "@/components/ui/ControlField";
 import { SearchGlyph } from "@/components/ui/SearchGlyph";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { RowMenu } from "@/components/ui/RowMenu";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { usePublishRecordSet } from "@/lib/recordSet";
 import { sortRows, type SortDir } from "@/lib/tableSort";
@@ -333,37 +334,36 @@ export function DocumentsList({
   );
 
   const selected = rows.filter((r) => checked.has(r.id));
-  const none = selected.length === 0;
-  const commands = (openNew?: () => void): ActionMenuItem[] => [
-    ...(openNew ? [{ label: "New Document…", onSelect: openNew }] : []),
+  // New Document… keeps the Actions menu; the selection's commands are on the
+  // bar pinned under the column labels (2026-12-08), there the moment a box is
+  // ticked rather than greyed in a menu above the list.
+  const actions = editable ? (
+    <NewDocument orgId={orgId} today={today} categories={categories} locations={locations}>
+      {(openNew) => (
+        <ActionMenu ariaLabel="Document actions" items={[{ label: "New Document…", onSelect: openNew }]} />
+      )}
+    </NewDocument>
+  ) : null;
+  const selectionItems: ActionMenuItem[] = [
     {
       label: "Open Selected",
-      separatorBefore: true,
       disabled: busy || !selected.some((r) => r.file_count > 0),
       onSelect: () => openFiles(selected),
     },
     ...(editable
-      ? [{ label: "Duplicate Selected", disabled: none || busy, onSelect: () => duplicate(selected) }]
+      ? [{ label: "Duplicate Selected", disabled: busy, onSelect: () => duplicate(selected) }]
       : []),
     ...(canDelete
       ? [
           {
             label: "Delete Selected",
             danger: true,
-            separatorBefore: true,
-            disabled: none || busy,
+            disabled: busy,
             onSelect: () => void remove(selected),
           },
         ]
       : []),
   ];
-  const actions = editable ? (
-    <NewDocument orgId={orgId} today={today} categories={categories} locations={locations}>
-      {(openNew) => <ActionMenu ariaLabel="Document actions" items={commands(openNew)} />}
-    </NewDocument>
-  ) : (
-    <ActionMenu ariaLabel="Document actions" items={commands()} />
-  );
 
   return (
     <div className="space-y-6">
@@ -406,6 +406,16 @@ export function DocumentsList({
         onSortChange={setSort}
         compactBelow={1280}
         group={{ label: (r) => r.category ?? "No category", sortKey: "category" }}
+        pinnedBar={
+          selected.length > 0 ? (
+            <SelectionBar
+              count={selected.length}
+              noun={["document", "documents"]}
+              onClear={() => setChecked(new Set())}
+              items={selectionItems}
+            />
+          ) : null
+        }
         empty={<p className="text-sm text-muted">No documents{needle ? " match" : " yet"}.</p>}
       />
     </div>

@@ -30,6 +30,7 @@ import { PrintPacket, type PacketOrder } from "@/components/production/PrintPack
 import { ordersForNights } from "@/lib/specialOrderSchedule";
 import { GenerateSchedules } from "@/components/production/GenerateSchedules";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { deleteSchedules, deleteSchedulesMessage } from "@/components/production/scheduleWrites";
 import { createClient } from "@/lib/supabase/client";
 import { confirmDialog, splitConfirmMessage } from "@/lib/confirm";
@@ -552,16 +553,12 @@ export function SchedulesList({
         };
 
   /**
-   * ONE ACTIONS MENU FOR THE SCREEN (Mark, 2026-09-25: "move 'generate
-   * schedules' into an actionmenu, and add an option to print the production
-   * packet for the selected schedules") — the purchase order list's
-   * arrangement, and on a list it SWALLOWS THE SELECTION BAR: Print and Delete
-   * were that bar's two commands, and they are rows here now.
-   *
-   * ALWAYS LIVE, the PO list's rule: the rows that read the selection grey out
-   * with none ticked, and their counts in the label ("Delete (0)") say why on
-   * an iPad, which has no hover to explain a greyed row. The trigger only
-   * greys while a delete is running.
+   * THE ACTIONS MENU (Mark, 2026-09-25: "move 'generate schedules' into an
+   * actionmenu, and add an option to print the production packet for the
+   * selected schedules") now holds only Generate. Print and Delete went to the
+   * selection bar pinned under the column labels on 2026-12-08, where they show
+   * the moment a night is ticked — so the "(0)" counts that explained a greyed
+   * menu row on an iPad have nothing left to explain.
    *
    * `GenerateSchedules` and `PrintPacket` keep owning their commands — each
    * hands back a row through its `children` and still draws its own dialog.
@@ -575,67 +572,58 @@ export function SchedulesList({
       .filter((r) => checked.has(r.id))
       .map((r) => ({ date: r.schedule_date, kitchenId: r.kitchen_location_id }))
   ).map((o) => ({ id: o.id, number: o.number, title: o.title }));
-  const menu = (generateRow: ActionMenuItem | null, printRow: ActionMenuItem | null) => {
-    const items: ActionMenuItem[] = [];
-    if (generateRow) items.push(generateRow);
-    if (printRow) {
-      items.push({
-        ...printRow,
-        label: `Print Production Packet (${n})…`,
-        disabled: n === 0,
-        separatorBefore: items.length > 0,
-      });
-    }
-    if (editable && stampable) {
-      items.push({
-        label: `Delete (${n})`,
-        danger: true,
-        separatorBefore: true,
-        disabled: n === 0,
-        onSelect: () => void removeChecked(),
-      });
-    }
-    if (stampable) {
-      items.push({
-        label: "Clear Selection",
-        disabled: n === 0,
-        onSelect: () => setChecked(new Set()),
-      });
-    }
-    if (items.length === 0) return null;
-    return (
-      <ActionMenu
-        label={deleting ? "Deleting…" : "Actions"}
-        ariaLabel={n === 0 ? "Actions for schedules" : `Actions for ${n} selected schedules`}
-        disabled={deleting}
-        minWidth={240}
-        items={items}
-      />
-    );
-  };
-  // The selection column exists only for `stampable` (see `columns`), so the
-  // print row does too; Delete additionally needs `editable`, as before.
-  const withPrint = (generateRow: ActionMenuItem | null) =>
-    stampable ? (
-      <PrintPacket
-        scheduleIds={[...checked]}
-        // Always an array, never undefined: the dialog then says "Nothing to
-        // print" on a night with none rather than hiding the row, which is
-        // `PrintPacket`'s own distinction between "looked" and "not my job".
-        specialOrders={nightOrders}
-        printedOn={today}
-        stampable={stampable}
-        onPrinted={() => setChecked(new Set())}
-      >
-        {(printRow) => menu(generateRow, printRow)}
-      </PrintPacket>
-    ) : (
-      menu(generateRow, null)
-    );
+  // The screen's one command that reads no selection keeps the menu.
   const actions = generate ? (
-    <GenerateSchedules {...generate}>{(generateRow) => withPrint(generateRow)}</GenerateSchedules>
-  ) : (
-    withPrint(null)
+    <GenerateSchedules {...generate}>
+      {(generateRow) => (
+        <ActionMenu
+          label="Actions"
+          ariaLabel="Actions for schedules"
+          minWidth={240}
+          items={[generateRow]}
+        />
+      )}
+    </GenerateSchedules>
+  ) : null;
+  // THE SELECTION'S COMMANDS, on the bar pinned under the column labels
+  // (2026-12-08) rather than in the menu above. The selection column exists
+  // only for `stampable` (see `columns`), so the bar does too; Delete
+  // additionally needs `editable`, as before.
+  const bar = (printRow: ActionMenuItem | null) =>
+    n > 0 ? (
+      <SelectionBar
+        count={n}
+        noun={["schedule", "schedules"]}
+        onClear={() => setChecked(new Set())}
+        items={[
+          ...(printRow ? [{ ...printRow, label: "Print Production Packet…" }] : []),
+          ...(editable
+            ? [
+                {
+                  label: deleting ? "Deleting…" : "Delete",
+                  danger: true,
+                  disabled: deleting,
+                  onSelect: () => void removeChecked(),
+                },
+              ]
+            : []),
+        ]}
+      />
+    ) : null;
+  const table = (printRow: ActionMenuItem | null) => (
+    <DataTable
+      rows={visible}
+      columns={columns}
+      rowKey={(r) => r.id}
+      storageKey="production-schedules"
+      compactBelow={1200}
+      columnChooser
+      group={group}
+      pinnedBar={bar(printRow)}
+      empty={<p className="text-sm text-muted">No schedules match these filters.</p>}
+      sort={sort}
+      onSortChange={setSort}
+    />
   );
 
   return (
@@ -726,18 +714,22 @@ export function SchedulesList({
         </ControlField>
       </div>
 
-      <DataTable
-        rows={visible}
-        columns={columns}
-        rowKey={(r) => r.id}
-        storageKey="production-schedules"
-        compactBelow={1200}
-        columnChooser
-        group={group}
-        empty={<p className="text-sm text-muted">No schedules match these filters.</p>}
-        sort={sort}
-        onSortChange={setSort}
-      />
+      {stampable ? (
+        <PrintPacket
+          scheduleIds={[...checked]}
+          // Always an array, never undefined: the dialog then says "Nothing to
+          // print" on a night with none rather than hiding the row, which is
+          // `PrintPacket`'s own distinction between "looked" and "not my job".
+          specialOrders={nightOrders}
+          printedOn={today}
+          stampable={stampable}
+          onPrinted={() => setChecked(new Set())}
+        >
+          {(printRow) => table(printRow)}
+        </PrintPacket>
+      ) : (
+        table(null)
+      )}
 
     </div>
   );

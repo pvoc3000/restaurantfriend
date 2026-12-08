@@ -33,6 +33,7 @@ import { SpecialOrderActions } from "@/components/specialOrders/SpecialOrderActi
 import { FilterMenus, PAUSED } from "@/components/ui/FilterMenus";
 import { useSearchLoadsAllDates } from "@/lib/searchWindow";
 import { ActionMenu } from "@/components/ui/ActionMenu";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { SpecialOrderBatchActions } from "@/components/specialOrders/SpecialOrderBatchActions";
 import { TextInput } from "@/components/ui/TextInput";
@@ -1187,7 +1188,13 @@ export function SpecialOrdersList({
                THE TWO COMPONENTS THAT OWN THEIR COMMANDS KEEP OWNING THEM —
                `NewSpecialOrder` its dialog, `SpecialOrderBatchActions` its
                confirms and its skip counts — and hand their rows out through a
-               render prop. */
+               render prop.
+
+               SINCE 2026-12-08 NEW ORDER IS THE MENU'S ONLY ROW: the
+               selection's commands are on the bar pinned under the column
+               labels (`ui/SelectionBar`), and `SpecialOrderBatchActions`
+               wraps the TABLE, so its dialogs are drawn outside that bar's
+               sticky cell. */
             <NewSpecialOrder
               orgId={orgId}
               kitchens={kitchens}
@@ -1196,45 +1203,7 @@ export function SpecialOrdersList({
               takenBy={takenBy}
             >
               {(createRows) => (
-                <SpecialOrderBatchActions
-                  selected={visible.filter((r) => checked.has(r.id))}
-                  orgId={orgId}
-                  today={today}
-                  canWrite={canWrite}
-                  onReport={(message, tone) => {
-                    setBatchReport({ message, tone });
-                    setChecked(new Set());
-                  }}
-                >
-                  {(batchRows) => (
-                    <ActionMenu
-                      label="Actions"
-                      /* ALWAYS RENDERED AND ALWAYS LIVE, the counts in the rows
-                         doing the explaining — the PO list's rule. A trigger
-                         that greys out with nothing ticked cannot say why, and
-                         this one also holds the create command, which never
-                         needs a selection. */
-                      ariaLabel={
-                        checked.size === 0
-                          ? "Actions — select orders first"
-                          : `Actions for ${checked.size} selected orders`
-                      }
-                      minWidth={230}
-                      items={[
-                        ...createRows,
-                        ...batchRows,
-                        {
-                          label: "Clear Selection",
-                          disabled: checked.size === 0,
-                          onSelect: () => {
-                            setBatchReport(null);
-                            setChecked(new Set());
-                          },
-                        },
-                      ]}
-                    />
-                  )}
-                </SpecialOrderBatchActions>
+                <ActionMenu label="Actions" ariaLabel="Order actions" minWidth={230} items={createRows} />
               )}
             </NewSpecialOrder>
           ) : null
@@ -1338,100 +1307,126 @@ export function SpecialOrdersList({
         ) : null}
       </div>
 
-    <DataTable
-      rows={sorted}
-      // `sort ?? NATURAL_SORT` so the header arrow agrees with the rows. The
-      // URL is written from `sort` itself, which stays null until you move it.
-      sort={sort ?? NATURAL_SORT}
-      onSortChange={changeSort}
-      columns={columns}
-      rowKey={(r) => r.id}
-      storageKey="special-orders.v2"
-      compactBelow={1280}
-      columnChooser
-      // THE CALENDAR BUTTON, left of the columns button (Mark, 2026-10-10;
-      // right of it until 2026-10-13) — always
-      // there, and saying so in its menu when the calendar has nothing on the
-      // dates this list is showing.
-      chooserExtras={{
-              label: "Calendar",
-              icon: <CalendarEventIcon />,
-              note:
-                Object.keys(dayMarks).length === 0
-                  ? "Nothing from the calendar in these dates."
-                  : null,
-              link: { label: "Open calendar", href: "/calendar" },
-              options: [
-                {
-                  key: ACTIVE_DAYS_ONLY,
-                  label: "Active Days Only",
-                  on: activeDaysOnly,
-                  onToggle: (next) =>
-                    setMarkOptions(
-                      next
-                        ? [...markOptions, ACTIVE_DAYS_ONLY]
-                        : markOptions.filter((o) => o !== ACTIVE_DAYS_ONLY),
-                    ),
-                },
-              ],
-              items: DAY_MARK_KINDS.flatMap((k) => {
-                const toggle = (key: string) => (next: boolean) =>
-                  setHiddenMarkKinds(
-                    next ? hiddenMarkKinds.filter((h) => h !== key) : [...hiddenMarkKinds, key],
-                  );
-                const on = !hiddenMarkKinds.includes(k.key);
-                const kind = { key: k.key, label: k.label, on, onToggle: toggle(k.key) };
-                // EACH SUBSCRIBED CALENDAR, nested under "Subscribed calendars"
-                // (Mark, 2026-10-10) — with two or more, so one busy calendar
-                // can go without the others. With the parent off they are
-                // shown unticked and fixed: it is the parent that is hiding
-                // them, and a box you can tick to no effect is a puzzle.
-                if (k.key !== "feed" || markCalendars.length < 2) return [kind];
-                return [
-                  kind,
-                  ...markCalendars.map((c) => ({
-                    key: feedMarkKey(c.id),
-                    label: c.name,
-                    nested: true,
-                    disabled: !on,
-                    on: on && !hiddenMarkKinds.includes(feedMarkKey(c.id)),
-                    onToggle: toggle(feedMarkKey(c.id)),
-                  })),
-                ];
-              }),
+    <SpecialOrderBatchActions
+      selected={visible.filter((r) => checked.has(r.id))}
+      orgId={orgId}
+      today={today}
+      canWrite={canWrite}
+      onReport={(message, tone) => {
+        setBatchReport({ message, tone });
+        setChecked(new Set());
       }}
-      group={groups}
-      // Grey and struck, so a cancelled order is legible as history rather than
-      // as work. It is not hidden: FileMaker kept 705 of them and they are
-      // routinely reinstated.
-      rowClassName={(r) => (r.status === "cancelled" ? "text-faint line-through" : "")}
-      /**
-       * THE ROW IS THE PROGRESS BAR — a wash filling to the fraction done,
-       * yellow until the order is ready to print and schedule and green from
-       * then on (2026-09-29, `progressColor`), under a 3px rule on the
-       * row's bottom edge. Both are backgrounds on the `<tr>`, so both span its
-       * full width; anchoring either to a cell makes it as wide as that column.
-       *
-       * A CANCELLED ORDER GETS NO BAR (the style is `undefined`, not a zero
-       * width) and one a PERSON flagged is full-width red whatever its stages
-       * say — Mark's two special cases, and both are right for the same
-       * reason: a recorded problem is not a progress question, and a cancelled
-       * order is not partly done, it is not happening. A SYSTEM flag keeps its
-       * length and turns red (2026-10-01): the app asking for the next step.
-       */
-      rowStyle={
-        SHOW_ROW_PROGRESS_WASH
-          ? (r, layout) => {
-              const p = progress.get(r.id);
-              // The bar SNAPS to a column rule — see `snapStops`. The table
-              // hands over where the rules currently fall, because they move
-              // with the reader's dragged widths and with whatever is hidden.
-              return p ? (progressRowStyle(p, layout.boundaries) ?? undefined) : undefined;
-            }
-          : undefined
-      }
-      empty={<p className="text-sm text-muted">No orders match these filters.</p>}
-    />
+    >
+      {(batchRows) => (
+        <DataTable
+          rows={sorted}
+          // `sort ?? NATURAL_SORT` so the header arrow agrees with the rows. The
+          // URL is written from `sort` itself, which stays null until you move it.
+          sort={sort ?? NATURAL_SORT}
+          onSortChange={changeSort}
+          columns={columns}
+          rowKey={(r) => r.id}
+          storageKey="special-orders.v2"
+          compactBelow={1280}
+          columnChooser
+          // THE CALENDAR BUTTON, left of the columns button (Mark, 2026-10-10;
+          // right of it until 2026-10-13) — always
+          // there, and saying so in its menu when the calendar has nothing on the
+          // dates this list is showing.
+          chooserExtras={{
+                  label: "Calendar",
+                  icon: <CalendarEventIcon />,
+                  note:
+                    Object.keys(dayMarks).length === 0
+                      ? "Nothing from the calendar in these dates."
+                      : null,
+                  link: { label: "Open calendar", href: "/calendar" },
+                  options: [
+                    {
+                      key: ACTIVE_DAYS_ONLY,
+                      label: "Active Days Only",
+                      on: activeDaysOnly,
+                      onToggle: (next) =>
+                        setMarkOptions(
+                          next
+                            ? [...markOptions, ACTIVE_DAYS_ONLY]
+                            : markOptions.filter((o) => o !== ACTIVE_DAYS_ONLY),
+                        ),
+                    },
+                  ],
+                  items: DAY_MARK_KINDS.flatMap((k) => {
+                    const toggle = (key: string) => (next: boolean) =>
+                      setHiddenMarkKinds(
+                        next ? hiddenMarkKinds.filter((h) => h !== key) : [...hiddenMarkKinds, key],
+                      );
+                    const on = !hiddenMarkKinds.includes(k.key);
+                    const kind = { key: k.key, label: k.label, on, onToggle: toggle(k.key) };
+                    // EACH SUBSCRIBED CALENDAR, nested under "Subscribed calendars"
+                    // (Mark, 2026-10-10) — with two or more, so one busy calendar
+                    // can go without the others. With the parent off they are
+                    // shown unticked and fixed: it is the parent that is hiding
+                    // them, and a box you can tick to no effect is a puzzle.
+                    if (k.key !== "feed" || markCalendars.length < 2) return [kind];
+                    return [
+                      kind,
+                      ...markCalendars.map((c) => ({
+                        key: feedMarkKey(c.id),
+                        label: c.name,
+                        nested: true,
+                        disabled: !on,
+                        on: on && !hiddenMarkKinds.includes(feedMarkKey(c.id)),
+                        onToggle: toggle(feedMarkKey(c.id)),
+                      })),
+                    ];
+                  }),
+          }}
+          group={groups}
+          // Grey and struck, so a cancelled order is legible as history rather than
+          // as work. It is not hidden: FileMaker kept 705 of them and they are
+          // routinely reinstated.
+          rowClassName={(r) => (r.status === "cancelled" ? "text-faint line-through" : "")}
+          /**
+           * THE ROW IS THE PROGRESS BAR — a wash filling to the fraction done,
+           * yellow until the order is ready to print and schedule and green from
+           * then on (2026-09-29, `progressColor`), under a 3px rule on the
+           * row's bottom edge. Both are backgrounds on the `<tr>`, so both span its
+           * full width; anchoring either to a cell makes it as wide as that column.
+           *
+           * A CANCELLED ORDER GETS NO BAR (the style is `undefined`, not a zero
+           * width) and one a PERSON flagged is full-width red whatever its stages
+           * say — Mark's two special cases, and both are right for the same
+           * reason: a recorded problem is not a progress question, and a cancelled
+           * order is not partly done, it is not happening. A SYSTEM flag keeps its
+           * length and turns red (2026-10-01): the app asking for the next step.
+           */
+          rowStyle={
+            SHOW_ROW_PROGRESS_WASH
+              ? (r, layout) => {
+                  const p = progress.get(r.id);
+                  // The bar SNAPS to a column rule — see `snapStops`. The table
+                  // hands over where the rules currently fall, because they move
+                  // with the reader's dragged widths and with whatever is hidden.
+                  return p ? (progressRowStyle(p, layout.boundaries) ?? undefined) : undefined;
+                }
+              : undefined
+          }
+          empty={<p className="text-sm text-muted">No orders match these filters.</p>}
+          pinnedBar={
+            canWrite && checked.size > 0 ? (
+              <SelectionBar
+                count={checked.size}
+                noun={["order", "orders"]}
+                onClear={() => {
+                  setBatchReport(null);
+                  setChecked(new Set());
+                }}
+                items={batchRows}
+              />
+            ) : null
+          }
+        />
+      )}
+    </SpecialOrderBatchActions>
 
     {/* THE KEY IS PINNED TO THE FOOT OF THE WINDOW (Mark, 2026-08-20). The
         strip's four states and the six rungs they stand for are a legend, and a

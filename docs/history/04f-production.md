@@ -2528,3 +2528,17 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   (red + green + yellow), which is generation's job and the bigger project.
 - **Not checked in a browser** (shared-device lock screen). Typecheck, lint and
   2,610 fixtures pass.
+
+### 2026-12-08 — the schedules list's selection bar pins under the column labels
+
+- `/schedules`: Print Production Packet… and Delete moved to the bar. The menu keeps Generate, and has none when there is nothing to generate. The schedule record moved onto the shared part too.
+- Since 2026-12-07 the schedule record's bar sits pinned under the column
+  labels (`DataTable`'s `pinnedBar`, Mark: "what you can do with checked rows
+  should be immediately apparent"). On 2026-12-08 every list with a selection
+  took it, through one part, `ui/SelectionBar`, which takes the
+  `ActionMenuItem`s the Actions menus already built. The menu keeps only what
+  reads no selection; Clear Selection became the bar's Clear.
+- A component that draws a dialog (`BillBatchActions`, `SpecialOrderBatchActions`,
+  `InventoryItemActions`, `PrintPacket`) WRAPS THE TABLE rather than sitting in
+  the bar. The bar is a sticky header cell, and a dialog drawn inside one is
+  stuck in its stacking context, under the masthead.

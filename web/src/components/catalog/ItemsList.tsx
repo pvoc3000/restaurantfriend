@@ -30,6 +30,7 @@ import { InventoryItemActions } from "./InventoryItemActions";
 import { PickList } from "@/components/ui/PickList";
 import type { ItemRow } from "@/app/(app)/items/page";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
+import { SelectionBar } from "@/components/ui/SelectionBar";
 import { PAUSED } from "@/components/ui/FilterMenus";
 
 const ACTIVE_TABS: { key: ActiveFilter; label: string }[] = [
@@ -454,7 +455,12 @@ export function ItemsList({
 
           NOTHING IS RENDERED BELOW purchaser+, unlike the bill list's,
           because every row here writes: there is no read command to keep the
-          menu meaningful, so an empty one would be worse than none. */}
+          menu meaningful, so an empty one would be worse than none.
+
+          SINCE 2026-12-08 THE MENU HOLDS NEW INVENTORY ITEM ALONE: the
+          selection's rows moved to the bar pinned under the column labels
+          (`ui/SelectionBar`), which appears the moment a box is ticked, and
+          Clear Selection became that bar's Clear. */}
       <PageHeading
         title="Inventory"
         code={activeLocationCode}
@@ -463,44 +469,14 @@ export function ItemsList({
         noun="inventory items"
         action={
           editable
-            ? withNewItem((newItem) =>
-                withItemActions((itemRows) => (
-                  <ActionMenu
-                    label={busy ? "Working…" : "Actions"}
-                    ariaLabel={
-                      nothingTicked
-                        ? "Actions — select items first"
-                        : `Actions for ${checked.size} selected items`
-                    }
-                    disabled={busy}
-                    minWidth={250}
-                    items={[
-                      ...newItem,
-                      {
-                        label: `Deactivate Here${activeLocationCode ? ` (${activeLocationCode})` : ""}`,
-                        separatorBefore: true,
-                        disabled: nothingTicked,
-                        onSelect: () => void deactivate("here"),
-                      },
-                      {
-                        label: "Deactivate Everywhere",
-                        danger: true,
-                        disabled: nothingTicked,
-                        onSelect: () => void deactivate("everywhere"),
-                      },
-                      ...itemRows.map((row, i) =>
-                        i === 0 ? { ...row, separatorBefore: true } : row
-                      ),
-                      {
-                        label: "Clear Selection",
-                        separatorBefore: true,
-                        disabled: nothingTicked,
-                        onSelect: () => setChecked(new Set()),
-                      },
-                    ]}
-                  />
-                ))
-              )
+            ? withNewItem((newItem) => (
+                <ActionMenu
+                  label="Actions"
+                  ariaLabel="Actions for inventory"
+                  minWidth={250}
+                  items={newItem}
+                />
+              ))
             : null
         }
       />
@@ -578,30 +554,62 @@ export function ItemsList({
         <p className="border border-ink bg-mark-fill px-4 py-3 text-sm text-accent">{error}</p>
       )}
 
-      <DataTable
-        rows={sorted}
-        columns={columns}
-        rowKey={(item) => item.id}
-        storageKey={WIDTHS_STORAGE_KEY}
-        columnChooser
-        // Below xl the list sheds Section and Last ordered (Mark, 2026-07-31),
-        // taking the row from 1040px to 690 — which fits a portrait iPad's
-        // 736px column, so the column labels can stick. Both are still on the
-        // item's own screen.
-        compactBelow={1280}
-        // Inactive items stay in the list but recede; the row still carries an
-        // "inactive" badge, because colour alone shouldn't have to say it.
-        rowClassName={(item) => (item.is_active ? "" : "text-faint")}
-        // Bands only when the sort IS a groupable column — Category or Section.
-        // The rows are already contiguous by that label, because `sorted`
-        // tie-breaks on it. See DataGroup.
-        group={grouping ? { label: (item) => groupLabel(item, grouping) } : undefined}
-        sort={{ key: filters.sort, dir: filters.dir }}
-        onSortChange={(next) =>
-          update({ sort: next.key as SortKey, dir: next.dir as SortDir })
-        }
-        empty={<p className="text-sm text-muted">No items match these filters.</p>}
-      />
+      {/* `InventoryItemActions` WRAPS THE TABLE rather than sitting inside the
+          bar, because it draws the delete dialog: a dialog rendered inside the
+          pinned bar would be inside a sticky header cell's stacking context,
+          and `position: fixed` does not lift it out of that. */}
+      {withItemActions((itemRows) => (
+        <DataTable
+          rows={sorted}
+          columns={columns}
+          rowKey={(item) => item.id}
+          storageKey={WIDTHS_STORAGE_KEY}
+          columnChooser
+          // Below xl the list sheds Section and Last ordered (Mark, 2026-07-31),
+          // taking the row from 1040px to 690 — which fits a portrait iPad's
+          // 736px column, so the column labels can stick. Both are still on the
+          // item's own screen.
+          compactBelow={1280}
+          // Inactive items stay in the list but recede; the row still carries an
+          // "inactive" badge, because colour alone shouldn't have to say it.
+          rowClassName={(item) => (item.is_active ? "" : "text-faint")}
+          // Bands only when the sort IS a groupable column — Category or Section.
+          // The rows are already contiguous by that label, because `sorted`
+          // tie-breaks on it. See DataGroup.
+          group={grouping ? { label: (item) => groupLabel(item, grouping) } : undefined}
+          sort={{ key: filters.sort, dir: filters.dir }}
+          onSortChange={(next) =>
+            update({ sort: next.key as SortKey, dir: next.dir as SortDir })
+          }
+          empty={<p className="text-sm text-muted">No items match these filters.</p>}
+          // THE SELECTION BAR, pinned under the column labels (2026-12-08) — the
+          // commands that were the Actions menu's rows from 2026-09-11, in the
+          // same order: the two Deactivates, then Duplicate and Delete Selected.
+          pinnedBar={
+            editable && !nothingTicked ? (
+              <SelectionBar
+                count={checked.size}
+                noun={["item", "items"]}
+                onClear={() => setChecked(new Set())}
+                items={[
+                  {
+                    label: `Deactivate Here${activeLocationCode ? ` (${activeLocationCode})` : ""}`,
+                    disabled: busy,
+                    onSelect: () => void deactivate("here"),
+                  },
+                  {
+                    label: busy ? "Working…" : "Deactivate Everywhere",
+                    danger: true,
+                    disabled: busy,
+                    onSelect: () => void deactivate("everywhere"),
+                  },
+                  ...itemRows,
+                ]}
+              />
+            ) : null
+          }
+        />
+      ))}
     </div>
   );
 }
