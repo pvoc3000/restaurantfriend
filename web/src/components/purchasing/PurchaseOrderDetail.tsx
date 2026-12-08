@@ -1004,10 +1004,9 @@ export function PurchaseOrderDetail({
   // of `auto` tracks sizes each column to its widest figure across BOTH rows,
   // so Products ordered sits over Products received and so on down;
   // `justify-between` spreads the three across the card's column (2026-12-08).
-  // In a box that matches the paperwork card beside it (Mark, 2026-09-11;
-  // above it until 2026-12-08) —
-  // the same border, ground and padding `PoAttachments` gives its drop zone,
-  // so the column reads as two cards of one kind.
+  // In a box (Mark, 2026-09-11), made to match the paperwork card it sat
+  // above. Since 2026-12-08 the paperwork has no box, so this is the row's
+  // only one, which sets the summary apart.
   const figures = (
     <div className="border border-ink bg-white px-4 py-3">
       <div className="grid grid-cols-[repeat(3,auto)] justify-between gap-x-8 gap-y-3">
@@ -1070,8 +1069,8 @@ export function PurchaseOrderDetail({
           and then beside it on its left until Mark swapped them the same day.
 
           A grid row stretches each cell to the tallest, so the figures card
-          is the row's height. The paperwork card keeps its own: it opens in
-          flow, and stretched it ran into the table below when opened.
+          is the row's height. The paperwork has no box (2026-12-08); it opens
+          in flow and pushes the lines table down.
           Three columns from 1,180px, where each is ~360px — what the figures
           card needs for "RECEIVED TOTAL" and its two neighbors. From 768px the
           fields and paperwork share a row and the figures run full width

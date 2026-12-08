@@ -54,8 +54,17 @@ export function RevealPanel({
   alwaysOpen = false,
   clickOnly = false,
   push = false,
+  bare = false,
   children,
 }: {
+  /**
+   * No box on the body when it sits IN FLOW (`push` open, or `alwaysOpen`) —
+   * for a header that has no box either, where a bordered body would hang off
+   * nothing (Mark, 2026-12-08, PO detail's paperwork). The body is only
+   * spaced from the header. An overlay keeps its box regardless: it sits over
+   * the page and needs an edge and a ground to be read at all.
+   */
+  bare?: boolean;
   /**
    * Open IN FLOW, pushing what follows down, instead of overlaying it (Mark,
    * 2026-09-11, trying it on PO detail's paperwork). Closed, the body is still
@@ -149,7 +158,9 @@ export function RevealPanel({
         // its own would scroll the documents inside a box inside the page.
         className={
           alwaysOpen || (push && open)
-            ? "border border-ink bg-white px-4 py-3 -mt-px"
+            ? bare
+              ? "pt-3"
+              : "border border-ink bg-white px-4 py-3 -mt-px"
             : push
               ? "invisible absolute inset-x-0 top-full border border-ink bg-white px-4 py-3 opacity-0"
               : // z-30, above the sticky table heads (z-20) that follow it in

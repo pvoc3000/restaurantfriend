@@ -102,20 +102,21 @@ export function PoAttachments({
   } = useAttachmentActions({ poId, orgId, order });
 
   return (
-    /* DOWN, because the card now heads its own column beside the order's
+    /* DOWN, because the panel heads its own column beside the order's
        fields (Mark, 2026-09-11) rather than being pinned to the bottom of the
-       window. It opens and closes ONLY with its toggle (Mark, 2026-09-11) —
-       the body is out of flow, so the figures under the card never move.
+       window. It opens and closes ONLY with its toggle (Mark, 2026-09-11), in
+       flow (`push`), so the lines table moves down to make room.
 
-       The panel WRAPS the card rather than sitting inside it. `top-full`
-       measures from the panel's own root, so a root inside the card's padding
-       would open the body from the header ROW and let the card's bottom border
-       cut across it. The drop zone stays on the card, which is the target
-       whether the panel is open or not. */
+       NO BOX (Mark, 2026-12-08): it was a bordered card until it sat in a row
+       between the unboxed fields and the boxed figures. The drop zone is the
+       header row, and `FileDropZone` draws its own bordered overlay while a
+       file is dragged over it, so the target needs no edge at rest. `bare`
+       takes the box off the open body too. */
     <RevealPanel
       direction="down"
       clickOnly
       push
+      bare
       label="the filed paperwork"
       header={(toggle) => (
         <FileDropZone
@@ -124,10 +125,7 @@ export function PoAttachments({
           label={`Drop to attach as ${ATTACHMENT_KIND_LABEL[kind].toLowerCase()}`}
           onFiles={(files) => void upload(files, kind)}
           onReject={(rejected) => reportError(attachmentRejection(rejected))}
-          // NO `h-full` (Mark, 2026-12-08, reverted the same day): the panel
-          // opens IN FLOW (`push`), so a card at 100% of the panel's root
-          // grew by the open body's height and ran down into the lines table.
-          className="space-y-3 border border-ink bg-white px-4 py-3"
+          className="space-y-3"
         >
       <div className="flex flex-wrap items-center gap-4">
         {attachments.length > 0 && toggle}
@@ -135,15 +133,15 @@ export function PoAttachments({
           Paperwork
         </h2>
         {/* The COUNT, and nothing when there is none (Mark, 2026-09-11). An
-            empty card said "Nothing attached — drop one here", which is the
-            hint rule twice over: the card is visibly empty, and the Attach
+            empty panel said "Nothing attached — drop one here", which is the
+            hint rule twice over: the panel is visibly empty, and the Attach
             button beside it says what to do about that. */}
         {attachments.length > 0 && (
           <span className="text-sm text-muted">
             {attachments.length} {attachments.length === 1 ? "file" : "files"}
           </span>
         )}
-        {/* In the HEADER as well as on the document, because the card opens
+        {/* In the HEADER as well as on the document, because the panel opens
             only on its toggle: the warning has to be readable while the
             paperwork is folded away, which is how 160-181408-02 was looked at. */}
         {otherOrders.size > 0 && (
@@ -159,7 +157,7 @@ export function PoAttachments({
             {/* File… or Scan… (Mark, 2026-09-18) — `AttachMenu`, shared with
                 the receiving screen's document pane. Its own width, no longer
                 a fixed 144px (Mark, 2026-09-12: "a little less wide") — the
-                card shares its row with the figures. */}
+                panel shares its row with the fields and the figures. */}
             <AttachMenu
               fileRef={fileRef}
               busy={busy}
