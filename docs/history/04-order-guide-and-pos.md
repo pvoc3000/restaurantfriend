@@ -1478,7 +1478,7 @@ not as questions:
 - **Replaces 2026-11-30's pause, on the guide only as a trial** (Mark:
   "sometimes I do want the search bar to refine the filters, not bypass
   them"). The search always narrows WITHIN the filters again, and a new
-  borderless power glyph, `ui/FilterPower`, sits between the search box and
+  borderless power glyph, `ui/FilterPower` (now `ui/FilterToggle`, see below), sits between the search box and
   Show. Lit while the filters narrow the list; pressed, Show, Vendors and
   Ignore Order Days dim with `PAUSED` and the guide shows as All, every vendor
   and (off the tablet) every day — searching or not. Picking a value in any of
@@ -1498,3 +1498,12 @@ not as questions:
   stays the LIGHT grey `text-faint`, which is what actually fixed the contrast.
   The `--rf-blue-600` / `text-engaged` token added for the blue had no other
   caller and was removed with it.
+- **The power glyph became Apple Mail's filter button** (Mark, same day: "is
+  it the right UI? … what is the most visually/intuitively apple way"). Mail's
+  `line.3.horizontal.decrease.circle` is this feature exactly — criteria kept,
+  one button turns them on and off — so the part is now `ui/FilterToggle`:
+  a FILLED black circle with white lines when on, a light grey OUTLINE when
+  off, labelled "Filters on" / "Filters off". Shape, not only shade, now tells
+  the states apart, and black-when-set is the app's own set-filter rule.
+  "Bypass" was considered and rejected: it names the OFF state, so the button
+  would be lit when the filters are not working.

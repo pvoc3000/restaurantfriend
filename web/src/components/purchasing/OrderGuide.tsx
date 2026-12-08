@@ -11,7 +11,7 @@ import { useRememberedView } from "@/lib/viewMemory";
 import { useShell } from "@/components/ShellProvider";
 import { ControlField } from "@/components/ui/ControlField";
 import { PAUSED } from "@/components/ui/FilterMenus";
-import { FilterPower } from "@/components/ui/FilterPower";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { TextInput } from "@/components/ui/TextInput";
 import { SearchGlyph } from "@/components/ui/SearchGlyph";
@@ -261,7 +261,7 @@ export function OrderGuide({
    * 2026-12-07). From 2026-11-30 a search paused the filters by itself, which
    * was right when the filters were hiding what you searched for and wrong when
    * you wanted to search WITHIN them. Now the search always refines, and
-   * `ui/FilterPower` between the search box and Show is how you set the
+   * `ui/FilterToggle` between the search box and Show is how you set the
    * filters aside — searching or not. Off, Show, Vendors and Ignore Order Days
    * stay as picked, dimmed (`PAUSED`), and the list is shown as if they were
    * All, every vendor, and every day — the last except on the tablet, which
@@ -1271,7 +1271,7 @@ export function OrderGuide({
             control of its own between them and the search. One flex pair with
             no gap inside the row's gap-4. */}
         <div className="flex items-end">
-        <FilterPower on={!filtersOff} idle={filtersIdle} onToggle={toggleFilters} />
+        <FilterToggle on={!filtersOff} idle={filtersIdle} onToggle={toggleFilters} />
 
         {/* EVERY PICKER IS CAPTIONED NOW (Mark, 2026-09-10: "put labels above
             the picklists"), which retires the argument made the day before
