@@ -8,6 +8,7 @@ import { ActiveToggle } from "@/components/catalog/ActiveToggle";
 import { PickList } from "@/components/ui/PickList";
 import { ControlField } from "@/components/ui/ControlField";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 import { TextInput } from "@/components/ui/TextInput";
 import { SearchGlyph } from "@/components/ui/SearchGlyph";
 import { usePublishRecordSet } from "@/lib/recordSet";
@@ -16,7 +17,10 @@ import { sortRows } from "@/lib/tableSort";
 import {
   applyListFilters,
   FILTER_ALL,
-  searchingValues,
+  appliedFilterValues,
+  filtersAreOff,
+  filtersIdle,
+  withFiltersOff,
   filterCounts,
   filterHref,
   parseFilterSearch,
@@ -105,6 +109,7 @@ export function RecipesList({
         key: "tier",
         label: "Which recipes",
         defaultValue: "active",
+        allValue: "all",
         options: [
           { value: "active", label: "Active" },
           { value: "all", label: "All" },
@@ -164,16 +169,18 @@ export function RecipesList({
     );
   }
 
-  function changeTier(next: string) {
-    const nextFilters = { ...filters, tier: next };
+  function changeFilters(nextFilters: FilterValues) {
     setFilters(nextFilters);
     writeUrl(nextFilters, search, sort);
   }
 
+  // Choosing a filter is asking for it: the filters come back on.
+  function changeTier(next: string) {
+    changeFilters(withFiltersOff({ ...filters, tier: next }, false));
+  }
+
   function changeType(next: string) {
-    const nextFilters = { ...filters, type: next };
-    setFilters(nextFilters);
-    writeUrl(nextFilters, search, sort);
+    changeFilters(withFiltersOff({ ...filters, type: next }, false));
   }
 
   function changeSearch(next: string) {
@@ -206,10 +213,13 @@ export function RecipesList({
     );
   }, [rows, search]);
 
-  // The search looks past the menus — `searchingValues`.
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Show and Type aside. Idle when both are at their widest anyway.
+  const idle = filtersIdle(dimensions, filters);
+  const off = filtersAreOff(filters) && !idle;
   const applied = useMemo(
-    () => searchingValues(dimensions, filters, search),
-    [dimensions, filters, search]
+    () => appliedFilterValues(dimensions, filters),
+    [dimensions, filters]
   );
   const visible = useMemo(
     () => applyListFilters(searched, dimensions, applied),
@@ -370,28 +380,39 @@ export function RecipesList({
           clearLabel="Clear the search"
           icon={<SearchGlyph />}
         />
-        <div className={search.trim() ? PAUSED : undefined}>
-          <ControlField label="Show">
-            <PickList
-              ariaLabel="Which recipes"
-              variant="field"
-              value={filters.tier ?? "active"}
-              onPick={changeTier}
-              options={dimensions[0].options.map((o) => ({
-                value: o.value,
-                label: o.label,
-                hint: String(counts[o.value] ?? 0),
-              }))}
-              fit
-            />
-          </ControlField>
+        {/* The filter toggle, flush against the search box and Show (`-ml-3`
+            takes back the row's gap). */}
+        <div className="-ml-3 flex items-end">
+          <FilterToggle
+            on={!filtersAreOff(filters)}
+            idle={idle}
+            onToggle={() => changeFilters(withFiltersOff(filters, !filtersAreOff(filters)))}
+          />
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Show">
+              <PickList
+                ariaLabel="Which recipes"
+                variant="field"
+                value={filters.tier ?? "active"}
+                repick
+                onPick={changeTier}
+                options={dimensions[0].options.map((o) => ({
+                  value: o.value,
+                  label: o.label,
+                  hint: String(counts[o.value] ?? 0),
+                }))}
+                fit
+              />
+            </ControlField>
+          </div>
         </div>
-        <div className={search.trim() ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Type">
             <PickList
               ariaLabel="Recipe type"
               variant="field"
               value={filters.type ?? FILTER_ALL}
+              repick
               onPick={changeType}
               options={[
                 { value: FILTER_ALL, label: "All", hint: String(typeCounts[FILTER_ALL] ?? 0) },

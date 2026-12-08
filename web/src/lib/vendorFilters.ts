@@ -6,6 +6,7 @@
 import type { RawSearchParams } from "./itemFilters";
 import type { SortDir } from "./tableSort";
 import { withFrom } from "./breadcrumbs";
+import { FILTERS_OFF_PARAM, filtersOffInParams } from "./filterMenus";
 
 export type ActiveFilter = "active" | "inactive" | "all";
 
@@ -25,6 +26,8 @@ export type VendorFilters = {
   q: string;
   type: string;
   active: ActiveFilter;
+  /** The filter toggle is off: Type and Show set aside. */
+  filtersOff: boolean;
   sort: VendorSortKey;
   dir: SortDir;
 };
@@ -33,6 +36,7 @@ export const DEFAULT_VENDOR_FILTERS: VendorFilters = {
   q: "",
   type: "",
   active: "active",
+  filtersOff: false,
   sort: "name",
   dir: "asc",
 };
@@ -52,6 +56,7 @@ export function parseVendorFilters(params: RawSearchParams): VendorFilters {
       active === "inactive" || active === "all" || active === "active"
         ? active
         : DEFAULT_VENDOR_FILTERS.active,
+    filtersOff: filtersOffInParams(params),
     sort: (VENDOR_SORT_KEYS as readonly string[]).includes(sort)
       ? (sort as VendorSortKey)
       : DEFAULT_VENDOR_FILTERS.sort,
@@ -64,6 +69,7 @@ export function vendorFiltersToQuery(filters: VendorFilters): string {
   if (filters.q.trim()) params.set("q", filters.q.trim());
   if (filters.type) params.set("type", filters.type);
   if (filters.active !== DEFAULT_VENDOR_FILTERS.active) params.set("active", filters.active);
+  if (filters.filtersOff) params.set(FILTERS_OFF_PARAM, "off");
   if (filters.sort !== DEFAULT_VENDOR_FILTERS.sort) params.set("sort", filters.sort);
   if (filters.dir !== DEFAULT_VENDOR_FILTERS.dir) params.set("dir", filters.dir);
   return params.toString();

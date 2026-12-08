@@ -35,6 +35,7 @@ import { deleteSchedules, deleteSchedulesMessage } from "@/components/production
 import { createClient } from "@/lib/supabase/client";
 import { confirmDialog, splitConfirmMessage } from "@/lib/confirm";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 
 export type ScheduleRow = {
   id: string;
@@ -199,6 +200,8 @@ export function SchedulesList({
   const [origin, setOrigin] = useState<ScheduleFrom | "all">("all");
   const [grouping, setGrouping] = useState<Grouping>("date");
   const [term, setTerm] = useState("");
+  // The filter toggle: off sets Window, Show and From aside, keeping their values.
+  const [filtersOff, setFiltersOff] = useState(false);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -262,20 +265,30 @@ export function SchedulesList({
       ? locations.find((l) => filter.kitchens.has(l.id))?.code ?? null
       : null;
 
-  // A search looks past Window, Show and From (`lib/filterMenus`' rule) — the
-  // window is a client filter here, so every loaded night is searchable.
-  const searching = term.trim() !== "";
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Window, Show and From aside — the window is a client filter
+  // here, so off reaches every loaded night. Idle when all three are at their
+  // widest anyway.
+  const filtersIdle = range === null && show.length === 0 && origin === "all";
+  const off = filtersOff && !filtersIdle;
+
+  /** Choosing a filter is asking for it: the filters come back on. */
+  function pick(apply: () => void) {
+    apply();
+    setFiltersOff(false);
+  }
+
   const shown = useMemo(() => {
     const q = term.trim().toLowerCase();
     return rows.filter((r) => {
-      if (!q) {
+      if (!off) {
         if (range && !inRange(r.schedule_date, range)) return false;
         if (origin !== "all" && r.origin !== origin) return false;
         if (filter.unprinted && r.printedAt !== null) return false;
         if (filter.shops.size > 0 && !filter.shops.has(r.location_id)) return false;
         if (filter.kitchens.size > 0 && !filter.kitchens.has(r.kitchen_location_id)) return false;
-        return true;
       }
+      if (!q) return true;
       // Both spellings of the date, because the column shows one and the row
       // stores the other: `packetDate` prints "Thu 8/7/2026" where the column
       // sorts on "2026-08-07". Searching only the stored form meant that typing
@@ -297,7 +310,7 @@ export function SchedulesList({
         .toLowerCase()
         .includes(q);
     });
-  }, [rows, plans, range, origin, filter, term]);
+  }, [rows, plans, range, origin, filter, term, off]);
 
   // The order lives in `lib/productionSchedule` so it can be fixture-tested —
   // a comparator inside a `useMemo` is exactly where the group-leads bug hid.
@@ -653,39 +666,49 @@ export function SchedulesList({
             purchasing lists' measured `w-52`. Unprinted is not a date, so it
             left the range for the Show set beside it — and now combines with
             any window, where the tier could only mean "unprinted, ever". */}
-        <div className={searching ? PAUSED : undefined}>
-          <ControlField label="Window">
-            <div className="w-52">
-              <RangePicker
-                value={range}
-                onChange={setRange}
-                presets={SCHEDULE_PRESETS}
-                today={today}
-                ariaLabel="Which nights"
-                placeholder="All"
-              />
-            </div>
-          </ControlField>
+        <div className="-ml-4 flex items-end">
+          {/* The filter toggle, flush against the search box and Window
+              (`-ml-4` takes back the row's gap). */}
+          <FilterToggle
+            on={!filtersOff}
+            idle={filtersIdle}
+            onToggle={() => setFiltersOff(!filtersOff)}
+          />
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Window">
+              <div className="w-52">
+                <RangePicker
+                  value={range}
+                  onChange={(next) => pick(() => setRange(next))}
+                  presets={SCHEDULE_PRESETS}
+                  today={today}
+                  ariaLabel="Which nights"
+                  placeholder="All"
+                />
+              </div>
+            </ControlField>
+          </div>
         </div>
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Show">
             <PickSet
               options={showOptions}
               value={show}
-              onChange={setShow}
+              onChange={(next) => pick(() => setShow(next))}
               allLabel="All"
               label="Which schedules to show"
               noun="filters"
             />
           </ControlField>
         </div>
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="From">
             <PickList
               ariaLabel="Which source the schedules came from"
               variant="field"
               value={origin}
-              onPick={(v) => setOrigin(v as ScheduleFrom | "all")}
+              repick
+              onPick={(v) => pick(() => setOrigin(v as ScheduleFrom | "all"))}
               options={[
                 { value: "all", label: "All" },
                 ...ORIGIN_OPTIONS.map((o) => ({

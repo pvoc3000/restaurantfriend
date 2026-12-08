@@ -25,6 +25,7 @@ import { NewVendor } from "./NewVendor";
 import { PickList } from "@/components/ui/PickList";
 import type { VendorRow } from "@/app/(app)/vendors/page";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 
 
 const WIDTHS_STORAGE_KEY = "rf.vendors.columnWidths.v1";
@@ -128,26 +129,35 @@ export function VendorsList({
     window.history.replaceState(null, "", query ? `/vendors?${query}` : "/vendors");
   }
 
+  /** Choosing a filter is asking for it: the filters come back on. */
+  function pick(patch: Partial<VendorFilters>) {
+    update({ ...patch, filtersOff: false });
+  }
+
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Type and Show aside. Idle when both are at their widest anyway.
+  const filtersIdle = !filters.type && filters.active === "all";
+  const off = filters.filtersOff && !filtersIdle;
+
   const visible = useMemo(() => {
     const t = filters.q.trim().toLowerCase();
     return vendors.filter((v) => {
-      // A search looks past Type and Show (`lib/filterMenus`' rule).
-      if (!t) {
-        if (filters.active === "active" && !v.is_active) return false;
-        if (filters.active === "inactive" && v.is_active) return false;
-        if (filters.type && v.vendor_type !== filters.type) return false;
-        return true;
+      if (t) {
+        const config = v.vendor_locations[0] ?? null;
+        const hit =
+          v.name.toLowerCase().includes(t) ||
+          (v.vendor_type ?? "").toLowerCase().includes(t) ||
+          v.order_type.toLowerCase().includes(t) ||
+          (config?.account_number ?? "").toLowerCase().includes(t);
+        if (!hit) return false;
       }
-      const config = v.vendor_locations[0] ?? null;
-      return (
-        v.name.toLowerCase().includes(t) ||
-        (v.vendor_type ?? "").toLowerCase().includes(t) ||
-        v.order_type.toLowerCase().includes(t) ||
-        (config?.account_number ?? "").toLowerCase().includes(t)
-      );
+      if (off) return true;
+      if (filters.active === "active" && !v.is_active) return false;
+      if (filters.active === "inactive" && v.is_active) return false;
+      if (filters.type && v.vendor_type !== filters.type) return false;
+      return true;
     });
-  }, [vendors, filters]);
-  const searching = filters.q.trim() !== "";
+  }, [vendors, filters, off]);
 
   // Sorting is CONTROLLED: it lives in the URL so it survives a trip into a
   // vendor and back, so this list owns both the order of `rows` and the arrow
@@ -305,35 +315,46 @@ export function VendorsList({
           search
           icon={<SearchGlyph />}
         />
-        {/* A PickList, not a native <select> (Mark, 2026-08-01 — he named this
-            one): the OS menu was the last thing on this row that didn't look
-            like the app. "All types" is a real choice with a real label, so it
-            reads at full strength rather than as a placeholder. */}
-        {/* Captioned (Mark, 2026-09-10), with Active a PickList now too — the
-            purchasing lists' conversion. */}
-        <div className={searching ? PAUSED : undefined}>
-          <ControlField label="Type">
-            <PickList
-              variant="field"
-              ariaLabel="Vendor type"
-              value={filters.type}
-              onPick={(type) => update({ type })}
-              options={[
-                { value: "", label: "All types" },
-                ...types.map((t) => ({ value: t, label: t })),
-              ]}
-              className="w-48"
-            />
-          </ControlField>
+        {/* The filter toggle, flush against the search box and the first
+            filter it governs (`-ml-2` takes back the row's gap). */}
+        <div className="-ml-2 flex items-end">
+          <FilterToggle
+            on={!filters.filtersOff}
+            idle={filtersIdle}
+            onToggle={() => update({ filtersOff: !filters.filtersOff })}
+          />
+          {/* A PickList, not a native <select> (Mark, 2026-08-01 — he named
+              this one): the OS menu was the last thing on this row that didn't
+              look like the app. "All types" is a real choice with a real
+              label, so it reads at full strength rather than as a placeholder. */}
+          {/* Captioned (Mark, 2026-09-10), with Active a PickList now too — the
+              purchasing lists' conversion. */}
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Type">
+              <PickList
+                variant="field"
+                ariaLabel="Vendor type"
+                value={filters.type}
+                repick
+                onPick={(type) => pick({ type })}
+                options={[
+                  { value: "", label: "All types" },
+                  ...types.map((t) => ({ value: t, label: t })),
+                ]}
+                className="w-48"
+              />
+            </ControlField>
+          </div>
         </div>
 
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Show">
             <PickList
               variant="field"
               ariaLabel="Active state"
               value={filters.active}
-              onPick={(active) => update({ active: active as ActiveFilter })}
+              repick
+              onPick={(active) => pick({ active: active as ActiveFilter })}
               options={ACTIVE_TABS.map((t) => ({ value: t.key, label: t.label }))}
               fit
             />

@@ -9,6 +9,7 @@ import { READ_ONLY_VALUE } from "@/components/ui/fieldMetrics";
 import { PickList } from "@/components/ui/PickList";
 import { ControlField } from "@/components/ui/ControlField";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { TextInput } from "@/components/ui/TextInput";
 import { SearchGlyph } from "@/components/ui/SearchGlyph";
@@ -16,7 +17,10 @@ import { sortRows } from "@/lib/tableSort";
 import { dateInTimeZone } from "@/lib/today";
 import {
   applyListFilters,
-  searchingValues,
+  appliedFilterValues,
+  filtersAreOff,
+  filtersIdle,
+  withFiltersOff,
   filterCounts,
   filterHref,
   parseFilterSearch,
@@ -130,6 +134,7 @@ export function PurchaseRequestsList({
         key: "status",
         label: "Which requests",
         defaultValue: "open",
+        allValue: "all",
         options: [
           { value: "open", label: "Open" },
           { value: "ordered", label: "Ordered" },
@@ -163,8 +168,14 @@ export function PurchaseRequestsList({
   function writeUrl(f: FilterValues, q: string, s: ListSort | null) {
     window.history.replaceState(null, "", filterHref(PATH, dimensions, f, q, s));
   }
+  /** Choosing a status is asking for it: the filter comes back on. */
   function changeStatus(next: string) {
-    const nextFilters = { ...filters, status: next };
+    const nextFilters = withFiltersOff({ ...filters, status: next }, false);
+    setFilters(nextFilters);
+    writeUrl(nextFilters, search, sort);
+  }
+  function toggleFilters() {
+    const nextFilters = withFiltersOff(filters, !filtersAreOff(filters));
     setFilters(nextFilters);
     writeUrl(nextFilters, search, sort);
   }
@@ -191,11 +202,11 @@ export function PurchaseRequestsList({
     );
   }, [rows, search]);
 
-  // The search looks past the menus — `searchingValues`.
-  const applied = useMemo(
-    () => searchingValues(dimensions, filters, search),
-    [dimensions, filters, search]
-  );
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Status aside. Idle at All.
+  const idle = filtersIdle(dimensions, filters);
+  const off = filtersAreOff(filters) && !idle;
+  const applied = useMemo(() => appliedFilterValues(dimensions, filters), [dimensions, filters]);
   const visible = useMemo(
     () => applyListFilters(searched, dimensions, applied),
     [searched, dimensions, applied]
@@ -419,23 +430,33 @@ export function PurchaseRequestsList({
             clearLabel="Clear the search"
             icon={<SearchGlyph />}
           />
-          {/* A CAPTIONED PICKLIST (Mark, 2026-09-13), the filter row's default
-              since 2026-09-10 — the counts ride as hints. */}
-          <div className={search.trim() ? PAUSED : undefined}>
-            <ControlField label="Status">
-              <PickList
-                ariaLabel="Which requests"
-                variant="field"
-                value={filters.status ?? "open"}
-                onPick={changeStatus}
-                options={dimensions[0].options.map((o) => ({
-                  value: o.value,
-                  label: o.label,
-                  hint: String(counts[o.value] ?? 0),
-                }))}
-                fit
-              />
-            </ControlField>
+          {/* The filter toggle, flush against the search box and the filter
+              it governs (`-ml-3` takes back the row's gap). */}
+          <div className="-ml-3 flex items-end">
+            <FilterToggle
+              on={!filtersAreOff(filters)}
+              idle={idle}
+              onToggle={toggleFilters}
+            />
+            {/* A CAPTIONED PICKLIST (Mark, 2026-09-13), the filter row's
+                default since 2026-09-10 — the counts ride as hints. */}
+            <div className={off ? PAUSED : undefined}>
+              <ControlField label="Status">
+                <PickList
+                  ariaLabel="Which requests"
+                  variant="field"
+                  value={filters.status ?? "open"}
+                  repick
+                  onPick={changeStatus}
+                  options={dimensions[0].options.map((o) => ({
+                    value: o.value,
+                    label: o.label,
+                    hint: String(counts[o.value] ?? 0),
+                  }))}
+                  fit
+                />
+              </ControlField>
+            </div>
           </div>
           {capped ? (
             <span className="text-[12px] text-subtle">

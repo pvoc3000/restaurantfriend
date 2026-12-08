@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
  * A SEARCH LOOKS PAST THE DATE WINDOW TOO (Mark, 2026-11-03: "date ranges
  * across the whole app should also be paused when using the search bar").
  *
- * On most lists that is the client rule in `lib/filterMenus`' `searchingValues`.
+ * The client lists no longer do this — they have `ui/FilterToggle` instead.
  * The lists whose window is a SERVER filter only ever loaded the window's rows,
  * so pausing the picker alone would search a month and call it everything.
  * Their pages read `?q=` and widen what they load while it has text; this hook

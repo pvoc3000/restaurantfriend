@@ -16,6 +16,7 @@ import {
   type ChecklistKind,
 } from "@/lib/checklists";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 
 const WIDTHS_KEY = "rf.checklistTemplates.columnWidths.v1";
 
@@ -55,6 +56,7 @@ export function ChecklistTemplatesList({
 }) {
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<ChecklistKind | "all">("all");
+  const [filtersOff, setFiltersOff] = useState(false);
 
   const searched = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -66,11 +68,13 @@ export function ChecklistTemplatesList({
     );
   }, [rows, search]);
 
-  // A search looks past Kind (`lib/filterMenus`' `searchingValues` rule).
-  const searching = search.trim() !== "";
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Kind aside. Idle at All — nothing to switch off.
+  const filtersIdle = kind === "all";
+  const off = filtersOff && !filtersIdle;
   const shown = useMemo(
-    () => (kind === "all" || searching ? searched : searched.filter((r) => r.kind === kind)),
-    [searched, kind, searching],
+    () => (kind === "all" || off ? searched : searched.filter((r) => r.kind === kind)),
+    [searched, kind, off],
   );
 
   const columns: DataColumn<TemplateRow>[] = [
@@ -158,24 +162,38 @@ export function ChecklistTemplatesList({
           search
           icon={<SearchGlyph />}
         />
-        <div className={searching ? PAUSED : undefined}>
-          <ControlField label="Kind">
-            <PickList
-              ariaLabel="Kind"
-              variant="field"
-              value={kind}
-              options={[
-                { value: "all", label: "All", hint: String(searched.length) },
-                ...KINDS.map((k) => ({
-                  value: k,
-                  label: CHECKLIST_KIND_LABEL[k],
-                  hint: String(searched.filter((r) => r.kind === k).length),
-                })),
-              ]}
-              onPick={(v) => setKind(v as ChecklistKind | "all")}
-              fit
-            />
-          </ControlField>
+        {/* The filter toggle, flush against the search box and Kind (`-ml-4`
+            takes back the row's gap). */}
+        <div className="-ml-4 flex items-end">
+          <FilterToggle
+            on={!filtersOff}
+            idle={filtersIdle}
+            onToggle={() => setFiltersOff((v) => !v)}
+          />
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Kind">
+              <PickList
+                ariaLabel="Kind"
+                variant="field"
+                value={kind}
+                options={[
+                  { value: "all", label: "All", hint: String(searched.length) },
+                  ...KINDS.map((k) => ({
+                    value: k,
+                    label: CHECKLIST_KIND_LABEL[k],
+                    hint: String(searched.filter((r) => r.kind === k).length),
+                  })),
+                ]}
+                repick
+                onPick={(v) => {
+                  // Choosing a filter is asking for it: the filters come back on.
+                  setKind(v as ChecklistKind | "all");
+                  setFiltersOff(false);
+                }}
+                fit
+              />
+            </ControlField>
+          </div>
         </div>
       </div>
 

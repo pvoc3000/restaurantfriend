@@ -9,6 +9,7 @@ import { ActiveToggle } from "@/components/catalog/ActiveToggle";
 import { PickList } from "@/components/ui/PickList";
 import { ControlField } from "@/components/ui/ControlField";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 import { TextInput } from "@/components/ui/TextInput";
 import { SearchGlyph } from "@/components/ui/SearchGlyph";
 import { RowMenu } from "@/components/ui/RowMenu";
@@ -18,7 +19,10 @@ import { withFrom } from "@/lib/breadcrumbs";
 import { sortRows } from "@/lib/tableSort";
 import {
   applyListFilters,
-  searchingValues,
+  appliedFilterValues,
+  filtersAreOff,
+  filtersIdle,
+  withFiltersOff,
   filterCounts,
   filterHref,
   parseFilterSearch,
@@ -119,6 +123,7 @@ export function PlansList({
         key: "tier",
         label: "Which plans",
         defaultValue: "active",
+        allValue: "all",
         // NARROWEST FIRST — Current ⊂ Active ⊂ All, so the counts descend and
         // the three read as a funnel rather than as three unrelated views.
         //
@@ -169,10 +174,14 @@ export function PlansList({
     );
   }
 
-  function changeTier(next: string) {
-    const nextFilters = { ...filters, tier: next };
+  function changeFilters(nextFilters: FilterValues) {
     setFilters(nextFilters);
     writeUrl(nextFilters, search, sort);
+  }
+
+  // Choosing a filter is asking for it: the filters come back on.
+  function changeTier(next: string) {
+    changeFilters(withFiltersOff({ ...filters, tier: next }, false));
   }
 
   function changeSearch(next: string) {
@@ -216,10 +225,13 @@ export function PlansList({
     );
   }, [rows, search]);
 
-  // The search looks past the menus — `searchingValues`.
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Show aside. Idle when Show is on "All".
+  const idle = filtersIdle(dimensions, filters);
+  const off = filtersAreOff(filters) && !idle;
   const applied = useMemo(
-    () => searchingValues(dimensions, filters, search),
-    [dimensions, filters, search]
+    () => appliedFilterValues(dimensions, filters),
+    [dimensions, filters]
   );
   const visible = useMemo(
     () => applyListFilters(searched, dimensions, applied),
@@ -569,21 +581,31 @@ export function PlansList({
           search
           icon={<SearchGlyph />}
         />
-        <div className={search.trim() ? PAUSED : undefined}>
-          <ControlField label="Show">
-            <PickList
-              ariaLabel="Which plans"
-              variant="field"
-              value={filters.tier ?? "active"}
-              onPick={changeTier}
-              options={dimensions[0].options.map((o) => ({
-                value: o.value,
-                label: o.label,
-                hint: String(counts[o.value] ?? 0),
-              }))}
-              fit
-            />
-          </ControlField>
+        {/* The filter toggle, flush against the search box and Show (`-ml-3`
+            takes back the row's gap). */}
+        <div className="-ml-3 flex items-end">
+          <FilterToggle
+            on={!filtersAreOff(filters)}
+            idle={idle}
+            onToggle={() => changeFilters(withFiltersOff(filters, !filtersAreOff(filters)))}
+          />
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Show">
+              <PickList
+                ariaLabel="Which plans"
+                variant="field"
+                value={filters.tier ?? "active"}
+                repick
+                onPick={changeTier}
+                options={dimensions[0].options.map((o) => ({
+                  value: o.value,
+                  label: o.label,
+                  hint: String(counts[o.value] ?? 0),
+                }))}
+                fit
+              />
+            </ControlField>
+          </div>
         </div>
       </div>
 

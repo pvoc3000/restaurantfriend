@@ -32,6 +32,7 @@ import type { ItemRow } from "@/app/(app)/items/page";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { SelectionBar } from "@/components/ui/SelectionBar";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 
 const ACTIVE_TABS: { key: ActiveFilter; label: string }[] = [
   { key: "active", label: "Active" },
@@ -132,18 +133,28 @@ export function ItemsList({
     window.history.replaceState(null, "", query ? `/items?${query}` : "/items");
   }
 
+  /** Choosing a filter is asking for it: the filters come back on. */
+  function pick(patch: Partial<ItemFilters>) {
+    update({ ...patch, filtersOff: false });
+  }
+
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Last ordered, Category and Show aside. Idle when all three are
+  // at their widest anyway — nothing to switch off.
+  const filtersIdle = !filters.category && filters.active === "all" && !filters.last;
+  const off = filters.filtersOff && !filtersIdle;
+
   const visible = useMemo(() => {
     const t = filters.q.trim().toLowerCase();
     return items.filter((i) => {
-      // A search looks past the filters (`lib/filterMenus`' `searchingValues`
-      // rule): you typed the item, so Show, Category and Last ordered would
-      // only hide it.
-      if (t) {
-        return (
-          i.name.toLowerCase().includes(t) ||
-          (i.category ?? "").toLowerCase().includes(t)
-        );
+      if (
+        t &&
+        !i.name.toLowerCase().includes(t) &&
+        !(i.category ?? "").toLowerCase().includes(t)
+      ) {
+        return false;
       }
+      if (off) return true;
       if (filters.active === "active" && !i.is_active) return false;
       if (filters.active === "inactive" && i.is_active) return false;
       if (filters.category && i.category !== filters.category) return false;
@@ -157,8 +168,7 @@ export function ItemsList({
       }
       return true;
     });
-  }, [items, filters]);
-  const searching = filters.q.trim() !== "";
+  }, [items, filters, off]);
 
   const grouping = GROUPING_KEYS.includes(filters.sort) ? filters.sort : null;
 
@@ -496,33 +506,43 @@ export function ItemsList({
           search
           icon={<SearchGlyph />}
         />
-        {/* Last ordered, as a range over the date rather than the four age
-            tabs it replaced. Its presets are those tabs' three bands; a
-            client filter, so it writes the URL like the others. */}
-        <div className={searching ? PAUSED : undefined}>
-          <ControlField label="Last ordered">
-            <div className="w-64">
-              <RangePicker
-                value={filters.last}
-                onChange={(last) => update({ last })}
-                presets={LAST_ORDERED_PRESETS}
-                today={today}
-                ariaLabel="Last ordered"
-                placeholder="Any time"
-              />
-            </div>
-          </ControlField>
+        {/* The filter toggle, flush against the search box and the first
+            filter it governs (`-ml-4` takes back the row's gap). */}
+        <div className="-ml-4 flex items-end">
+          <FilterToggle
+            on={!filters.filtersOff}
+            idle={filtersIdle}
+            onToggle={() => update({ filtersOff: !filters.filtersOff })}
+          />
+          {/* Last ordered, as a range over the date rather than the four age
+              tabs it replaced. Its presets are those tabs' three bands; a
+              client filter, so it writes the URL like the others. */}
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Last ordered">
+              <div className="w-64">
+                <RangePicker
+                  value={filters.last}
+                  onChange={(last) => pick({ last })}
+                  presets={LAST_ORDERED_PRESETS}
+                  today={today}
+                  ariaLabel="Last ordered"
+                  placeholder="Any time"
+                />
+              </div>
+            </ControlField>
+          </div>
         </div>
         {/* A PickList, not a native <select> (Mark, 2026-08-01 — he named this
             one). Past 8 categories it also gains the find box, which the OS
             menu could never offer on an iPad. */}
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Category">
             <PickList
               variant="field"
               ariaLabel="Category"
               value={filters.category}
-              onPick={(category) => update({ category })}
+              repick
+              onPick={(category) => pick({ category })}
               options={[
                 { value: "", label: "All categories" },
                 ...categories.map((c) => ({ value: c, label: c })),
@@ -531,13 +551,14 @@ export function ItemsList({
             />
           </ControlField>
         </div>
-        <div className={searching ? PAUSED : undefined}>
+        <div className={off ? PAUSED : undefined}>
           <ControlField label="Show">
             <PickList
               variant="field"
               ariaLabel="Active state"
               value={filters.active}
-              onPick={(active) => update({ active: active as ActiveFilter })}
+              repick
+              onPick={(active) => pick({ active: active as ActiveFilter })}
               options={ACTIVE_TABS.map((t) => ({ value: t.key, label: t.label }))}
               fit
             />

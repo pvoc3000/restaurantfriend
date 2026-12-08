@@ -89,9 +89,15 @@ export type FilterDimension<T> = {
    */
   defaultValue?: string;
   /**
-   * KEEPS FILTERING WHEN THE FILTERS ARE OFF — see `appliedFilterValues` — and,
-   * on the lists that still pause on a search, while the search box has text
-   * (`searchingValues`).
+   * The token this dimension uses for "everything", when it RESTS on a real
+   * value (`defaultValue`) and so cannot use the empty `FILTER_ALL` — recipes'
+   * `all`, special orders' Status `all`. Read by `filtersIdle`: at this value
+   * the dimension narrows nothing, so it gives the filter toggle nothing to
+   * switch off.
+   */
+  allValue?: string;
+  /**
+   * KEEPS FILTERING WHEN THE FILTERS ARE OFF — see `appliedFilterValues`.
    *
    * Every other dimension is set aside, date windows included. This is for a
    * picker that chooses between two different LISTS rather than narrowing one:
@@ -187,46 +193,15 @@ export function activeFilterCount<T>(
 }
 
 /**
- * THE SEARCH BOX LOOKS PAST THE MENUS (Mark, 2026-11-02: "using the search bar
- * requires unfiltering 1, 2, 3 or more filters to actually see what I'm trying
- * to find").
- *
- * The menus are for BROWSING — "what's open this week". The search box is for
- * FINDING — you already know the name or the number, and the menus you set an
- * hour ago for browsing were hiding the very row you typed. Once a list grew
- * four or five sticky menus, a search was more likely to come back empty than
- * not.
- *
- * So while there is a search term, every dimension reads as "All" except the
- * ones marked `alwaysApplies`. The stored values are NOT touched — this
- * returns a separate record for filtering and counting, and the menus keep
- * showing what you picked, so clearing the search puts the view back exactly
- * as it was. A dimension resting on a real value ("Active", "Open") pauses
- * too: an inactive recipe you search for by name is still the one you wanted.
- *
- * Keys for dimensions not in `dimensions` pass through untouched, so a caller
- * may hand over the menu subset without losing the rest.
- */
-export function searchingValues<T>(
-  dimensions: FilterDimension<T>[],
-  values: FilterValues,
-  search: string
-): FilterValues {
-  if (!search.trim()) return values;
-  const next: FilterValues = { ...values };
-  for (const d of dimensions) if (!d.alwaysApplies) next[d.key] = FILTER_ALL;
-  return next;
-}
-
-/**
  * THE FILTERS HAVE AN OFF SWITCH, AND THE SEARCH REFINES THEM (Mark,
  * 2026-12-07 on the order guide, 2026-12-08 on every `ui/FilterMenus` list).
  *
- * `searchingValues` above paused the menus whenever the search box had text,
- * which was right when they hid what you typed and wrong when you wanted to
- * search WITHIN them. On a list that has `ui/FilterToggle` the search always
- * refines, and the toggle is how you set the filters aside — searching or not.
- * `searchingValues` stays for the lists that have not moved over yet.
+ * From 2026-11-02 the menus PAUSED whenever the search box had text
+ * (`searchingValues`, deleted 2026-12-08 once no list used it), which was right
+ * when they hid what you typed and wrong when you wanted to search WITHIN them.
+ * Now the search always refines, and `ui/FilterToggle` is how you set the
+ * filters aside — searching or not. The server-windowed lists (Bills, Purchase
+ * Orders, Shift Reports, Batch Logs, Timesheets) still pause inline.
  *
  * "Off" rides in the values record under `FILTERS_OFF_PARAM`, so it travels
  * through `onChange`, the URL and a list's view cookie with no new plumbing,
@@ -258,9 +233,11 @@ export function withFiltersOff(values: FilterValues, off: boolean): FilterValues
  * dimension RESTING on a real value ("Active") is narrowing, and counts.
  */
 export function filtersIdle<T>(dimensions: FilterDimension<T>[], values: FilterValues): boolean {
-  return dimensions.every(
-    (d) => d.alwaysApplies || (values[d.key] ?? dimensionDefault(d)) === FILTER_ALL
-  );
+  return dimensions.every((d) => {
+    if (d.alwaysApplies) return true;
+    const value = values[d.key] ?? dimensionDefault(d);
+    return value === FILTER_ALL || (d.allValue !== undefined && value === d.allValue);
+  });
 }
 
 /**

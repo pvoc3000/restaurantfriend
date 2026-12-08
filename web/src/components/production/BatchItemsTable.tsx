@@ -22,6 +22,7 @@ import {
   batchOrdinal,
 } from "@/lib/productionBatches";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 
 export type BatchRow = {
   id: string;
@@ -183,6 +184,8 @@ export function BatchItemsTable({
   // The element TYPES shown (Mark, 2026-09-16), several at once; EMPTY MEANS
   // ALL, `ui/PickSet`'s rule. An untyped batch is the "" value, "No type".
   const [types, setTypes] = useRememberedView<string[]>("batch-items.types", []);
+  // The filter toggle's off, remembered with the values it sets aside.
+  const [filtersOff, setFiltersOff] = useRememberedView("batch-items.filters-off", false);
   const [sort, setSort] = useRememberedView<{ key: string; dir: SortDir }>(
     "batch-items.sort",
     { key: "element", dir: "asc" }
@@ -199,11 +202,23 @@ export function BatchItemsTable({
     );
   }, [rows, term]);
 
-  // A search looks past Status and Type (`lib/filterMenus`' `searchingValues`
-  // rule): the pickers keep what you chose and stop filtering until it clears.
-  const searching = term.trim() !== "";
-  const activeStatus = searching ? "all" : status;
-  const activeTypes = useMemo(() => (searching ? [] : types), [searching, types]);
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Status and Type aside — the pickers keep what you chose. Idle
+  // when both are at their widest anyway.
+  const filtersIdle = status === "all" && types.length === 0;
+  const off = filtersOff && !filtersIdle;
+  const activeStatus = off ? "all" : status;
+  const activeTypes = useMemo(() => (off ? [] : types), [off, types]);
+
+  /** Choosing a filter is asking for it: the filters come back on. */
+  function pickStatus(next: string) {
+    setStatus(next);
+    setFiltersOff(false);
+  }
+  function pickTypes(next: string[]) {
+    setTypes(next);
+    setFiltersOff(false);
+  }
 
   // Each picker's counts are taken AFTER the search and the OTHER picker, never
   // after itself — or every value but the chosen one would read 0
@@ -588,31 +603,41 @@ export function BatchItemsTable({
             search
             icon={<SearchGlyph />}
           />
-          <div className={searching ? PAUSED : undefined}>
-            <ControlField label="Status">
-              <PickList
-                ariaLabel="Which statuses to show"
-                variant="field"
-                value={status}
-                onPick={setStatus}
-                options={[
-                  { value: "all", label: "All statuses", hint: String(byType.length) },
-                  ...BATCH_STATUSES.map((s) => ({
-                    value: s,
-                    label: BATCH_STATUS_LABEL[s],
-                    hint: String(statusCounts[s] ?? 0),
-                  })),
-                ]}
-                fit
-              />
-            </ControlField>
+          {/* The filter toggle, flush against the search box and Status
+              (`-ml-4` takes back the row's gap). */}
+          <div className="-ml-4 flex items-end">
+            <FilterToggle
+              on={!filtersOff}
+              idle={filtersIdle}
+              onToggle={() => setFiltersOff(!filtersOff)}
+            />
+            <div className={off ? PAUSED : undefined}>
+              <ControlField label="Status">
+                <PickList
+                  ariaLabel="Which statuses to show"
+                  variant="field"
+                  value={status}
+                  repick
+                  onPick={pickStatus}
+                  options={[
+                    { value: "all", label: "All statuses", hint: String(byType.length) },
+                    ...BATCH_STATUSES.map((s) => ({
+                      value: s,
+                      label: BATCH_STATUS_LABEL[s],
+                      hint: String(statusCounts[s] ?? 0),
+                    })),
+                  ]}
+                  fit
+                />
+              </ControlField>
+            </div>
           </div>
-          <div className={searching ? PAUSED : undefined}>
+          <div className={off ? PAUSED : undefined}>
             <ControlField label="Type">
               <PickSet
                 options={typeOptions}
                 value={types}
-                onChange={setTypes}
+                onChange={pickTypes}
                 allLabel="All types"
                 noun="types"
                 label="Which element types to show"

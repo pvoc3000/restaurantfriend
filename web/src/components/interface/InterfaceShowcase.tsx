@@ -14,6 +14,7 @@ import {
 } from "@/components/catalog/InventoryItemChooser";
 import {
   ListFilters,
+  listFiltersIdle,
   type ActiveFilter,
   type StaleFilter,
 } from "@/components/catalog/ListFilters";
@@ -952,6 +953,7 @@ function TablesBlock() {
   const [category, setCategory] = useState("");
   const [active, setActive] = useState<ActiveFilter>("active");
   const [stale, setStale] = useState<StaleFilter>("any");
+  const [listFiltersOff, setListFiltersOff] = useState(false);
 
   const dimensions: FilterDimension<DemoRow>[] = [
     {
@@ -1154,11 +1156,13 @@ function TablesBlock() {
     },
   ];
 
+  const listOff = listFiltersOff && !listFiltersIdle({ category, active, stale });
   const listRows = INITIAL_ROWS.filter(
     (r) =>
       (!term || r.name.toLowerCase().includes(term.toLowerCase())) &&
-      (!category || r.category === category) &&
-      (active === "all" || (active === "active" ? r.active : !r.active))
+      (listOff ||
+        ((!category || r.category === category) &&
+          (active === "all" || (active === "active" ? r.active : !r.active))))
   );
 
   return (
@@ -1276,6 +1280,8 @@ function TablesBlock() {
           term={term}
           onTerm={setTerm}
           placeholder="Search vendor items…"
+          filtersOff={listFiltersOff}
+          onFiltersOff={setListFiltersOff}
           categories={CATEGORIES}
           category={category}
           onCategory={setCategory}

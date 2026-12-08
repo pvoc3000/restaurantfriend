@@ -1571,3 +1571,29 @@ not as questions:
   `ranged`; (2) re-choosing the value a menu already shows did nothing, so it
   could not switch the filters back on — `PickList` gained `repick`, used by
   `FilterMenus` and the guide's Show.
+
+### 2026-12-08 — group 2: the hand-rolled filter rows
+
+- **Mark: "let's do group 2 next."** The toggle is on the thirteen lists whose
+  filter row is hand-built rather than `ui/FilterMenus`: Inventory, Vendors, the
+  vendor items table (inside `catalog/ListFilters`, which now requires
+  `filtersOff`/`onFiltersOff`), Purchase Requests, Documents, Recipes, Plans,
+  Batch Items, Schedules, Tasks, Checklists, Checklist Templates, Employees.
+  None of them pauses on a search any more; the search refines.
+- **Off persists exactly as the list's other filters do**: in the URL
+  (`?filters=off`) on Inventory, Vendors, Recipes, Plans and Purchase Requests;
+  in `useRememberedView` on Batch Items; plain component state on the rest,
+  which also forget their filters on a reload.
+- **`FilterDimension.allValue`** (new): a dimension RESTING on a real value
+  (recipes' Show = Active, Purchase Requests' Open, Special Orders' Status =
+  Active) spells "everything" as a real token, `all`, which `filtersIdle` could
+  not recognise — so the toggle stayed lit with nothing to switch off. It now
+  names that token. This was also a small group-1 bug on Special Orders at
+  Status All.
+- **One consequence worth knowing**: a list whose Show RESTS on Active (Inventory,
+  Vendors, Employees, Recipes, Plans) no longer finds an inactive record by name
+  on its own — switch the filters off, or pick All. That is the whole trade
+  Mark made: the search refines, the toggle reaches past.
+- `searchingValues` had no callers left, so it is DELETED. Group 3 (the
+  server-windowed lists — Bills, Purchase Orders, Shift Reports, Batch Logs,
+  Timesheets) still has its own `searching` rules written inline.

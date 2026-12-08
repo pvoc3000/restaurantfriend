@@ -36,6 +36,7 @@ import {
 } from "@/lib/facilityTasks";
 import { ResolveTask } from "./ResolveTask";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 
 export type TaskRow = {
   id: string;
@@ -107,6 +108,7 @@ export function TasksScreen({
   const { rows, optimistic } = useOptimisticRows(savedRows);
   const [search, setSearch] = useState("");
   const [tier, setTier] = useState<"open" | "done" | "all">("open");
+  const [filtersOff, setFiltersOff] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [resolving, setResolving] = useState<{ row: TaskRow; mode: "done" | "cancel" } | null>(
     null,
@@ -140,13 +142,15 @@ export function TasksScreen({
     );
   }, [rows, search, assigneeName]);
 
-  // A search looks past Show (`lib/filterMenus`' `searchingValues` rule).
-  const searching = search.trim() !== "";
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Show aside. Idle at All — nothing to switch off.
+  const filtersIdle = tier === "all";
+  const off = filtersOff && !filtersIdle;
   const shown = useMemo(() => {
-    if (tier === "all" || searching) return searched;
+    if (tier === "all" || off) return searched;
     if (tier === "done") return searched.filter((r) => !isTaskOpen(r));
     return searched.filter((r) => isTaskOpen(r));
-  }, [searched, tier, searching]);
+  }, [searched, tier, off]);
 
   const banner = staleTaskBanner(rows, today);
 
@@ -477,29 +481,43 @@ export function TasksScreen({
           search
           icon={<SearchGlyph />}
         />
-        <div className={searching ? PAUSED : undefined}>
-          <ControlField label="Show">
-            <PickList
-              ariaLabel="Which"
-              variant="field"
-              value={tier}
-              options={[
-                {
-                  value: "open",
-                  label: "Open",
-                  hint: String(searched.filter((r) => isTaskOpen(r)).length),
-                },
-                {
-                  value: "done",
-                  label: "Finished",
-                  hint: String(searched.filter((r) => !isTaskOpen(r)).length),
-                },
-                { value: "all", label: "All", hint: String(searched.length) },
-              ]}
-              onPick={(v) => setTier(v as typeof tier)}
-              fit
-            />
-          </ControlField>
+        {/* The filter toggle, flush against the search box and Show (`-ml-4`
+            takes back the row's gap). */}
+        <div className="-ml-4 flex items-end">
+          <FilterToggle
+            on={!filtersOff}
+            idle={filtersIdle}
+            onToggle={() => setFiltersOff((v) => !v)}
+          />
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Show">
+              <PickList
+                ariaLabel="Which"
+                variant="field"
+                value={tier}
+                options={[
+                  {
+                    value: "open",
+                    label: "Open",
+                    hint: String(searched.filter((r) => isTaskOpen(r)).length),
+                  },
+                  {
+                    value: "done",
+                    label: "Finished",
+                    hint: String(searched.filter((r) => !isTaskOpen(r)).length),
+                  },
+                  { value: "all", label: "All", hint: String(searched.length) },
+                ]}
+                repick
+                onPick={(v) => {
+                  // Choosing a filter is asking for it: the filters come back on.
+                  setTier(v as typeof tier);
+                  setFiltersOff(false);
+                }}
+                fit
+              />
+            </ControlField>
+          </div>
         </div>
       </div>
 

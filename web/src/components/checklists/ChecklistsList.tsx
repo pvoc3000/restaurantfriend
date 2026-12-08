@@ -11,6 +11,7 @@ import { SearchGlyph } from "@/components/ui/SearchGlyph";
 import { SHIFT_SLOT_LABEL } from "@/lib/employeeEvents";
 import { CHECKLIST_KIND_LABEL, type ChecklistKind } from "@/lib/checklists";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 
 const WIDTHS_KEY = "rf.checklists.columnWidths.v1";
 
@@ -61,6 +62,7 @@ export function ChecklistsList({
   heading?: { title: string; code: string; noun: string };
 }) {
   const [tier, setTier] = useState<"open" | "all">("open");
+  const [filtersOff, setFiltersOff] = useState(false);
   const [search, setSearch] = useState("");
 
   // The search reads what each row SHOWS — name, kind, shift and date — so a
@@ -79,11 +81,13 @@ export function ChecklistsList({
     );
   }, [rows, search]);
 
-  // A search looks past Show (`lib/filterMenus`' `searchingValues` rule).
-  const searching = search.trim() !== "";
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Show aside. Idle at All — nothing to switch off.
+  const filtersIdle = tier === "all";
+  const off = filtersOff && !filtersIdle;
   const shown = useMemo(
-    () => (tier === "open" && !searching ? searched.filter((r) => r.status === "open") : searched),
-    [searched, tier, searching],
+    () => (tier === "open" && !off ? searched.filter((r) => r.status === "open") : searched),
+    [searched, tier, off],
   );
 
   // What today is asked for and has NOT been walked. Stated as a sentence
@@ -199,24 +203,38 @@ export function ChecklistsList({
           search
           icon={<SearchGlyph />}
         />
-        <div className={searching ? PAUSED : undefined}>
-          <ControlField label="Show">
-            <PickList
-              ariaLabel="Which ones"
-              variant="field"
-              value={tier}
-              options={[
-                {
-                  value: "open",
-                  label: "Unfinished",
-                  hint: String(searched.filter((r) => r.status === "open").length),
-                },
-                { value: "all", label: "All", hint: String(searched.length) },
-              ]}
-              onPick={(v) => setTier(v as typeof tier)}
-              fit
-            />
-          </ControlField>
+        {/* The filter toggle, flush against the search box and Show (`-ml-4`
+            takes back the row's gap). */}
+        <div className="-ml-4 flex items-end">
+          <FilterToggle
+            on={!filtersOff}
+            idle={filtersIdle}
+            onToggle={() => setFiltersOff((v) => !v)}
+          />
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Show">
+              <PickList
+                ariaLabel="Which ones"
+                variant="field"
+                value={tier}
+                options={[
+                  {
+                    value: "open",
+                    label: "Unfinished",
+                    hint: String(searched.filter((r) => r.status === "open").length),
+                  },
+                  { value: "all", label: "All", hint: String(searched.length) },
+                ]}
+                repick
+                onPick={(v) => {
+                  // Choosing a filter is asking for it: the filters come back on.
+                  setTier(v as typeof tier);
+                  setFiltersOff(false);
+                }}
+                fit
+              />
+            </ControlField>
+          </div>
         </div>
       </div>
 
@@ -251,7 +269,7 @@ export function ChecklistsList({
           <p className="max-w-[72ch] text-sm text-muted">
             {search.trim()
               ? "No checklists match the search."
-              : tier === "open"
+              : tier === "open" && !off
               ? "Nothing unfinished at " + locationCode + "."
               : `Nothing recorded at ${locationCode} in this window.`}
           </p>

@@ -56,8 +56,8 @@ import {
  * menu but the `alwaysApplies` ones dims (`PAUSED`) and stops filtering
  * (`appliedFilterValues`); picking a value in any of them switches the filters
  * back on. The search box REFINES the filters — the caller filters its rows by
- * `appliedFilterValues`, never by `searchingValues`, which this bar used to
- * apply. Clear and the toggle are different gestures: Clear puts every menu
+ * `appliedFilterValues`; until 2026-12-08 the menus paused on a search
+ * instead. Clear and the toggle are different gestures: Clear puts every menu
  * back to rest, the toggle sets them aside and keeps them.
  */
 export function FilterMenus<T>({

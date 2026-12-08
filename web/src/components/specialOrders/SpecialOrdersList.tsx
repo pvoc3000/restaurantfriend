@@ -437,6 +437,7 @@ export function SpecialOrdersList({
            too close to Show's "Future" and read wrong beside Past. The token
            stays `not-cancelled`, so saved URLs keep working. */
         defaultValue: NOT_CANCELLED,
+        allValue: STATUS_ALL,
         options: [
           { value: STATUS_ALL, label: "All" },
           { value: NOT_CANCELLED, label: "Active" },

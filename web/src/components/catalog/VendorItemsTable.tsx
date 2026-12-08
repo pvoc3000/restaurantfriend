@@ -12,7 +12,12 @@ import type { PickOption } from "@/components/ui/PickList";
 import { OpenRecordLink } from "@/components/ui/OpenRecordLink";
 import { ActiveToggle } from "./ActiveToggle";
 import { DataTable, type DataColumn } from "./DataTable";
-import { ListFilters, type ActiveFilter, type StaleFilter } from "./ListFilters";
+import {
+  ListFilters,
+  listFiltersIdle,
+  type ActiveFilter,
+  type StaleFilter,
+} from "./ListFilters";
 import { VendorItemActions } from "./VendorItemActions";
 
 // On the vendor screen each row belongs to a different inventory item, so the
@@ -96,6 +101,13 @@ export function VendorItemsTable({
   // on load would look like data loss.
   const [active, setActive] = useState<ActiveFilter>("all");
   const [stale, setStale] = useState<StaleFilter>("any");
+  // The filter toggle (`ui/FilterToggle`, in `ListFilters`): off sets Category,
+  // Show and Last ordered aside, keeping their values. Idle when all are at
+  // their widest anyway — nothing to switch off.
+  const [filtersOff, setFiltersOff] = useState(false);
+  const off =
+    filtersOff &&
+    !listFiltersIdle({ category, active, stale: showLastOrdered ? stale : undefined });
 
   const categories = useMemo(
     () =>
@@ -119,33 +131,33 @@ export function VendorItemsTable({
     if (!filters) return vendorItems;
     const words = term.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return vendorItems.filter((vi) => {
-      // A search looks past the filters (`lib/filterMenus`' rule); `ListFilters`
-      // dims them.
-      if (words.length === 0) {
-        if (active === "active" && !vi.is_active) return false;
-        if (active === "inactive" && vi.is_active) return false;
-        if (category && vi.inventory_items?.category !== category) return false;
-        if (stale !== "any" && vi.stale !== stale) return false;
-        return true;
+      // The search always refines; the filters apply unless toggled off.
+      if (words.length > 0) {
+        // Every word must appear somewhere in the row, so "bag brown" matches
+        // regardless of which field each word came from.
+        const haystack = [
+          vi.inventory_items?.name,
+          vi.vendors?.name,
+          vi.product_id,
+          vi.brand,
+          vi.description,
+          vi.package_desc,
+          vi.notes,
+          vi.inventory_items?.category,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!words.every((word) => haystack.includes(word))) return false;
       }
-      // Every word must appear somewhere in the row, so "bag brown" matches
-      // regardless of which field each word came from.
-      const haystack = [
-        vi.inventory_items?.name,
-        vi.vendors?.name,
-        vi.product_id,
-        vi.brand,
-        vi.description,
-        vi.package_desc,
-        vi.notes,
-        vi.inventory_items?.category,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return words.every((word) => haystack.includes(word));
+      if (off) return true;
+      if (active === "active" && !vi.is_active) return false;
+      if (active === "inactive" && vi.is_active) return false;
+      if (category && vi.inventory_items?.category !== category) return false;
+      if (showLastOrdered && stale !== "any" && vi.stale !== stale) return false;
+      return true;
     });
-  }, [vendorItems, filters, term, category, active, stale]);
+  }, [vendorItems, filters, term, category, active, stale, showLastOrdered, off]);
 
   const unitFor = (vi: VendorItemWithItem) =>
     vi.inventory_items?.base_unit ?? baseUnit ?? "unit";
@@ -531,6 +543,8 @@ export function VendorItemsTable({
                 term={term}
                 onTerm={setTerm}
                 placeholder="Search item, product ID, brand, description…"
+                filtersOff={filtersOff}
+                onFiltersOff={setFiltersOff}
                 categories={categories}
                 category={category}
                 onCategory={setCategory}

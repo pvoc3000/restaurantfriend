@@ -23,6 +23,7 @@ import { NewDocument } from "./NewDocument";
 import { deleteDocuments, duplicateDocument } from "./documentWrites";
 import { openDocumentFiles } from "./openDocumentFiles";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 
 export type DocumentRow = {
   id: string;
@@ -82,6 +83,11 @@ export function DocumentsList({
   const [q, setQ] = useState("");
   // "all", NO_CATEGORY, or a category name (Mark, 2026-09-10).
   const [category, setCategory] = useState<string>("all");
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Category aside. Idle at All categories — nothing to switch off.
+  const [filtersOff, setFiltersOff] = useState(false);
+  const filtersIdle = category === "all";
+  const off = filtersOff && !filtersIdle;
   const [sort, setSort] = useState<{ key: string; dir: SortDir }>({ key: "category", dir: "asc" });
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const href = (id: string) => withFrom(`/documents/${id}`, from);
@@ -207,11 +213,10 @@ export function DocumentsList({
 
   const filtered = useMemo(
     () =>
-      // A search looks past the category (`lib/filterMenus`' `searchingValues` rule).
-      category === "all" || needle
+      category === "all" || off
         ? searched
         : searched.filter((r) => (r.category ?? NO_CATEGORY) === category),
-    [searched, category, needle]
+    [searched, category, off]
   );
 
   const allChecked = filtered.length > 0 && filtered.every((r) => checked.has(r.id));
@@ -383,17 +388,30 @@ export function DocumentsList({
           search
           icon={<SearchGlyph />}
         />
-        <div className={needle ? PAUSED : undefined}>
-          <ControlField label="Category">
-            <PickList
-              ariaLabel="Which category of documents to show"
-              variant="field"
-              value={category}
-              onPick={setCategory}
-              options={categoryOptions}
-              fit
-            />
-          </ControlField>
+        {/* The filter toggle, flush against the search box and the filter it
+            governs (`-ml-3` takes back the row's gap). */}
+        <div className="-ml-3 flex items-end">
+          <FilterToggle
+            on={!filtersOff}
+            idle={filtersIdle}
+            onToggle={() => setFiltersOff(!filtersOff)}
+          />
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Category">
+              <PickList
+                ariaLabel="Which category of documents to show"
+                variant="field"
+                value={category}
+                repick
+                onPick={(next) => {
+                  setFiltersOff(false);
+                  setCategory(next);
+                }}
+                options={categoryOptions}
+                fit
+              />
+            </ControlField>
+          </div>
         </div>
       </div>
       {failed && <p className="text-sm text-accent">{failed}</p>}
@@ -416,7 +434,7 @@ export function DocumentsList({
             />
           ) : null
         }
-        empty={<p className="text-sm text-muted">No documents{needle ? " match" : " yet"}.</p>}
+        empty={<p className="text-sm text-muted">No documents{rows.length > 0 ? " match" : " yet"}.</p>}
       />
     </div>
   );

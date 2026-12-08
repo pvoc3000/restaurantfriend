@@ -477,6 +477,15 @@ test("IDLE: nothing to switch off while every governed menu is at All", () => {
   eq(filtersIdle([{ ...KIND, alwaysApplies: true }], { kind: "made" }), true);
 });
 
+test("a resting dimension's own All token reads as idle when it declares allValue", () => {
+  const withAll = [{ ...TIER, allValue: "all" }];
+  eq(filtersIdle(withAll, { tier: "all" }), true);
+  eq(filtersIdle(withAll, { tier: "active" }), false);
+  eq(filtersIdle(withAll, {}), false);
+  // Without allValue the token is just a value: not idle.
+  eq(filtersIdle(TIERS, { tier: "all" }), false);
+});
+
 test("off rides the URL as filters=off and reads back", () => {
   const off = withFiltersOff({ kind: "made" }, true);
   eq(filterQuery(DIMS, off), "kind=made&filters=off");

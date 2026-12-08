@@ -27,6 +27,7 @@ import { usePublishRecordSet } from "@/lib/recordSet";
 import { makeComparator, type SortDir, type SortValue } from "@/lib/tableSort";
 import { NewEmployee } from "./NewEmployee";
 import { PAUSED } from "@/components/ui/FilterMenus";
+import { FilterToggle } from "@/components/ui/FilterToggle";
 
 const WIDTHS_STORAGE_KEY = "rf.employees.columnWidths.v1";
 
@@ -117,6 +118,7 @@ export function EmployeesList({
   const [status, setStatus] = useState<StatusFilter>("active");
   const [location, setLocation] = useState("");
   const [position, setPosition] = useState("");
+  const [filtersOff, setFiltersOff] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({
     key: "name",
     dir: "asc",
@@ -166,6 +168,12 @@ export function EmployeesList({
   };
   const groupLabel = GROUP_LABEL[sort.key];
 
+  /** Choosing a filter is asking for it: the filters come back on. */
+  function pick(set: () => void) {
+    set();
+    setFiltersOff(false);
+  }
+
   const counts = useMemo(() => {
     const c: Record<StatusFilter, number> = {
       active: 0,
@@ -177,23 +185,29 @@ export function EmployeesList({
     return c;
   }, [rows]);
 
-  // A search looks past the menus (`lib/filterMenus`' `searchingValues` rule):
-  // a name is the person you want, whichever shop or status they are under.
-  const searching = search.trim() !== "";
+  // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
+  // toggle sets Location, Position and Status aside — how to find a former
+  // employee by name. Idle when all three are at their widest anyway.
+  const filtersIdle = !location && !position && status === "all";
+  const off = filtersOff && !filtersIdle;
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
-      if (q) {
-        return `${r.first_name} ${r.last_name} ${r.nickname ?? ""} ${r.email ?? ""} ${r.phone ?? ""}`
+      if (
+        q &&
+        !`${r.first_name} ${r.last_name} ${r.nickname ?? ""} ${r.email ?? ""} ${r.phone ?? ""}`
           .toLowerCase()
-          .includes(q);
+          .includes(q)
+      ) {
+        return false;
       }
+      if (off) return true;
       if (status !== "all" && r.status !== status) return false;
       if (location && r.location_code !== location) return false;
       if (position && r.position !== position) return false;
       return true;
     });
-  }, [rows, search, status, location, position]);
+  }, [rows, search, status, location, position, off]);
 
   const sorted = useMemo(
     () =>
@@ -393,27 +407,38 @@ export function EmployeesList({
             search
             icon={<SearchGlyph />}
           />
-          <div className={searching ? PAUSED : undefined}>
-            <ControlField label="Location">
-              <PickList
-                value={location}
-                onPick={setLocation}
-                variant="field"
-                placeholder="All locations"
-                ariaLabel="Filter by location"
-                options={[
-                  { value: "", label: "All locations" },
-                  ...locationCodes.map((c) => ({ value: c, label: c })),
-                ]}
-                className="w-44"
-              />
-            </ControlField>
+          {/* The filter toggle, flush against the search box and Location
+              (`-ml-4` takes back the row's gap). */}
+          <div className="-ml-4 flex items-end">
+            <FilterToggle
+              on={!filtersOff}
+              idle={filtersIdle}
+              onToggle={() => setFiltersOff((v) => !v)}
+            />
+            <div className={off ? PAUSED : undefined}>
+              <ControlField label="Location">
+                <PickList
+                  value={location}
+                  repick
+                  onPick={(v) => pick(() => setLocation(v))}
+                  variant="field"
+                  placeholder="All locations"
+                  ariaLabel="Filter by location"
+                  options={[
+                    { value: "", label: "All locations" },
+                    ...locationCodes.map((c) => ({ value: c, label: c })),
+                  ]}
+                  className="w-44"
+                />
+              </ControlField>
+            </div>
           </div>
-          <div className={searching ? PAUSED : undefined}>
+          <div className={off ? PAUSED : undefined}>
             <ControlField label="Position">
               <PickList
                 value={position}
-                onPick={setPosition}
+                repick
+                onPick={(v) => pick(() => setPosition(v))}
                 variant="field"
                 placeholder="All positions"
                 ariaLabel="Filter by position"
@@ -425,11 +450,12 @@ export function EmployeesList({
               />
             </ControlField>
           </div>
-          <div className={searching ? PAUSED : undefined}>
+          <div className={off ? PAUSED : undefined}>
             <ControlField label="Status">
               <PickList
                 value={status}
-                onPick={(v) => setStatus(v as StatusFilter)}
+                repick
+                onPick={(v) => pick(() => setStatus(v as StatusFilter))}
                 variant="field"
                 ariaLabel="Filter by status"
                 options={statusTabs.map((t) => ({

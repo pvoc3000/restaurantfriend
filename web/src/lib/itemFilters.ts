@@ -5,6 +5,7 @@
 import { withFrom } from "./breadcrumbs";
 import { daysBefore } from "./today";
 import { parseRangeParams, type DateRange, type RangePreset } from "./dateRange";
+import { FILTERS_OFF_PARAM, filtersOffInParams } from "./filterMenus";
 
 export type ActiveFilter = "active" | "inactive" | "all";
 
@@ -64,6 +65,8 @@ export type ItemFilters = {
   active: ActiveFilter;
   /** Last ordered within these dates; null is any age. */
   last: DateRange | null;
+  /** The filter toggle is off: Category, Show and Last ordered set aside. */
+  filtersOff: boolean;
   sort: SortKey;
   dir: SortDir;
 };
@@ -73,6 +76,7 @@ export const DEFAULT_ITEM_FILTERS: ItemFilters = {
   category: "",
   active: "active",
   last: null,
+  filtersOff: false,
   sort: "name",
   dir: "asc",
 };
@@ -105,6 +109,7 @@ export function parseItemFilters(params: RawSearchParams): ItemFilters {
     // Half a pair is nothing (`parseRangeParams`' rule), so a hand-edited URL
     // cannot narrow the list to a window nobody chose.
     last: parseRangeParams(params.from, params.to),
+    filtersOff: filtersOffInParams(params),
     sort: (SORT_KEYS as readonly string[]).includes(sort)
       ? (sort as SortKey)
       : DEFAULT_ITEM_FILTERS.sort,
@@ -121,6 +126,7 @@ export function itemFiltersToQuery(filters: ItemFilters): string {
     params.set("from", filters.last.from);
     params.set("to", filters.last.to);
   }
+  if (filters.filtersOff) params.set(FILTERS_OFF_PARAM, "off");
   if (filters.sort !== DEFAULT_ITEM_FILTERS.sort) params.set("sort", filters.sort);
   if (filters.dir !== DEFAULT_ITEM_FILTERS.dir) params.set("dir", filters.dir);
   return params.toString();
