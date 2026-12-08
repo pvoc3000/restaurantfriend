@@ -39,7 +39,7 @@ function group(items: ActionMenuItem[]): ActionMenuItem[] {
  * act on the SHIFTS — search them, group them, add one — while these act on the
  * PERIOD". So:
  *
- *   New Timesheet · Import Timesheets · Export Timesheets · Delete Timesheets…   (the shifts)
+ *   New Timesheet · Import Timesheets… · Export Timesheets · Delete Timesheets…   (the shifts)
  *   ─────
  *   New Pay Period · Recalculate Workdays… · Sync Tips from Square · Review Pay Period…   (the period)
  *
@@ -129,7 +129,7 @@ export function TimesheetCommandMenu({
                       // and not worth an href on every menu in the app.
                       ...sheetRows,
                       {
-                        label: "Import Timesheets",
+                        label: "Import Timesheets…",
                         onSelect: () => router.push("/timesheets/import"),
                       },
                       ...exportRows,
