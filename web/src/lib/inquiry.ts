@@ -45,6 +45,8 @@ export type InquiryState =
   | "fulfillment_invalid"
   // Migration 133 — the basket. The page checks all four first
   // (`lib/inquiryOrder`), so a customer only meets these past a stale menu.
+  // The exception was 133's 10-flavor bound on a letters request, which the
+  // page never checked; 232 raised it to 100, over the whole menu.
   | "items_invalid"
   | "item_unavailable"
   | "letter_invalid"
@@ -595,6 +597,18 @@ export function inquiryStateMessage(state: InquiryState | string): {
         ok: false,
         title: "Your order is under one of our minimums",
         body: "Have a look at the notes beside your order and adjust the quantities.",
+      };
+    // 232 (2026-12-09): until now this fell to the default below, so a basket
+    // the gate refused read as "something went wrong" and the customer simply
+    // tried again. The cause was a letters request over 133's flavor bound;
+    // it can still mean a basket the page built from a stale menu.
+    case "items_invalid":
+      return {
+        ok: false,
+        title: "We couldn’t read part of your order",
+        body:
+          "Reload the page and build it again. If it still won’t go, tell us " +
+          "what you want in the box at the bottom and we’ll sort it out.",
       };
     case "letter_invalid":
       return {

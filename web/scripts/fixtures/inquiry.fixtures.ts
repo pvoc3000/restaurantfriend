@@ -206,6 +206,18 @@ test("every refusal has its own words, and none of them is a code", () => {
   }
 });
 
+test("232: every state the basket gate returns has words of its own", () => {
+  // `items_invalid` had none and fell to the default, so a refused letters
+  // order read as "That didn't go through" (SO-10287).
+  const fallback = inquiryStateMessage("something_new_in_058").title;
+  for (const s of ["items_invalid", "item_unavailable", "letter_invalid", "minimum_not_met"]) {
+    const m = inquiryStateMessage(s);
+    no(m.ok, s);
+    ok(m.title !== fallback, `${s} is not the default`);
+    no(m.title.includes("_"), `${s} does not leak its own name`);
+  }
+});
+
 test("an unrecognised state still says something useful", () => {
   // A state added to the SQL and not to this file must not render blank.
   const m = inquiryStateMessage("something_new_in_058");

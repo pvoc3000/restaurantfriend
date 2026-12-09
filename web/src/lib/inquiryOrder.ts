@@ -182,6 +182,10 @@ export type LetterRequest = {
   sets: number;
 };
 
+/** `create_inquiry` refuses more messages than this as `items_invalid` (133),
+ *  so the page stops offering another at the bound. */
+export const MAX_LETTER_REQUESTS = 10;
+
 export function newLetterRequest(key: string): LetterRequest {
   return { key, message: "", flavors: [], assign: [], sets: 1 };
 }

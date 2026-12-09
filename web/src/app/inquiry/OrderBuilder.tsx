@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import {
   alignAssign,
   newLetterRequest,
+  MAX_LETTER_REQUESTS,
   unassignedLetters,
   money,
   splitMessage,
@@ -354,13 +355,15 @@ function LettersPanel({
           onRemove={() => onChange(requests.filter((r) => r.key !== req.key))}
         />
       ))}
-      <button
-        type="button"
-        onClick={() => onChange([...requests, newLetterRequest(nextKey())])}
-        className="h-12 w-full border border-ink text-[14px] font-semibold uppercase tracking-[0.06em] transition-colors hover:bg-neutral-100"
-      >
-        {requests.length === 0 ? "Add a message" : "Add another message"}
-      </button>
+      {requests.length < MAX_LETTER_REQUESTS && (
+        <button
+          type="button"
+          onClick={() => onChange([...requests, newLetterRequest(nextKey())])}
+          className="h-12 w-full border border-ink text-[14px] font-semibold uppercase tracking-[0.06em] transition-colors hover:bg-neutral-100"
+        >
+          {requests.length === 0 ? "Add a message" : "Add another message"}
+        </button>
+      )}
     </div>
   );
 }

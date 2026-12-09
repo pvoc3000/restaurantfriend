@@ -6774,3 +6774,30 @@ check, since Mark's go-ahead had been for 228.
   every one carrying a "Duplicated from"/"Created from" line — got their
   `created_at` as an org-timezone date. The log trigger does not watch
   `date_initiated`, so no History lines; `updated_at` moved. None left blank.
+
+### 2026-12-09 — a letters request may use up to 100 flavors (migration 232, APPLIED 2026-12-09)
+
+- **The failure.** Two customers (Ashley, SO-10287, 2026-12-03/04; Yuri,
+  SO-10298, 2026-12-08) were told "That didn't go through" by /inquiry; staff
+  entered both orders by hand. `submit-inquiry` answers every refusal with
+  HTTP 200, so nothing showed as an error. `items_invalid` was the one state
+  `create_inquiry` returns that `inquiryStateMessage` had no words for, so it
+  fell to the default.
+- **The cause.** 133 bounded a letters request at 1–10 flavors. The page's
+  flavor picker has no bound, and the per-letter flow invites one flavor per
+  letter. Ashley's order is 13 letters in 13 flavors. **Yuri's is not proven:**
+  the order staff entered has 10 flavors, which 10 allowed, and the edge logs
+  for 12-08 are gone. Yuri may have ticked more than were kept; whatever it was,
+  it now gets words rather than the default.
+- **232** is 206's function with that one line at 100, the same as `lines`.
+  Drafted by another session as "231", which collided with
+  `231_copy_is_initiated_today`; that session also APPLIED it (live md5
+  `82835063…` = the file's function text). Checked here: the diff against 206
+  is the one line, and a live call with all 33 letter flavors on the menu
+  passed the bound and every flavor check, stopping at the letter minimum
+  (set up that way so nothing was written).
+- **The page** words `items_invalid` ("We couldn't read part of your order …
+  reload … or tell us in the box at the bottom"), and stops offering "Add
+  another message" at 10 (`MAX_LETTER_REQUESTS`), the gate's other bound the
+  page never checked. The one left: 200 characters per message, unguarded,
+  which would also come back as `items_invalid`.
