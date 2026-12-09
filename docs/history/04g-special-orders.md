@@ -6758,3 +6758,16 @@ check, since Mark's go-ahead had been for 228.
   The list re-runs the page when the term or the off flag changes
   (`useSearchLoadsAllDates`, keyed on both). Full story in
   `docs/history/04-order-guide-and-pos.md`, 2026-12-07/08.
+
+### 2026-12-08 — a duplicate is initiated today (migration 231, WRITTEN, not applied)
+
+- Mark: "when duplicating a special order, the 'order initiated' date should
+  be set to the current date. I don't think it is." It was not: 114's
+  `copy_special_order` drops `date_initiated` with the stage dates, so every
+  copy arrived blank, where the new-order path stamps today (2026-08-19).
+- 231 is 114's function with one line: `date_initiated` is REPLACED with
+  `org_today(p_org_id)` (124), for every kind, as `createSpecialOrder` does.
+  The live function was checked to be 114's before writing (it carries
+  `external_ref`).
+- 10 app-made orders created since 2026-09-21 have a blank initiated date
+  (probed 2026-12-08), most likely duplicates. Not backfilled; ask first.
