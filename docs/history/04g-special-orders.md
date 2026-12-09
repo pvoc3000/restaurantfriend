@@ -6759,7 +6759,7 @@ check, since Mark's go-ahead had been for 228.
   (`useSearchLoadsAllDates`, keyed on both). Full story in
   `docs/history/04-order-guide-and-pos.md`, 2026-12-07/08.
 
-### 2026-12-08 — a duplicate is initiated today (migration 231, WRITTEN, not applied)
+### 2026-12-08 — a duplicate is initiated today (migration 231, APPLIED 2026-12-08)
 
 - Mark: "when duplicating a special order, the 'order initiated' date should
   be set to the current date. I don't think it is." It was not: 114's
