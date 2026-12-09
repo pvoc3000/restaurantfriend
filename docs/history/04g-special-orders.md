@@ -6769,5 +6769,8 @@ check, since Mark's go-ahead had been for 228.
   `org_today(p_org_id)` (124), for every kind, as `createSpecialOrder` does.
   The live function was checked to be 114's before writing (it carries
   `external_ref`).
-- 10 app-made orders created since 2026-09-21 have a blank initiated date
-  (probed 2026-12-08), most likely duplicates. Not backfilled; ask first.
+- BACKFILLED 2026-12-08 (Mark: "Yes, backfill them"): the 11 copies made
+  since 114 with a blank date — 10 duplicated orders and template SO-10061,
+  every one carrying a "Duplicated from"/"Created from" line — got their
+  `created_at` as an org-timezone date. The log trigger does not watch
+  `date_initiated`, so no History lines; `updated_at` moved. None left blank.
