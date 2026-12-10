@@ -2659,3 +2659,12 @@ letters after the label the text 'OUT OF DATE' next to them."
   Print the whole night link.
 - **Pre-233 nights never read stale**: the 5:04 PM Dec 9 print left no guide
   stamp, which is why SO-10308 on DF02's Dec 10 showed the grey line.
+- **Checked in a browser 2026-12-10, without pressing Print.** With Mark's OK,
+  DF02's Dec 10 plan and SO-10261 schedules were given the guide stamp of
+  Karina's 5:04 PM Dec 9 Print All Documents (`guides_printed_at/_by` copied
+  from their `printed_at/_by`; the only hand-written guide stamps). SO-10308's
+  Print… then read: yellow "DF02's tray guides for Thu Dec 10 are out of date
+  — printed Dec 9, 5:04 PM by Karina, before SO-10308 · test order was added",
+  Special orders (SO-10308) and Premade ticked, the three guides unticked with
+  OUT OF DATE in red. SO-10305 is not named: its lines were written before the
+  233 trigger existed, so it has no `lines_changed_at`.
