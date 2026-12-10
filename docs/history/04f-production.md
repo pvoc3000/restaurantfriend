@@ -2626,5 +2626,15 @@ the pull-in of a night's special-order schedules behind its plan schedule.
   delete bumps it; a schedule delete cascades cleanly; Karina (supervisor)
   stamps both lists with one `now()`; staff is refused; anon can execute
   neither function. Typecheck, lint and fixtures pass.
+- **Checked in a browser 2026-12-10 (Mark signed in), without pressing
+  Print.** SO-10305's record → Print…: Special orders (SO-10305) and Premade
+  only, under "Tray guides print with all 3 of DF02's schedules for Thu Dec 10.
+  Not selected: the DF02 plan schedule and SO-10261 · Cafe Knotted SO (M-Th)."
+  Print the whole night → both orders and all three guides. The plan
+  schedule's record → Premade only, naming the two orders as not selected.
+  /schedules with DF02's three Dec 10 rows checked → "Print…" in the bar, the
+  full dialog. No schedule stamp moved. The yellow stale warning is NOT yet
+  seen on real data: no night has a guide stamp until one prints under 233;
+  `printNights.fixtures.ts` covers its logic.
 - **Not covered:** the warning lives in the print dialog only; the Tomorrow
   page and /schedules rows do not mark a stale night until you open Print.
