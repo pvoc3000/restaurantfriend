@@ -2578,3 +2578,52 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
 - **The same UTC slip on two Generated lines**, the schedule record's and the
   batch log record's: `generated_at.slice(0, 10)` read SO-10305's 7:51 PM
   schedule as generated Dec 10. Both now use `dateInTimeZone`, as Printed did.
+
+### 2026-12-10 — a print prints what is selected; tray guides only for a whole night (migration 233, WRITTEN, not applied)
+
+Mark, after the SO-10305 fix above: "selecting one production schedule from the
+/schedules screen should only print that one production schedule … ONLY WHEN
+ALL PRODUCTION SCHEDULES FOR A DAY ARE INCLUDED DO THE BAKER, FRYER, and
+DECORATOR TRAY GUIDES MAKE ANY SENSE." And on late orders: "the app should be
+able to know this and recommend to the user they need to also reprint the
+production packet." This supersedes the entry above's mechanism (merging the
+scheduled orders into whatever the caller passed) and **retires decision 11**,
+the pull-in of a night's special-order schedules behind its plan schedule.
+
+- **The rule (`lib/printNights`, fixtures in `printNights.fixtures.ts`).** A
+  night is (date, kitchen). The dialog reads every schedule of the nights a
+  selection touches FROM THE DATABASE, never the filtered rows, and calls a
+  night complete when all of them are selected.
+  - Premade sheets: the selected schedules only.
+  - Kitchen order sheets: each selected special-order schedule's own order,
+    plus, for a complete night, every ready order its kitchen makes that day
+    (`ordersForNights`, as before). Ticked by default.
+  - Baker, fryer and decorator guides: offered only for complete nights, and
+    the PDF's kitchens are filtered to them. Hidden otherwise.
+  - A partial night says why there are no guides ("Not selected: …") with a
+    Print the whole night link, because a /schedules filter can hide a
+    schedule.
+- **Stamps.** A schedule's `printed_at` when its premade sheet prints or it
+  is summed into a printed guide. An order's `order_printed_at` ONLY when its
+  kitchen sheet prints. This reverses 2026-11-27's "the schedule print stamps
+  the order" (Mark agreed); `unschedule_special_order` still refuses on the
+  schedule's own `printed_at` (068), so printed paper still guards.
+- **Stale guides (233).** `guides_printed_at/_by` on every schedule of a night
+  whose guides print, in one call (`mark_schedules_printed`, one `now()`), and
+  `lines_changed_at`, bumped by a trigger on the schedule lines whenever a
+  field a guide reads changes (not counting, costing or notes). A night is
+  stale when a schedule changed after the night's latest guide stamp: a late
+  order, Regenerate, Add Item, a par edit. The dialog shows it in yellow for
+  any night it will not reprint, with Print the Whole Night… for a partial
+  one. Existing schedules start NULL, so no old night warns.
+- **Labels.** The /schedules selection bar's row is "Print…" (was "Print
+  Production Packet…"); the component's default label is "Print…" and the
+  Tomorrow page passes "Print All Documents" for its whole-night button.
+- `/schedules` no longer fetches the window's ready orders; the dialog reads
+  them when it opens.
+- **Not yet done:** 233 is written, not applied, and the app code needs it
+  (the dialog reads the new columns). The dry run was refused by the session's
+  safety check pending Mark's OK. Not checked in a browser for that reason.
+  Typecheck, lint and fixtures pass.
+- **Not covered:** the warning lives in the print dialog only; the Tomorrow
+  page and /schedules rows do not mark a stale night until you open Print.

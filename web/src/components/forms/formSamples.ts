@@ -534,7 +534,6 @@ export function samplePacket(): PacketData {
   return {
     printedOn: "2026-09-25",
     schedules: [schedule, df02],
-    companions: [],
     kitchens: [
       {
         key: "2026-09-26|DF01",

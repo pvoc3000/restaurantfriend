@@ -6,12 +6,15 @@ import { createClient } from "@/lib/supabase/client";
 import { BUTTON_CLASS, PRIMARY_BUTTON_CLASS } from "@/components/ui/buttons";
 import { openWindowNow, showBlob } from "@/lib/poProcessing";
 import type { ActionMenuItem } from "@/components/ui/ActionMenu";
+import { fetchPacketData, premadeSheetTitle, stampPrinted } from "@/lib/productionPacket";
 import {
-  companionScheduleIds,
-  fetchPacketData,
-  premadeSheetTitle,
-  stampPrinted,
-} from "@/lib/productionPacket";
+  printStamps,
+  scheduleName,
+  selectionNights,
+  type Night,
+  type NightSchedule,
+} from "@/lib/printNights";
+import { ordersForNights } from "@/lib/specialOrderSchedule";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Dialog, DIALOG_CANCEL_CLASS, DIALOG_COMMIT_CLASS } from "@/components/ui/Dialog";
 import { PACKET_PARTS, type PacketPart } from "@/components/production/pdf/ProductionPacketPdfs";
@@ -19,11 +22,26 @@ import { DOCUMENT_LABEL, fetchOrderDocData } from "@/lib/specialOrderDocs";
 import { logOrderEvents } from "@/lib/specialOrderWrites";
 
 /**
- * Print the night's packet — production brief decision 7.
+ * Print a selection of production schedules — and, with them, the kitchen
+ * order sheets and the tray guides where those make sense.
  *
- * FMP had seven buttons and a "generate all logs". This is ONE act producing
- * one file, because a packet is one print job rather than seven downloads, with
- * a checklist for the nights you only want the baker guide.
+ * WHAT IS SELECTED IS WHAT PRINTS (Mark, 2026-12-10). Until then a plan
+ * schedule pulled its night's special-order schedules in behind it (decision
+ * 11), so one schedule and all of them printed the same packet, and printing
+ * a special order's schedule alone never offered its kitchen order. On Dec 9
+ * SO-10305's schedule was printed at DF02 without its kitchen sheet, and the
+ * order was stamped printed anyway. Now:
+ *
+ *   * The PREMADE sheet prints for each selected schedule, and only those.
+ *   * A special-order schedule offers its order's KITCHEN SHEET, ticked; the
+ *     order is stamped printed only when that sheet prints.
+ *   * The BAKER, FRYER and DECORATOR guides are offered only for a COMPLETE
+ *     night — every schedule a kitchen makes on a date — because they sum the
+ *     whole night and anything less is a guide short by somebody's order. A
+ *     complete night also offers every ready order's kitchen sheet, scheduled
+ *     or not, as Print All Documents always did.
+ *   * A night whose guides already printed and have since gone out of date
+ *     (migration 233) says so, and offers to print the whole night.
  *
  * Two mechanics, both inherited and both load-bearing:
  *   * the renderer is imported DYNAMICALLY at click — `@react-pdf/renderer` is
@@ -33,6 +51,9 @@ import { logOrderEvents } from "@/lib/specialOrderWrites";
  */
 
 const REMEMBERED = "rf.packet.parts";
+
+/** The parts that only make sense for a complete night. */
+const GUIDE_PARTS = new Set<PacketPart>(["baker", "fryer", "decorator"]);
 
 /**
  * SPECIAL ORDERS ARE TICKED EVEN FOR SOMEBODY WHO HAS PRINTED BEFORE.
@@ -72,48 +93,154 @@ function mergeOrders(given: PacketOrder[], more: PacketOrder[]): PacketOrder[] {
 }
 
 /**
- * The orders whose OWN production schedule is among `scheduleIds`, through
- * `special_orders.production_schedule_id` — the one link between the two.
- *
- * `ordersForPacket`'s rule applies (`kind` and `status` both 'order'): a
- * schedule can exist for an order that has since gone back to a quote, and its
- * kitchen sheet prints no status, so it would read as an order to make.
- */
-async function scheduledOrders(
-  supabase: ReturnType<typeof createClient>,
-  scheduleIds: string[]
-): Promise<PacketOrder[]> {
-  if (scheduleIds.length === 0) return [];
-  const { data } = await supabase
-    .from("special_orders")
-    .select("id, number, title")
-    .in("production_schedule_id", scheduleIds)
-    .eq("kind", "order")
-    .eq("status", "order")
-    .order("number");
-  return (data ?? []).map((o) => ({
-    id: o.id as string,
-    number: (o.number as string | null) ?? null,
-    title: (o.title as string | null) ?? null,
-  }));
-}
-
-/**
  * `2026-11-28` → `Sat Nov 28`, the wording `schedule_special_order`'s own
- * History line uses (`to_char(p_date, 'FMDy FMMon FMDD')`), so the two entries
- * an order's night writes read alike. UTC throughout: a wall-clock date, not
- * an instant.
+ * History line uses (`to_char(p_date, 'FMDy FMMon FMDD')`). UTC throughout: a
+ * wall-clock date, not an instant.
  */
 function shortDay(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString("en-US", {
-    timeZone: "UTC",
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  }).replace(",", "");
+  return date
+    .toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" })
+    .replace(",", "");
+}
+
+/** An instant as the org reads it: "Dec 9, 5:04 PM". */
+function whenPrinted(iso: string, timeZone: string | undefined): string {
+  return new Date(iso)
+    .toLocaleString("en-US", {
+      timeZone,
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    })
+    .replace(" at ", ", ");
+}
+
+/** "A", "A and B", "A, B and C". */
+function listed(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+type Loaded = {
+  nights: Night[];
+  orders: PacketOrder[];
+  timeZone: string | undefined;
+};
+
+/**
+ * Everything the dialog needs about a selection, read when it opens — so an
+ * order scheduled a minute ago, or a schedule a filter is hiding, is counted.
+ */
+async function loadSelection(
+  supabase: ReturnType<typeof createClient>,
+  scheduleIds: string[]
+): Promise<Loaded> {
+  const [{ data: org }, { data: seed }] = await Promise.all([
+    supabase.from("orgs").select("settings").maybeSingle(),
+    scheduleIds.length
+      ? supabase.from("production_schedules").select("schedule_date, kitchen_location_id").in("id", scheduleIds)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+  ]);
+  const timeZone =
+    ((org?.settings as { timezone?: string } | null)?.timezone as string | undefined) ?? undefined;
+
+  const dates = [...new Set((seed ?? []).map((s) => s.schedule_date as string))];
+  const kitchens = [...new Set((seed ?? []).map((s) => s.kitchen_location_id as string))];
+  if (dates.length === 0) return { nights: [], orders: [], timeZone };
+
+  // EVERY schedule of the touched nights, from the database — never the rows a
+  // filtered list shows. PostgREST has no two-column IN, so this reads the
+  // union of dates × kitchens and `selectionNights` keeps the touched pairs.
+  const [{ data: rows, error }, { data: locs }, { data: members }, { data: readyOrders }] =
+    await Promise.all([
+      supabase
+        .from("production_schedules")
+        .select(
+          `id, schedule_date, kitchen_location_id, location_id, source, title,
+           guides_printed_at, guides_printed_by, lines_changed_at`
+        )
+        .in("schedule_date", dates)
+        .in("kitchen_location_id", kitchens),
+      supabase.from("locations").select("id, code"),
+      supabase.from("org_members").select("user_id, display_name"),
+      // Ready orders on those dates — a complete night offers every one its
+      // kitchen makes (`ordersForPacket`'s rule), scheduled or not.
+      supabase
+        .from("special_orders")
+        .select("id, number, title, status, kind, event_date, kitchen_location_id, location_id, production_schedule_id")
+        .eq("kind", "order")
+        .eq("status", "order")
+        .in("event_date", dates)
+        .order("number"),
+    ]);
+  if (error) throw new Error(error.message);
+
+  const code = new Map((locs ?? []).map((l) => [l.id as string, l.code as string]));
+  const name = new Map((members ?? []).map((m) => [m.user_id as string, (m.display_name ?? null) as string | null]));
+  const all: NightSchedule[] = (rows ?? []).map((r) => ({
+    id: r.id as string,
+    date: r.schedule_date as string,
+    kitchenId: r.kitchen_location_id as string,
+    kitchenCode: code.get(r.kitchen_location_id as string) ?? "—",
+    source: (r.source ?? "plan") as string,
+    title: (r.title ?? null) as string | null,
+    sellsCode: code.get(r.location_id as string) ?? "—",
+    guidesPrintedAt: (r.guides_printed_at ?? null) as string | null,
+    guidesPrintedBy: r.guides_printed_by ? name.get(r.guides_printed_by as string) ?? null : null,
+    linesChangedAt: (r.lines_changed_at ?? null) as string | null,
+  }));
+  const nights = selectionNights(all, scheduleIds);
+
+  const ready = (readyOrders ?? []).map((o) => ({
+    id: o.id as string,
+    number: (o.number ?? null) as string | null,
+    title: (o.title ?? null) as string | null,
+    status: (o.status ?? null) as string | null,
+    kind: (o.kind ?? null) as string | null,
+    event_date: (o.event_date ?? null) as string | null,
+    kitchen_location_id: (o.kitchen_location_id ?? null) as string | null,
+    location_id: (o.location_id ?? null) as string | null,
+    production_schedule_id: (o.production_schedule_id ?? null) as string | null,
+  }));
+  const forComplete = ordersForNights(
+    ready,
+    nights.filter((n) => n.complete).map((n) => ({ date: n.date, kitchenId: n.kitchenId }))
+  );
+
+  // AND THE SELECTED SPECIAL-ORDER SCHEDULES' OWN ORDERS, whatever night they
+  // sit in — through `production_schedule_id`, the one link between the two.
+  // Asked separately because a schedule's date need not be its order's event
+  // date; same readiness rule, since a kitchen sheet prints no status.
+  const chosen = new Set(scheduleIds);
+  const soIds = nights.flatMap((n) => n.schedules).filter((s) => chosen.has(s.id) && s.source === "special_order").map((s) => s.id);
+  let own: PacketOrder[] = [];
+  if (soIds.length) {
+    const { data } = await supabase
+      .from("special_orders")
+      .select("id, number, title")
+      .in("production_schedule_id", soIds)
+      .eq("kind", "order")
+      .eq("status", "order")
+      .order("number");
+    own = (data ?? []).map((o) => ({
+      id: o.id as string,
+      number: (o.number ?? null) as string | null,
+      title: (o.title ?? null) as string | null,
+    }));
+  }
+
+  return {
+    nights,
+    orders: mergeOrders(
+      forComplete.map((o) => ({ id: o.id, number: o.number, title: o.title })),
+      own
+    ),
+    timeZone,
+  };
 }
 
 export function PrintPacket({
@@ -121,41 +248,23 @@ export function PrintPacket({
   specialOrders,
   printedOn,
   stampable,
-  label = "Print All Documents",
+  label = "Print…",
   children,
   onPrinted,
   primary = false,
 }: {
   scheduleIds: string[];
   /**
-   * The night's SPECIAL ORDERS — the kitchen order sheets. Each carries its
-   * number and title so the dialog can NAME what it is about to print (Mark,
-   * 2026-10-04); the caller hands over only orders ready for the kitchen
-   * (`ordersForPacket`).
+   * Kitchen sheets the CALLER knows the print should offer, beyond what the
+   * selection implies — the Tomorrow page's Print All Documents passes its
+   * night's ready orders, so a night with orders and no schedule yet can
+   * still print them. Passing it at all (even `[]`) also says this print is
+   * about the night's orders, so the Special orders row shows and says
+   * "Nothing to print" rather than going quiet (Mark, 2026-09-01).
    *
-   * From the CALLER, never derived from `scheduleIds` ALONE, and the reason is
-   * a measurement rather than a preference: a special order reaches
-   * `production_schedules` only if somebody scheduled it, and of the 33 orders
-   * printed since 2026-08-01 exactly 2 had been. Deriving them would put two
-   * sheets in the packet, leave thirty-one out, and call the result "all
-   * documents". `ProductionPacketPdf.orders` carries the same note. The
-   * scheduled ones are ADDED to this list (`scheduledOrders`, 2026-12-10), so a
-   * caller never has to remember them.
-   *
-   * UNDEFINED AND EMPTY ARE DIFFERENT ANSWERS, and the distinction is the whole
-   * reason this is not defaulted.
-   *
-   * `undefined` means this caller is printing schedules, not a night's orders
-   * — the Tomorrow page's per-row Print, a schedule's record — so the part is
-   * offered only if one of those schedules is a special order's.
-   *
-   * `[]` means somebody LOOKED and tomorrow has none. That is worth saying
-   * (Mark, 2026-09-01: "even if there aren't any special orders to print, let's
-   * show the option but say 'None' after it so it's clear the app isn't
-   * forgetting something"), and it is what lets the page itself stop listing
-   * them: with the row always present, this dialog is the one place that
-   * speaks about special orders, and silence there would be the absence that
-   * looks like completeness all over again.
+   * Everything else is read by the dialog itself (`loadSelection`): the
+   * selected special-order schedules' own orders, and every ready order of a
+   * complete night.
    */
   specialOrders?: PacketOrder[];
   /**
@@ -168,13 +277,9 @@ export function PrintPacket({
    */
   printedOn: string;
   /**
-   * Supervisor and up — migration 044's `mark_schedule_printed`.
-   *
-   * It was purchaser+ until phase 5, which was the wrong line: printing the
-   * packet is part of the same closing routine as counting the case, and the
-   * person doing one is doing the other. Below it the PDF still renders and the
-   * schedules simply aren't stamped, which is what the note at the foot of the
-   * dialog says.
+   * Supervisor and up — migration 044's role line, now 233's
+   * `mark_schedules_printed`. Below it the PDF still renders and nothing is
+   * stamped, which is what the note at the foot of the dialog says.
    */
   stampable: boolean;
   label?: string;
@@ -193,52 +298,50 @@ export function PrintPacket({
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState<string | null>(null);
-  // How many special-order schedules will come along with the selection
-  // (decision 11). Asked when the dialog OPENS rather than held in a prop, so
-  // an order scheduled a minute ago is already counted.
-  const [companions, setCompanions] = useState(0);
-  // The orders whose OWN production schedule is in this packet — see
-  // `scheduledOrders`. Null while the dialog is still asking, and Print waits
-  // for the answer: a click in that moment would print the schedule sheet
-  // without its kitchen order, which is the failure this exists to end.
-  const [linked, setLinked] = useState<PacketOrder[] | null>(null);
+  // The selection the dialog is printing. Starts as the caller's; "Print the
+  // whole night" widens it to every schedule of a night.
+  const [ids, setIds] = useState<string[]>(scheduleIds);
+  // Null while the dialog is still asking, and Print waits for the answer: a
+  // click in that moment could print a schedule without its kitchen order.
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [parts, setParts] = useState<PacketPart[]>([]);
 
-  // THE KITCHEN ORDER SHEETS THIS PACKET PRINTS: the caller's list, and every
-  // order whose own production schedule is in the packet (2026-12-10).
-  //
-  // SO-10305 was paid at 5:38 PM on Dec 9, after DF02's 5:04 packet. Karina
-  // scheduled it at 7:51 and printed its new schedule row — the one unprinted
-  // thing on the page — and got the schedule sheet alone: the per-row Print and
-  // a schedule record's Print… passed no `specialOrders`, so the kitchen order
-  // was not even offered. The 2026-11-27 stamp then marked the order printed,
-  // so nothing anywhere said the sheet was missing. A special-order schedule
-  // and its kitchen order are one order's paper; printing one now offers the
-  // other, ticked, from every route.
-  const allOrders = mergeOrders(specialOrders ?? [], linked ?? []);
+  const nights = loaded?.nights ?? [];
+  const completeNights = nights.filter((n) => n.complete);
+  const allOrders = mergeOrders(specialOrders ?? [], loaded?.orders ?? []);
   const orderIds = allOrders.map((o) => o.id);
-  // The row appears whenever the caller deals in special orders AT ALL —
-  // including when the answer is none — or the packet holds one.
-  const offersSpecial = specialOrders !== undefined || allOrders.length > 0;
-  const offered = PACKET_PARTS.filter((p) => p.key !== "special" || offersSpecial);
-  const [parts, setParts] = useState<PacketPart[]>(() => offered.map((p) => p.key));
+
+  function offeredFor(l: Loaded | null, selection: string[]): PacketPart[] {
+    const orders = mergeOrders(specialOrders ?? [], l?.orders ?? []);
+    const complete = (l?.nights ?? []).some((n) => n.complete);
+    return PACKET_PARTS.map((p) => p.key).filter((key) => {
+      if (key === "special") return specialOrders !== undefined || complete || orders.length > 0;
+      if (key === "premade") return selection.length > 0;
+      return GUIDE_PARTS.has(key) ? complete : true;
+    });
+  }
+  const offered = loaded ? offeredFor(loaded, ids) : [];
+
+  function load(selection: string[]) {
+    setIds(selection);
+    setLoaded(null);
+    setFailed(null);
+    loadSelection(supabase, selection)
+      .then((l) => {
+        setLoaded(l);
+        setParts(initialParts(offeredFor(l, selection)));
+      })
+      .catch((e: Error) => setFailed(e.message ?? "The schedules could not be read."));
+  }
 
   function openDialog() {
-    setFailed(null);
-    setParts(initialParts(offered.map((p) => p.key)));
-    setCompanions(0);
-    setLinked(null);
     setOpen(true);
-    void companionScheduleIds(supabase, scheduleIds).then(async (ids) => {
-      setCompanions(ids.length);
-      const found = await scheduledOrders(supabase, [...scheduleIds, ...ids]);
-      setLinked(found);
-      // TICKED when it arrives. `special` is not a saveable part, so it starts
-      // ticked whenever it is offered at open; this is the same default for a
-      // row that could only be offered once the answer came back.
-      if (specialOrders === undefined && found.length > 0) {
-        setParts((prev) => (prev.includes("special") ? prev : [...prev, "special"]));
-      }
-    });
+    load(scheduleIds);
+  }
+
+  /** Widen the selection to every schedule of one night. */
+  function wholeNight(night: Night) {
+    load([...new Set([...ids, ...night.schedules.map((s) => s.id)])]);
   }
 
   function toggle(key: PacketPart) {
@@ -246,42 +349,33 @@ export function PrintPacket({
   }
 
   /**
-   * Stamp `order_printed_at` on the orders matching `column in ids`.
+   * Stamp `order_printed_at` on these orders, where it is still empty.
    *
-   * `printedOn` is the day the ACT happened — every other stage date in this
-   * module records that, never the day the thing is FOR. Falls back to the
-   * packet's own date for a caller supplying none.
+   * ONLY FOR A KITCHEN SHEET THAT PRINTED (Mark, 2026-12-10). From 2026-11-27
+   * an order's production schedule printing stamped it too, which is how
+   * SO-10305 read printed with no kitchen sheet in the kitchen. The schedule
+   * has its own stamp; this one now means the sheet.
    *
    * THE "ONLY WHERE EMPTY" TEST IS POSTGRES', not a filter over what the page
-   * happened to be holding. The screen's copy of `order_printed_at` is as old
-   * as its last render, so a sheet printed from the row above a minute ago
-   * would be re-stamped from a stale null — moving a date the record had
-   * already, correctly, claimed. It is also the rule the per-order button has
-   * always followed: a second copy next week is not a second print.
-   *
-   * EACH ORDER IT STAMPS GETS A HISTORY LINE, and only those: the rows the
-   * update returns are exactly the orders that moved, so the entry and the
-   * date agree one for one. `describe` words it from the order's schedule.
+   * happened to be holding — a sheet printed from the row above a minute ago
+   * must not be re-stamped from a stale null. A second copy next week is not a
+   * second print. `printedOn` is the day the act happened. Each order it stamps
+   * gets a History line, and only those.
    */
-  async function stampOrdersPrinted(
-    column: "id" | "production_schedule_id",
-    ids: string[],
-    day: string,
-    describe: (scheduleId: string | null) => string
-  ): Promise<string | null> {
+  async function stampOrdersPrinted(orders: string[], day: string): Promise<string | null> {
     const { data, error } = await supabase
       .from("special_orders")
       .update({ order_printed_at: day })
-      .in(column, ids)
+      .in("id", orders)
       .is("order_printed_at", null)
-      .select("id, org_id, production_schedule_id");
+      .select("id, org_id");
     if (error) return error.message;
     await logOrderEvents(
       supabase,
       (data ?? []).map((o) => ({
         org_id: o.org_id as string,
         order_id: o.id as string,
-        message: describe((o.production_schedule_id ?? null) as string | null),
+        message: `${DOCUMENT_LABEL.order} printed`,
       }))
     );
     return null;
@@ -298,123 +392,61 @@ export function PrintPacket({
     const win = openWindowNow();
     start(async () => {
       try {
-        // The orders are fetched only when their part is ticked — an unticked
-        // checklist row should not cost a query over `special_order_items`.
         const wantOrders = parts.includes("special") && orderIds.length > 0;
+        const wantGuides = parts.some((p) => GUIDE_PARTS.has(p));
 
         const [{ pdf }, docs, fetched, orderDocs] = await Promise.all([
           import("@react-pdf/renderer"),
           import("./pdf/ProductionPacketPdfs"),
-          fetchPacketData(supabase, scheduleIds),
+          fetchPacketData(supabase, ids),
           wantOrders ? fetchOrderDocData(supabase, orderIds) : null,
         ]);
 
-        // THE ORG'S DAY, NEVER THE PACKET'S OWN. `fetchPacketData` derives
-        // `printedOn` from `new Date().toISOString()`, which is UTC — so after
-        // 4pm Pacific it dates the packet to tomorrow, and the stamps with it.
-        const packet = { ...fetched, printedOn };
+        // THE ORG'S DAY, NEVER THE PACKET'S OWN, which is UTC and dates
+        // anything after 4pm Pacific to tomorrow. And THE GUIDES FOR COMPLETE
+        // NIGHTS ONLY: a kitchen in `fetched.kitchens` is whatever was
+        // selected, so a partial night's would be a guide short by the
+        // schedules left out.
+        const complete = new Set(completeNights.map((n) => `${n.date}|${n.kitchenCode}`));
+        const packet = {
+          ...fetched,
+          printedOn,
+          kitchens: fetched.kitchens.filter((k) => complete.has(k.key)),
+        };
 
         const blob = await pdf(
-          <docs.ProductionPacketPdf
-            packet={packet}
-            parts={parts}
-            orders={orderDocs?.orders ?? []}
-          />
+          <docs.ProductionPacketPdf packet={packet} parts={parts} orders={orderDocs?.orders ?? []} />
         ).toBlob();
 
-        // NAMED FROM WHAT WAS SELECTED, never from the expanded set: one
-        // chosen night that pulled a wedding in with it is still one night, and
-        // "Production packet ….pdf" would be a worse name for it.
-        const chosen = packet.schedules.filter((s) => scheduleIds.includes(s.id));
-        const first = chosen[0];
-        // A SPECIAL ORDER'S FILE IS NAMED AFTER THE ORDER, for the reason its
-        // page is titled after it: "2026-08-29 DF01 packet.pdf" tells you
-        // nothing about which of the night's four documents you just saved.
-        // `premadeHeading` so the file and the page cannot disagree about the
-        // name of one document; the slashes in an order title would make a
-        // path, so they become dashes.
-        const name =
-          chosen.length === 1 && first
-            ? first.source === "special_order" && first.title
-              ? `${first.date} ${premadeSheetTitle(first).heading.replace(/[/\\]/g, "-")}.pdf`
-              : `${first.date} ${first.sellsCode} packet.pdf`
-            : `Production packet ${packet.printedOn}.pdf`;
+        // A SPECIAL ORDER'S FILE IS NAMED AFTER THE ORDER: "2026-08-29 DF01
+        // packet.pdf" tells you nothing about which of the night's documents
+        // you just saved. `premadeHeading` so the file and the page cannot
+        // disagree; the slashes in an order title would make a path.
+        const only = packet.schedules.length === 1 ? packet.schedules[0] : null;
+        const name = only
+          ? only.source === "special_order" && only.title
+            ? `${only.date} ${premadeSheetTitle(only).heading.replace(/[/\\]/g, "-")}.pdf`
+            : `${only.date} ${only.sellsCode} packet.pdf`
+          : `Production packet ${packet.printedOn}.pdf`;
         showBlob(win, blob, name);
 
         // Stamped only after the document exists. A print stamp on a render
         // that threw would tell the list a kitchen has paper it does not have.
-        //
-        // The author comes from `auth.uid()` inside the function now, rather
-        // than from a `getUser()` round trip out here — the server already
-        // knows who is asking, and the client's answer was only ever a copy.
         if (stampable) {
-          // THE EXPANDED SET, not the selection. A special-order schedule that
-          // came along and was printed but never stamped would slip past
-          // `unschedule_special_order`'s printed guard — and the kitchen would
-          // still be holding the paper.
           const stampError = await stampPrinted(
             supabase,
-            packet.schedules.map((s) => s.id)
+            printStamps(ids, nights, { premade: parts.includes("premade"), guides: wantGuides })
           );
           if (stampError) setFailed(stampError);
         }
 
-        // THE ORDERS GET THEIR OWN STAMP, and it is not the schedules'.
         // `special_orders.order_printed_at` is the sixth rung of the progress
-        // ladder and what `unschedule_special_order` refuses on, so a sheet
-        // that came out of the printer inside this packet has to move it — or
-        // the record says the kitchen is holding paper nobody printed.
-        //
-        // ONLY WHERE IT IS EMPTY, which is the rule the per-order button has
-        // always followed: a second copy next week is not a second print, and
-        // overwriting would move the date the record already claims.
-        //
-        // TWO WAYS A SHEET FOR AN ORDER COMES OUT, and both stamp it (Mark,
-        // 2026-11-27: "the app only records these events when they are
-        // initiated from a specific place"). One is the kitchen order sheet,
-        // the Special Orders part. The other is the order's own PRODUCTION SCHEDULE,
-        // which `/schedules` and a schedule's record print with the night and
-        // which is titled after the order. Before this, only the first one
-        // stamped: DF02's 11-28 packet printed both orders' schedules from
-        // `/schedules` and left both orders reading unprinted.
-        //
-        // Read from the schedules ACTUALLY IN THE PACKET (the expanded set,
-        // for the reason the schedule stamp above uses it), through the
-        // order's `production_schedule_id`, the one link between the two.
-        //
-        // WHATEVER PARTS WERE TICKED, the schedule stamp's own rule: the two
-        // stamps answer one question (is there paper in the kitchen for this),
-        // and a schedule reading printed over an order reading unprinted is
-        // the disagreement this exists to end.
-        const orderSchedules = packet.schedules
-          .filter((s) => s.source === "special_order")
-          .map((s) => s.id);
-        const byId = new Map(packet.schedules.map((s) => [s.id, s]));
-        //
-        // THE KITCHEN ORDER STAMP GOES FIRST, AND ALONE. Both updates claim
-        // only an empty `order_printed_at`, so for an order on both lists the
-        // first to commit writes the History line. Run together, that was a
-        // race, and since 2026-12-10 every scheduled order is on both lists
-        // whenever its sheet is ticked: the line should name the sheet that
-        // came out, not whichever update won.
-        const stampErrs: (string | null)[] = [];
+        // ladder and what `unschedule_special_order` refuses on (as well as the
+        // schedule's own `printed_at`).
         if (wantOrders) {
-          stampErrs.push(
-            await stampOrdersPrinted("id", orderIds, packet.printedOn, () => `${DOCUMENT_LABEL.order} printed`)
-          );
+          const stampErr = await stampOrdersPrinted(orderIds, packet.printedOn);
+          if (stampErr) setFailed(stampErr);
         }
-        if (orderSchedules.length > 0) {
-          stampErrs.push(
-            await stampOrdersPrinted("production_schedule_id", orderSchedules, packet.printedOn, (id) => {
-              const s = id ? byId.get(id) : undefined;
-              return s
-                ? `Order printed with the ${s.kitchenCode} production schedule for ${shortDay(s.date)}`
-                : "Order printed with its production schedule";
-            })
-          );
-        }
-        const stampErr = stampErrs.find((m) => m !== null);
-        if (stampErr) setFailed(stampErr);
         setOpen(false);
         onPrinted?.();
         router.refresh();
@@ -425,24 +457,30 @@ export function PrintPacket({
     });
   }
 
+  const tz = loaded?.timeZone;
+  const partialNights = nights.filter((n) => !n.complete);
+  // A night whose printed guides are out of date and will NOT be reprinted by
+  // this print: a partial night always; a complete one when its guides are
+  // unticked.
+  const guidesTicked = parts.some((p) => GUIDE_PARTS.has(p));
+  const staleShown = nights.filter((n) => n.stale && !(n.complete && guidesTicked));
+
   return (
     <>
       {children
         ? children({
             label,
             onSelect: openDialog,
-            disabled: scheduleIds.length === 0 && orderIds.length === 0,
+            disabled: scheduleIds.length === 0 && (specialOrders ?? []).length === 0,
           })
         : (
         <button
           type="button"
           onClick={openDialog}
           // ENABLED WHENEVER THERE IS A DOCUMENT, which since the special-orders
-          // part is no longer the same as "there is a schedule". The common night
-          // has orders and nothing generated (measured: 0 of 9 upcoming orders
-          // are scheduled), and on that night this button used to be dead while
-          // there were plainly sheets to print.
-          disabled={scheduleIds.length === 0 && orderIds.length === 0}
+          // part is no longer the same as "there is a schedule": a night with
+          // orders and nothing generated still has sheets to print.
+          disabled={scheduleIds.length === 0 && (specialOrders ?? []).length === 0}
           className={`${primary ? PRIMARY_BUTTON_CLASS : BUTTON_CLASS} shrink-0`}
         >
           {label}
@@ -467,7 +505,7 @@ export function PrintPacket({
               <button
                 type="button"
                 onClick={print}
-                disabled={pending || parts.length === 0 || linked === null}
+                disabled={pending || loaded === null || parts.length === 0}
                 className={DIALOG_COMMIT_CLASS}
               >
                 {pending ? "Rendering…" : "Print"}
@@ -477,96 +515,111 @@ export function PrintPacket({
         >
           {failed ? <p className="mt-2 text-sm text-accent">{failed}</p> : null}
 
-          <div className="mt-3 space-y-4">
-            {/* THE "one file for N nights" SENTENCE IS GONE (Mark, 2026-09-01).
-                You reached this dialog by selecting those nights, so it told
-                you what you had just done.
+          {loaded === null && !failed ? (
+            <p className="mt-3 text-sm text-muted">Reading the schedules…</p>
+          ) : null}
 
-                WHAT SURVIVES IS THE HALF YOU DID NOT DO. Decision 11 pulls in
-                the night's special-order schedules whether or not you ticked
-                them — that is the point of it — so the count of what is coming
-                along is the one thing here nobody chose and could not
-                otherwise know. It renders only when there is one. */}
-            {companions > 0 ? (
-              <p className="text-sm">
-                <span className="bg-mark-fill px-1">
-                  Including {companions} special-order{" "}
-                  {companions === 1 ? "schedule" : "schedules"}
-                </span>
-              </p>
-            ) : null}
-
-            <ul className="divide-y divide-hairline border border-ink">
-              {offered.map((p) => (
-                <li key={p.key} className="flex flex-wrap items-center gap-x-3 px-4 py-2.5 text-sm">
-                  <Checkbox
-                    checked={parts.includes(p.key)}
-                    onChange={() => toggle(p.key)}
-                    // NOTHING TO CHOOSE IS NOT A CHOICE. The row stays, ticked,
-                    // so the packet still reads as covering special orders —
-                    // and it is disabled, because unticking "none" would be a
-                    // decision about nothing. `NewTimesheet`'s rule: disable
-                    // rather than hide, since a control that vanishes cannot be
-                    // told from a feature that is not there.
-                    disabled={p.key === "special" && orderIds.length === 0}
-                    label={`Include the ${p.label}`}
-                  />
-                  <span className="font-medium">{p.label}</span>
-                  {/* COUNTED, because this is the one part whose size is not
-                      implied by the nights you selected — the others are one
-                      document per schedule or per kitchen. And it SPEAKS at
-                      zero rather than going quiet, which is the point of it: an
-                      absent row and a row reading nothing are the same picture
-                      to somebody wondering whether the app looked.
-
-                      "NOTHING TO PRINT", NOT "NONE" (Mark, 2026-09-01). Beside
-                      a TICKED box, "None" has a second reading — none INCLUDED
-                      — which is the opposite of the truth: they are included,
-                      there simply are not any. The two states are deliberately
-                      different registers, and that is the same call the PO
-                      status chips make: with orders you want to know HOW MANY,
-                      and with none you want the answer you came for rather than
-                      the numeral zero. */}
-                  {p.key === "special" ? (
-                    /* PUSHED TO THE RIGHT EDGE (Mark, 2026-09-01: "if there's a
-                       dot between 'special orders' and 'nothing to print' I
-                       don't see it" — there wasn't one, only a flex gap).
-                       `ml-auto` separates them by the whole width of the row,
-                       which is more separation than any character could be, and
-                       it makes the annotation a COLUMN: with four rows saying
-                       nothing there, the one that speaks is the only ink on
-                       that edge. A middot was the other candidate and is three
-                       pixels of ink — the same failure one size up. */
-                    <span className="ml-auto text-muted">
-                      {orderIds.length === 0
-                        ? "Nothing to print"
-                        : `${orderIds.length} ${orderIds.length === 1 ? "order" : "orders"}`}
-                    </span>
+          {loaded ? (
+            <div className="mt-3 space-y-4">
+              {/* THE GUIDES ON THE WALL ARE OUT OF DATE (Mark, 2026-12-10: "the
+                  app should be able to know this and recommend to the user they
+                  need to also reprint the production packet"). Yellow, because
+                  it is the one thing here asking for an act nobody chose. */}
+              {staleShown.map((n) => (
+                <div key={`stale-${n.key}`} className="space-y-2 text-sm">
+                  <p>
+                    <span className="bg-mark-fill px-1">
+                      {n.kitchenCode}&rsquo;s tray guides for {shortDay(n.date)} are out of date
+                    </span>{" "}
+                    — printed {whenPrinted(n.stale!.printedAt, tz)}
+                    {n.stale!.printedBy ? ` by ${n.stale!.printedBy}` : ""}, before{" "}
+                    {listed(
+                      n.stale!.changed.map(
+                        (c) => `${scheduleName(c.schedule)} was ${c.added ? "added" : "changed"}`
+                      )
+                    )}
+                    . Reprint them so the kitchen bakes from the whole night.
+                  </p>
+                  {!n.complete ? (
+                    <button type="button" onClick={() => wholeNight(n)} className={BUTTON_CLASS}>
+                      Print the Whole Night…
+                    </button>
                   ) : null}
-                  {/* NAMED, not only counted (Mark, 2026-10-04). On 2026-10-03
-                      "2 orders" was one order and one unapproved quote, and
-                      nothing here could have said so. `basis-full` so the list
-                      claims its own line under the row. */}
-                  {p.key === "special" && orderIds.length > 0 ? (
-                    <ul className="basis-full pl-7 pt-1 text-muted">
-                      {allOrders.map((o) => (
-                        <li key={o.id}>
-                          {[o.number, o.title].filter(Boolean).join(" · ") || "Special order"}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
+                </div>
               ))}
-            </ul>
 
-            {!stampable ? (
-              <p className="text-xs text-muted">
-                The packet will print, but the schedules won&rsquo;t be stamped
-                as printed — that needs supervisor access.
-              </p>
-            ) : null}
-          </div>
+              {/* WHY THERE ARE NO TRAY GUIDES, for a partial night that is not
+                  already explained above. A filter on /schedules can hide a
+                  schedule, so "I selected them all" may not be true; this names
+                  what is missing rather than leaving the rows to vanish. */}
+              {partialNights
+                .filter((n) => !n.stale)
+                .map((n) => (
+                  <p key={`partial-${n.key}`} className="text-sm text-muted">
+                    Tray guides print with all {n.schedules.length} of {n.kitchenCode}&rsquo;s
+                    schedules for {shortDay(n.date)}. Not selected:{" "}
+                    {listed(n.missing.map((s) => scheduleName(s)))}.{" "}
+                    <button
+                      type="button"
+                      onClick={() => wholeNight(n)}
+                      className="underline hover:bg-neutral-100"
+                    >
+                      Print the whole night
+                    </button>
+                  </p>
+                ))}
+
+              <ul className="divide-y divide-hairline border border-ink">
+                {PACKET_PARTS.filter((p) => offered.includes(p.key)).map((p) => (
+                  <li key={p.key} className="flex flex-wrap items-center gap-x-3 px-4 py-2.5 text-sm">
+                    <Checkbox
+                      checked={parts.includes(p.key)}
+                      onChange={() => toggle(p.key)}
+                      // NOTHING TO CHOOSE IS NOT A CHOICE — disabled rather than
+                      // hidden, so the packet still reads as having looked.
+                      disabled={p.key === "special" && orderIds.length === 0}
+                      label={`Include the ${p.label}`}
+                    />
+                    <span className="font-medium">{p.label}</span>
+                    {/* COUNTED, and it SPEAKS at zero: an absent row and a row
+                        reading nothing are the same picture to somebody
+                        wondering whether the app looked. "Nothing to print",
+                        not "None", beside a ticked box (Mark, 2026-09-01). */}
+                    {p.key === "special" ? (
+                      <span className="ml-auto text-muted">
+                        {orderIds.length === 0
+                          ? "Nothing to print"
+                          : `${orderIds.length} ${orderIds.length === 1 ? "order" : "orders"}`}
+                      </span>
+                    ) : null}
+                    {p.key === "special" && orderIds.length > 0 ? (
+                      <ul className="basis-full pl-7 pt-1 text-muted">
+                        {allOrders.map((o) => (
+                          <li key={o.id}>
+                            {[o.number, o.title].filter(Boolean).join(" · ") || "Special order"}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {/* A guide names the night it sums, so a mixed selection
+                        says which kitchen's guides these are. */}
+                    {GUIDE_PARTS.has(p.key) && completeNights.length > 0 && partialNights.length > 0 ? (
+                      <span className="ml-auto text-muted">
+                        {listed(completeNights.map((n) => `${n.kitchenCode} ${shortDay(n.date)}`))}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+
+              {!stampable ? (
+                <p className="text-xs text-muted">
+                  The documents will print, but the schedules won&rsquo;t be stamped
+                  as printed — that needs supervisor access.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </Dialog>
       )}
     </>

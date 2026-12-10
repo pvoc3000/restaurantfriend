@@ -998,7 +998,7 @@ export default async function RunShiftReportPage({
         schedules={schedules}
         schedulesDone={report.task_schedules_done as boolean}
         editable={editable}
-        // Stamping `printed_at` goes through `mark_schedule_printed`, which is
+        // Stamping `printed_at` goes through `mark_schedules_printed` (233), which is
         // supervisor+ — the table's own UPDATE policy is purchaser+, so a
         // direct write would change zero rows and return no error.
         stampable={canEnterCounts(role)}

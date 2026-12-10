@@ -35,9 +35,8 @@ export type TomorrowSchedule = {
  *
  * They stopped being two tasks on 2026-08-27, when `GenerateSchedules` grew the
  * special-order pull: generating a night already offers that night's ready
- * orders and schedules them, and `fetchPacketData` calls `companionScheduleIds`
- * itself, so printing a plan schedule already expands to include the
- * special-order schedules for that kitchen and date. FileMaker split them
+ * orders and schedules them, and Print All Documents prints every schedule of
+ * the night together. FileMaker split them
  * because FileMaker's generation did not pull. Presenting one mechanism as two
  * screens would teach a distinction the app no longer makes.
  *
@@ -162,7 +161,10 @@ export function TomorrowPage({
             {/* A PRINT PER ROW (Mark, 2026-08-29), the special orders' shape
                 above. The button below prints the whole night in one file,
                 which is what you want at the end of a shift; this is for the
-                one sheet that jammed, or the one a baker walked off with.
+                one sheet that jammed, or the one a baker walked off with —
+                or a special order that arrived after the night printed, whose
+                row offers its kitchen sheet and warns when the night's tray
+                guides no longer include it (2026-12-10).
                 It says "printed <date>" the same way an order does, and the
                 verb changes to "Print again" once it has been — a button that
                 said "Print" on something already printed would make you check
@@ -221,10 +223,12 @@ export function TomorrowPage({
           {schedules.length > 0 || orders.length > 0 ? (
             <PrintPacket
               // Every schedule this KITCHEN is filling that night, special
-              // orders included — which is what `schedules` already holds, and
-              // `fetchPacketData` widens further through `companionScheduleIds`
-              // so nothing depends on this list being complete.
+              // orders included — the whole night, so the dialog offers the
+              // tray guides. Completeness is checked against the database
+              // (`lib/printNights`), so a schedule missing here would show as
+              // "Not selected" rather than shrink the guides silently.
               scheduleIds={schedules.map((s) => s.id)}
+              label="Print All Documents"
               // AND THE KITCHEN ORDER SHEETS, so "Print All Documents" means
               // it (Mark, 2026-09-01: "why not include a 'Special Orders'
               // option … so we don't need to do it as a separate process?").

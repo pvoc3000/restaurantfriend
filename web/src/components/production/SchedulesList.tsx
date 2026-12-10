@@ -26,8 +26,7 @@ import {
   type SchedulePlan,
 } from "@/lib/productionSchedule";
 import { ScheduleLocationCell } from "@/components/production/ScheduleLocationCell";
-import { PrintPacket, type PacketOrder } from "@/components/production/PrintPacket";
-import { ordersForNights } from "@/lib/specialOrderSchedule";
+import { PrintPacket } from "@/components/production/PrintPacket";
 import { GenerateSchedules } from "@/components/production/GenerateSchedules";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { SelectionBar } from "@/components/ui/SelectionBar";
@@ -134,17 +133,8 @@ const GROUP_LABEL: Record<Exclude<Grouping, "none">, (r: ScheduleRow) => string>
  * already groups, so passing `sortKey` instead leaves a grouping that silently
  * doesn't band.
  */
-/** A ready special order in the page's window — `ordersForNights`' input. */
-export type SchedulePacketOrder = PacketOrder & {
-  event_date: string | null;
-  status: string | null;
-  kitchen_location_id: string | null;
-  location_id: string | null;
-};
-
 export function SchedulesList({
   rows,
-  packetOrders,
   plans,
   stampable,
   editable,
@@ -154,13 +144,6 @@ export function SchedulesList({
   generate,
 }: {
   rows: ScheduleRow[];
-  /**
-   * The window's READY special orders (`status = 'order'`). The Print dialog
-   * offers the ones made on the checked nights, by the checked nights'
-   * kitchens — so a packet printed here carries its kitchen order sheets, as
-   * the shift report's does (Mark, 2026-11-29).
-   */
-  packetOrders: SchedulePacketOrder[];
   /** Every plan, active or not — `plansInForce` decides which are in force. */
   plans: SchedulePlan[];
   /** Supervisor and up — who may print, which STAMPS the night (044). */
@@ -371,7 +354,7 @@ export function SchedulesList({
 
   const columns: DataColumn<ScheduleRow>[] = [
     // The selection exists for the print bar, and printing STAMPS the night
-    // (044's `mark_schedule_printed`, supervisor+) — so a role that cannot
+    // (233's `mark_schedules_printed`, supervisor+ as 044's was) — so a role that cannot
     // stamp gets no boxes: staff are Read Only here per the Page Permissions
     // sheet, and a bar whose only command raises for them is noise.
     ...(stampable ? [{
@@ -577,14 +560,6 @@ export function SchedulesList({
    * hands back a row through its `children` and still draws its own dialog.
    */
   const n = checked.size;
-  // The checked nights' kitchen order sheets — each night's own date and
-  // kitchen, never every date × every kitchen.
-  const nightOrders: PacketOrder[] = ordersForNights(
-    packetOrders,
-    rows
-      .filter((r) => checked.has(r.id))
-      .map((r) => ({ date: r.schedule_date, kitchenId: r.kitchen_location_id }))
-  ).map((o) => ({ id: o.id, number: o.number, title: o.title }));
   // The screen's one command that reads no selection keeps the menu.
   const actions = generate ? (
     <GenerateSchedules {...generate}>
@@ -609,7 +584,7 @@ export function SchedulesList({
         noun={["schedule", "schedules"]}
         onClear={() => setChecked(new Set())}
         items={[
-          ...(printRow ? [{ ...printRow, label: "Print Production Packet…" }] : []),
+          ...(printRow ? [printRow] : []),
           ...(editable
             ? [
                 {
@@ -739,11 +714,10 @@ export function SchedulesList({
 
       {stampable ? (
         <PrintPacket
+          // EXACTLY THE CHECKED ROWS (Mark, 2026-12-10). The dialog reads the
+          // rest itself: each special-order schedule's kitchen sheet, and the
+          // tray guides and every ready order for a night checked whole.
           scheduleIds={[...checked]}
-          // Always an array, never undefined: the dialog then says "Nothing to
-          // print" on a night with none rather than hiding the row, which is
-          // `PrintPacket`'s own distinction between "looked" and "not my job".
-          specialOrders={nightOrders}
           printedOn={today}
           stampable={stampable}
           onPrinted={() => setChecked(new Set())}

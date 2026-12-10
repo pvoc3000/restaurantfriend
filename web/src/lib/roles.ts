@@ -79,7 +79,7 @@ export function canWriteCatalog(role: Role): boolean {
  * feature while the function kept working — the cell simply wouldn't be
  * offered — which is why the fixtures assert both halves.
  *
- * `mark_schedule_printed` names the same set: printing the night's packet is
+ * `mark_schedules_printed` (233, after 044) names the same set: printing the night's packet is
  * the same closing routine the counts are entered in.
  */
 export function canEnterCounts(role: Role): boolean {

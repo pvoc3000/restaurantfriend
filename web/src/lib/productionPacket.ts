@@ -89,34 +89,8 @@ export type PacketData = {
   printedOn: string;
   schedules: PacketSchedule[];
   kitchens: PacketKitchen[];
-  /**
-   * The special-order schedules pulled in behind the plan nights that were
-   * SELECTED (decision 11). Named so the dialog can say what it added, and kept
-   * apart from `schedules` so the filename can still describe the selection —
-   * one chosen night must not become "packet.pdf" because a wedding came with
-   * it.
-   */
-  companions: PacketSchedule[];
 };
 
-/**
- * The special-order schedules that belong to the same nights as these.
- *
- * Decision 11 (Mark, 2026-08-27): selecting a night's PLAN schedule pulls in
- * its special orders. Before this the packet summed the schedules you had
- * TICKED, so "the tray guides include special orders by construction" was only
- * true if somebody remembered to tick them — and forgetting produced a guide
- * that looked complete and was short by a wedding.
- *
- * One direction only. A kitchen's night is (kitchen, date), so a plan schedule
- * names the night and everything made in that kitchen that night comes with it.
- * Ticking a special order alone does NOT drag the plan in: printing one order's
- * sheet is a real thing to want.
- *
- * PostgREST cannot express a two-column `IN`, so this asks for the union of the
- * kitchens and the union of the dates and narrows to the exact pairs here. Over
- * a night or two that over-fetches a handful of rows.
- */
 /**
  * What the premade sheet is CALLED, in two lines.
  *
@@ -158,43 +132,6 @@ export function premadeSheetTitle(schedule: {
   return number
     ? { heading: `SPECIAL ORDER #${number}`, subtitle: name }
     : { heading: title, subtitle: null };
-}
-
-export async function companionScheduleIds(
-  supabase: SupabaseClient,
-  scheduleIds: string[]
-): Promise<string[]> {
-  if (scheduleIds.length === 0) return [];
-
-  const { data: seed } = await supabase
-    .from("production_schedules")
-    .select("id, schedule_date, kitchen_location_id, source")
-    .in("id", scheduleIds);
-
-  const nights = new Set(
-    (seed ?? [])
-      .filter((s) => s.source === "plan")
-      .map((s) => `${s.schedule_date as string}|${s.kitchen_location_id as string}`)
-  );
-  if (nights.size === 0) return [];
-
-  const { data: rows } = await supabase
-    .from("production_schedules")
-    .select("id, schedule_date, kitchen_location_id")
-    .eq("source", "special_order")
-    .in("schedule_date", [...new Set((seed ?? []).map((s) => s.schedule_date as string))])
-    .in("kitchen_location_id", [
-      ...new Set((seed ?? []).map((s) => s.kitchen_location_id as string)),
-    ]);
-
-  const already = new Set(scheduleIds);
-  return (rows ?? [])
-    .filter(
-      (r) =>
-        nights.has(`${r.schedule_date as string}|${r.kitchen_location_id as string}`) &&
-        !already.has(r.id as string)
-    )
-    .map((r) => r.id as string);
 }
 
 /** PostgREST caps a select at 1,000 rows and says nothing about it. */
@@ -241,15 +178,14 @@ export async function fetchPacketData(
   scheduleIds: string[]
 ): Promise<PacketData> {
   if (scheduleIds.length === 0) {
-    return { printedOn: today(), schedules: [], kitchens: [], companions: [] };
+    return { printedOn: today(), schedules: [], kitchens: [] };
   }
 
-  // Decision 11: a night's special orders come with its plan schedule. Done
-  // HERE rather than in the caller so every route into the packet gets it, and
-  // so `requested` stays available for the things that must not use the
-  // expanded set — see `PrintPacket`'s filename.
-  const companions = await companionScheduleIds(supabase, scheduleIds);
-  const allIds = [...scheduleIds, ...companions];
+  // EXACTLY THE SCHEDULES ASKED FOR (Mark, 2026-12-10). Decision 11 pulled a
+  // night's special-order schedules in behind its plan schedule; a print now
+  // prints what was selected, and the tray guides — the reason for the pull —
+  // are offered only for a complete night (`lib/printNights`).
+  const allIds = scheduleIds;
 
   // No org lookup: since 2026-11-29 no packet page prints the org's name.
   const [{ data: scheduleRows, error: schedErr }] = await Promise.all([
@@ -505,7 +441,6 @@ export async function fetchPacketData(
     // week later says so.
     printedOn: today(),
     schedules: packetSchedules,
-    companions: packetSchedules.filter((s) => companions.includes(s.id)),
     kitchens: [...kitchens.values()].sort(
       (a, b) => a.date.localeCompare(b.date) || a.kitchenCode.localeCompare(b.kitchenCode)
     ),
@@ -530,27 +465,22 @@ function stockLabel(count: number | null, size: number | null, unit: string | nu
  * 8/6 by Leo, printed 8/7" is on the real document), and it is the LAST print
  * that matters rather than a count, because reprinting is free and what the
  * list needs to answer is whether paper exists in the kitchen at all.
+ *
+ * THROUGH THE DEFINER, because `production_schedules`' UPDATE policy is
+ * purchaser+ and printing is the supervisor's closing routine (Mark,
+ * 2026-08-09) — a plain update would match zero rows and say nothing.
+ * Migration 233's `mark_schedules_printed` stamps both lists in ONE call, so
+ * every schedule of a night carries the same guide stamp (`lib/printNights`
+ * compares against it). `printStamps` decides the lists.
  */
 export async function stampPrinted(
   supabase: SupabaseClient,
-  scheduleIds: string[]
+  stamps: { printed: string[]; guides: string[] }
 ): Promise<string | null> {
-  // THROUGH THE DEFINER, one call per schedule, not an `.in()` update.
-  //
-  // `production_schedules`' UPDATE policy is purchaser+, and printing the
-  // night's packet is the same closing routine the counts are entered in — so
-  // a supervisor pressing Print would have matched zero rows and got NO error
-  // back (Mark, 2026-08-09). Migration 044's `mark_schedule_printed` stamps
-  // `printed_at`/`printed_by` and can reach nothing else on the schedule.
-  //
-  // A loop rather than one statement because a definer function takes one row;
-  // a packet is rarely more than a handful of nights, and the alternative is an
-  // array-argument function whose only job is a loop in a different language.
-  // It stops at the first refusal, which is the honest report: they will all
-  // fail the same way.
-  for (const id of scheduleIds) {
-    const { error } = await supabase.rpc("mark_schedule_printed", { p_schedule_id: id });
-    if (error) return error.message;
-  }
-  return null;
+  if (stamps.printed.length === 0 && stamps.guides.length === 0) return null;
+  const { error } = await supabase.rpc("mark_schedules_printed", {
+    p_printed: stamps.printed,
+    p_guides: stamps.guides,
+  });
+  return error ? error.message : null;
 }
