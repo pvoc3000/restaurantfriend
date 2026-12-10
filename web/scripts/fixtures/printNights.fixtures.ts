@@ -7,6 +7,7 @@
 
 import { eq, ok, no, test } from "./harness";
 import {
+  guideNights,
   printStamps,
   scheduleName,
   selectionNights,
@@ -88,17 +89,31 @@ test("a mixed selection: DF02 complete, DF01 partial", () => {
   eq(nights.map((n) => [n.kitchenCode, n.complete]), [["DF01", false], ["DF02", true]]);
 });
 
-test("stamps: premade alone stamps only the selection; guides stamp the whole complete night", () => {
-  const nights = selectionNights([plan, knotted, late], ["plan", "SO-10261", "SO-10305"]);
-  eq(printStamps(["SO-10305"], selectionNights([plan, knotted, late], ["SO-10305"]), { premade: true, guides: true }), {
+test("guide nights: complete ones, and partial ones whose guides are stale", () => {
+  const all = [plan, knotted, late];
+  eq(guideNights(selectionNights(all, ["SO-10305"])).map((n) => n.kitchenCode), ["DF02"], "stale partial");
+  const fresh = all.map((x) => ({ ...x, guidesPrintedAt: null }));
+  eq(guideNights(selectionNights(fresh, ["SO-10305"])), [], "partial, never printed");
+  eq(guideNights(selectionNights(fresh, ["plan", "SO-10261", "SO-10305"])).length, 1, "complete");
+});
+
+test("stamps: premade alone stamps only the selection; guides stamp the whole night", () => {
+  const all = [plan, knotted, late];
+  const whole = guideNights(selectionNights(all, ["plan", "SO-10261", "SO-10305"]));
+  const fresh = all.map((x) => ({ ...x, guidesPrintedAt: null }));
+  eq(printStamps(["SO-10305"], guideNights(selectionNights(fresh, ["SO-10305"])), { premade: true, guides: true }), {
     printed: ["SO-10305"],
     guides: [],
-  }, "a partial night prints no guides, so stamps none");
-  eq(printStamps(["plan", "SO-10261", "SO-10305"], nights, { premade: false, guides: true }), {
+  }, "a partial night that is not stale prints no guides, so stamps none");
+  eq(printStamps(["SO-10305"], guideNights(selectionNights(all, ["SO-10305"])), { premade: true, guides: true }), {
+    printed: ["SO-10305", "plan", "SO-10261"],
+    guides: ["plan", "SO-10261", "SO-10305"],
+  }, "a late order's print that reprints the stale guides stamps the whole night");
+  eq(printStamps(["plan", "SO-10261", "SO-10305"], whole, { premade: false, guides: true }), {
     printed: ["plan", "SO-10261", "SO-10305"],
     guides: ["plan", "SO-10261", "SO-10305"],
   });
-  eq(printStamps(["plan", "SO-10261", "SO-10305"], nights, { premade: false, guides: false }), {
+  eq(printStamps(["plan", "SO-10261", "SO-10305"], whole, { premade: false, guides: false }), {
     printed: [],
     guides: [],
   }, "kitchen sheets only stamp no schedule");

@@ -2638,3 +2638,24 @@ the pull-in of a night's special-order schedules behind its plan schedule.
   `printNights.fixtures.ts` covers its logic.
 - **Not covered:** the warning lives in the print dialog only; the Tomorrow
   page and /schedules rows do not mark a stale night until you open Print.
+
+### 2026-12-10 — a late order's print offers the stale guides at once, marked OUT OF DATE
+
+Mark, testing with a temp order (SO-10308): "display all the options
+immediately in this case, with the tray guides unselected but in all cap red
+letters after the label the text 'OUT OF DATE' next to them."
+
+- A partial night whose printed guides are stale is now a GUIDE NIGHT
+  (`guideNights`): the baker, fryer and decorator rows show at once, UNTICKED,
+  with OUT OF DATE in red caps after each label. Print the Whole Night… is
+  gone for that case; the yellow line stays and says what changed since the
+  guides printed.
+- Ticked, the guides sum the WHOLE night (its other schedules are fetched for
+  them) while the premade sheets stay the selection's, and every schedule of
+  the night is stamped (`printStamps` now takes the nights whose guides print).
+- With a complete night in the selection the remembered parts stand, as
+  before; the tag shows there too when that night's guides are stale.
+- A partial night that is NOT stale keeps the grey "Not selected" line and its
+  Print the whole night link.
+- **Pre-233 nights never read stale**: the 5:04 PM Dec 9 print left no guide
+  stamp, which is why SO-10308 on DF02's Dec 10 showed the grey line.

@@ -144,22 +144,30 @@ export function scheduleName(s: Pick<NightSchedule, "source" | "title" | "sellsC
 }
 
 /**
- * What a print stamps, from the selection, the complete nights and the parts
- * ticked.
+ * The nights whose tray guides a print can carry: every complete night, and
+ * every partial night whose printed guides are out of date (Mark, 2026-12-10:
+ * a late order's print offers the guides at once, unticked, marked OUT OF
+ * DATE). Either way the guide sums the WHOLE night, never the selection.
+ */
+export function guideNights(nights: readonly Night[]): Night[] {
+  return nights.filter((n) => n.complete || n.stale !== null);
+}
+
+/**
+ * What a print stamps, from the selection, the nights whose guides print and
+ * the parts ticked.
  *
  * `printed` — the schedules whose paper came out: every selected schedule when
- * its premade sheet prints, and every schedule of a complete night when a tray
- * guide does (its lines are on that guide). `guides` — the schedules of the
- * complete nights, when any tray guide prints.
+ * its premade sheet prints, and every schedule of a night whose guides print
+ * (its lines are on that guide). `guides` — the schedules of those nights,
+ * when any tray guide prints. `nights` is what `guideNights` returns.
  */
 export function printStamps(
   selected: readonly string[],
   nights: readonly Night[],
   parts: { premade: boolean; guides: boolean }
 ): { printed: string[]; guides: string[] } {
-  const guides = parts.guides
-    ? nights.filter((n) => n.complete).flatMap((n) => n.schedules.map((s) => s.id))
-    : [];
+  const guides = parts.guides ? nights.flatMap((n) => n.schedules.map((s) => s.id)) : [];
   const printed = new Set<string>(parts.premade ? selected : []);
   for (const id of guides) printed.add(id);
   return { printed: [...printed], guides };

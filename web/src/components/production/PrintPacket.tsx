@@ -8,6 +8,7 @@ import { openWindowNow, showBlob } from "@/lib/poProcessing";
 import type { ActionMenuItem } from "@/components/ui/ActionMenu";
 import { fetchPacketData, premadeSheetTitle, stampPrinted } from "@/lib/productionPacket";
 import {
+  guideNights,
   printStamps,
   scheduleName,
   selectionNights,
@@ -41,7 +42,9 @@ import { logOrderEvents } from "@/lib/specialOrderWrites";
  *     complete night also offers every ready order's kitchen sheet, scheduled
  *     or not, as Print All Documents always did.
  *   * A night whose guides already printed and have since gone out of date
- *     (migration 233) says so, and offers to print the whole night.
+ *     (migration 233) says so, and its guides are offered at once, unticked
+ *     and marked OUT OF DATE in red; ticked, they print for the whole night
+ *     while the premade sheets stay the selection's.
  *
  * Two mechanics, both inherited and both load-bearing:
  *   * the renderer is imported DYNAMICALLY at click — `@react-pdf/renderer` is
@@ -307,18 +310,32 @@ export function PrintPacket({
   const [parts, setParts] = useState<PacketPart[]>([]);
 
   const nights = loaded?.nights ?? [];
-  const completeNights = nights.filter((n) => n.complete);
+  // Nights whose guides this print can carry: complete ones, and partial ones
+  // whose printed guides are out of date (`guideNights`).
+  const guidable = guideNights(nights);
   const allOrders = mergeOrders(specialOrders ?? [], loaded?.orders ?? []);
   const orderIds = allOrders.map((o) => o.id);
 
   function offeredFor(l: Loaded | null, selection: string[]): PacketPart[] {
     const orders = mergeOrders(specialOrders ?? [], l?.orders ?? []);
     const complete = (l?.nights ?? []).some((n) => n.complete);
+    const guides = guideNights(l?.nights ?? []).length > 0;
     return PACKET_PARTS.map((p) => p.key).filter((key) => {
       if (key === "special") return specialOrders !== undefined || complete || orders.length > 0;
       if (key === "premade") return selection.length > 0;
-      return GUIDE_PARTS.has(key) ? complete : true;
+      return GUIDE_PARTS.has(key) ? guides : true;
     });
+  }
+
+  /**
+   * The parts ticked when the dialog opens. A late order's stale guides are
+   * OFFERED BUT UNTICKED (Mark, 2026-12-10): reprinting the night's guides is
+   * the user's call, and the row says why it is there. With a complete night
+   * in the selection the remembered choice stands, as before.
+   */
+  function startingParts(l: Loaded, selection: string[]): PacketPart[] {
+    const parts = initialParts(offeredFor(l, selection));
+    return l.nights.some((n) => n.complete) ? parts : parts.filter((p) => !GUIDE_PARTS.has(p));
   }
   const offered = loaded ? offeredFor(loaded, ids) : [];
 
@@ -329,7 +346,7 @@ export function PrintPacket({
     loadSelection(supabase, selection)
       .then((l) => {
         setLoaded(l);
-        setParts(initialParts(offeredFor(l, selection)));
+        setParts(startingParts(l, selection));
       })
       .catch((e: Error) => setFailed(e.message ?? "The schedules could not be read."));
   }
@@ -395,23 +412,31 @@ export function PrintPacket({
         const wantOrders = parts.includes("special") && orderIds.length > 0;
         const wantGuides = parts.some((p) => GUIDE_PARTS.has(p));
 
-        const [{ pdf }, docs, fetched, orderDocs] = await Promise.all([
+        const [{ pdf }, docs, orderDocs] = await Promise.all([
           import("@react-pdf/renderer"),
           import("./pdf/ProductionPacketPdfs"),
-          fetchPacketData(supabase, ids),
           wantOrders ? fetchOrderDocData(supabase, orderIds) : null,
         ]);
 
         // THE ORG'S DAY, NEVER THE PACKET'S OWN, which is UTC and dates
-        // anything after 4pm Pacific to tomorrow. And THE GUIDES FOR COMPLETE
-        // NIGHTS ONLY: a kitchen in `fetched.kitchens` is whatever was
-        // selected, so a partial night's would be a guide short by the
-        // schedules left out.
-        const complete = new Set(completeNights.map((n) => `${n.date}|${n.kitchenCode}`));
+        // anything after 4pm Pacific to tomorrow.
+        //
+        // A GUIDE SUMS ITS WHOLE NIGHT. A kitchen in `fetched.kitchens` is
+        // whatever was fetched, so a partial night's would be a guide short by
+        // the schedules left out: only the guidable nights keep their guides,
+        // and a stale night's other schedules are fetched for them. The
+        // premade sheets stay the SELECTION's.
+        const printing = wantGuides ? guidable : [];
+        const guideKeys = new Set(printing.map((n) => `${n.date}|${n.kitchenCode}`));
+        const fetched = await fetchPacketData(supabase, [
+          ...new Set([...ids, ...printing.flatMap((n) => n.schedules.map((x) => x.id))]),
+        ]);
+        const chosen = new Set(ids);
         const packet = {
           ...fetched,
           printedOn,
-          kitchens: fetched.kitchens.filter((k) => complete.has(k.key)),
+          schedules: fetched.schedules.filter((x) => chosen.has(x.id)),
+          kitchens: fetched.kitchens.filter((k) => guideKeys.has(k.key)),
         };
 
         const blob = await pdf(
@@ -435,7 +460,7 @@ export function PrintPacket({
         if (stampable) {
           const stampError = await stampPrinted(
             supabase,
-            printStamps(ids, nights, { premade: parts.includes("premade"), guides: wantGuides })
+            printStamps(ids, guidable, { premade: parts.includes("premade"), guides: wantGuides })
           );
           if (stampError) setFailed(stampError);
         }
@@ -459,11 +484,9 @@ export function PrintPacket({
 
   const tz = loaded?.timeZone;
   const partialNights = nights.filter((n) => !n.complete);
-  // A night whose printed guides are out of date and will NOT be reprinted by
-  // this print: a partial night always; a complete one when its guides are
-  // unticked.
-  const guidesTicked = parts.some((p) => GUIDE_PARTS.has(p));
-  const staleShown = nights.filter((n) => n.stale && !(n.complete && guidesTicked));
+  // Every touched night whose printed guides are out of date. Its guides are
+  // always offered here (`guideNights`), marked OUT OF DATE.
+  const staleShown = nights.filter((n) => n.stale);
 
   return (
     <>
@@ -523,10 +546,11 @@ export function PrintPacket({
             <div className="mt-3 space-y-4">
               {/* THE GUIDES ON THE WALL ARE OUT OF DATE (Mark, 2026-12-10: "the
                   app should be able to know this and recommend to the user they
-                  need to also reprint the production packet"). Yellow, because
-                  it is the one thing here asking for an act nobody chose. */}
+                  need to also reprint the production packet"). The guide rows
+                  below are offered at once, unticked and marked OUT OF DATE;
+                  this line says what made them so. */}
               {staleShown.map((n) => (
-                <div key={`stale-${n.key}`} className="space-y-2 text-sm">
+                <div key={`stale-${n.key}`} className="text-sm">
                   <p>
                     <span className="bg-mark-fill px-1">
                       {n.kitchenCode}&rsquo;s tray guides for {shortDay(n.date)} are out of date
@@ -538,13 +562,8 @@ export function PrintPacket({
                         (c) => `${scheduleName(c.schedule)} was ${c.added ? "added" : "changed"}`
                       )
                     )}
-                    . Reprint them so the kitchen bakes from the whole night.
+                    .
                   </p>
-                  {!n.complete ? (
-                    <button type="button" onClick={() => wholeNight(n)} className={BUTTON_CLASS}>
-                      Print the Whole Night…
-                    </button>
-                  ) : null}
                 </div>
               ))}
 
@@ -581,6 +600,12 @@ export function PrintPacket({
                       label={`Include the ${p.label}`}
                     />
                     <span className="font-medium">{p.label}</span>
+                    {/* RED CAPS AFTER THE LABEL (Mark, 2026-12-10), on the
+                        guide rows when a night they would sum has stale guides
+                        on the wall. */}
+                    {GUIDE_PARTS.has(p.key) && guidable.some((n) => n.stale) ? (
+                      <span className="font-medium uppercase text-accent">Out of date</span>
+                    ) : null}
                     {/* COUNTED, and it SPEAKS at zero: an absent row and a row
                         reading nothing are the same picture to somebody
                         wondering whether the app looked. "Nothing to print",
@@ -603,9 +628,9 @@ export function PrintPacket({
                     ) : null}
                     {/* A guide names the night it sums, so a mixed selection
                         says which kitchen's guides these are. */}
-                    {GUIDE_PARTS.has(p.key) && completeNights.length > 0 && partialNights.length > 0 ? (
+                    {GUIDE_PARTS.has(p.key) && guidable.length > 0 && guidable.length < nights.length ? (
                       <span className="ml-auto text-muted">
-                        {listed(completeNights.map((n) => `${n.kitchenCode} ${shortDay(n.date)}`))}
+                        {listed(guidable.map((n) => `${n.kitchenCode} ${shortDay(n.date)}`))}
                       </span>
                     ) : null}
                   </li>
