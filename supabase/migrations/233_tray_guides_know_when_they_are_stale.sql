@@ -39,6 +39,8 @@
 -- schedule-generating path must still bump it. It writes one column and
 -- nothing else.
 --
+-- APPLIED 2026-12-10 (dry run first, rolled back; then applied via the CLI).
+--
 -- Order: APPLY BEFORE THE WEB CHANGE ships — the print dialog reads these
 -- columns and calls the new function. Wrap in begin/commit. RERUNNABLE.
 -- THE SQL STARTS ON THE LINE AFTER THIS ONE.

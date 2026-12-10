@@ -2579,7 +2579,7 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   batch log record's: `generated_at.slice(0, 10)` read SO-10305's 7:51 PM
   schedule as generated Dec 10. Both now use `dateInTimeZone`, as Printed did.
 
-### 2026-12-10 — a print prints what is selected; tray guides only for a whole night (migration 233, WRITTEN, not applied)
+### 2026-12-10 — a print prints what is selected; tray guides only for a whole night (migration 233, APPLIED 2026-12-10)
 
 Mark, after the SO-10305 fix above: "selecting one production schedule from the
 /schedules screen should only print that one production schedule … ONLY WHEN
@@ -2621,9 +2621,10 @@ the pull-in of a night's special-order schedules behind its plan schedule.
   Tomorrow page passes "Print All Documents" for its whole-night button.
 - `/schedules` no longer fetches the window's ready orders; the dialog reads
   them when it opens.
-- **Not yet done:** 233 is written, not applied, and the app code needs it
-  (the dialog reads the new columns). The dry run was refused by the session's
-  safety check pending Mark's OK. Not checked in a browser for that reason.
-  Typecheck, lint and fixtures pass.
+- **233 APPLIED 2026-12-10** after a rolled-back dry run on the live DB: a
+  par update bumps `lines_changed_at` and a `made` update does not; a line
+  delete bumps it; a schedule delete cascades cleanly; Karina (supervisor)
+  stamps both lists with one `now()`; staff is refused; anon can execute
+  neither function. Typecheck, lint and fixtures pass.
 - **Not covered:** the warning lives in the print dialog only; the Tomorrow
   page and /schedules rows do not mark a stale night until you open Print.
