@@ -65,6 +65,39 @@ const SAVEABLE = new Set<PacketPart>(["premade", "baker", "fryer", "decorator"])
 /** A special order the packet prints, with what the dialog names it by. */
 export type PacketOrder = { id: string; number: string | null; title: string | null };
 
+/** The caller's orders first, in its order, then any it did not name. */
+function mergeOrders(given: PacketOrder[], more: PacketOrder[]): PacketOrder[] {
+  const seen = new Set(given.map((o) => o.id));
+  return [...given, ...more.filter((o) => !seen.has(o.id))];
+}
+
+/**
+ * The orders whose OWN production schedule is among `scheduleIds`, through
+ * `special_orders.production_schedule_id` — the one link between the two.
+ *
+ * `ordersForPacket`'s rule applies (`kind` and `status` both 'order'): a
+ * schedule can exist for an order that has since gone back to a quote, and its
+ * kitchen sheet prints no status, so it would read as an order to make.
+ */
+async function scheduledOrders(
+  supabase: ReturnType<typeof createClient>,
+  scheduleIds: string[]
+): Promise<PacketOrder[]> {
+  if (scheduleIds.length === 0) return [];
+  const { data } = await supabase
+    .from("special_orders")
+    .select("id, number, title")
+    .in("production_schedule_id", scheduleIds)
+    .eq("kind", "order")
+    .eq("status", "order")
+    .order("number");
+  return (data ?? []).map((o) => ({
+    id: o.id as string,
+    number: (o.number as string | null) ?? null,
+    title: (o.title as string | null) ?? null,
+  }));
+}
+
 /**
  * `2026-11-28` → `Sat Nov 28`, the wording `schedule_special_order`'s own
  * History line uses (`to_char(p_date, 'FMDy FMMon FMDD')`), so the two entries
@@ -100,19 +133,21 @@ export function PrintPacket({
    * 2026-10-04); the caller hands over only orders ready for the kitchen
    * (`ordersForPacket`).
    *
-   * From the CALLER, never derived from `scheduleIds`, and the reason is a
-   * measurement rather than a preference: a special order reaches
+   * From the CALLER, never derived from `scheduleIds` ALONE, and the reason is
+   * a measurement rather than a preference: a special order reaches
    * `production_schedules` only if somebody scheduled it, and of the 33 orders
    * printed since 2026-08-01 exactly 2 had been. Deriving them would put two
    * sheets in the packet, leave thirty-one out, and call the result "all
-   * documents". `ProductionPacketPdf.orders` carries the same note.
+   * documents". `ProductionPacketPdf.orders` carries the same note. The
+   * scheduled ones are ADDED to this list (`scheduledOrders`, 2026-12-10), so a
+   * caller never has to remember them.
    *
    * UNDEFINED AND EMPTY ARE DIFFERENT ANSWERS, and the distinction is the whole
    * reason this is not defaulted.
    *
-   * `undefined` means this caller has nothing to do with special orders —
-   * `/schedules` and a single schedule's record are about production, not about
-   * a customer's order — so the part is not offered at all.
+   * `undefined` means this caller is printing schedules, not a night's orders
+   * — the Tomorrow page's per-row Print, a schedule's record — so the part is
+   * offered only if one of those schedules is a special order's.
    *
    * `[]` means somebody LOOKED and tomorrow has none. That is worth saying
    * (Mark, 2026-09-01: "even if there aren't any special orders to print, let's
@@ -123,8 +158,15 @@ export function PrintPacket({
    * looks like completeness all over again.
    */
   specialOrders?: PacketOrder[];
-  /** The org's calendar day, for the kitchen sheets' AS OF line and stamp. */
-  printedOn?: string;
+  /**
+   * The org's calendar day, for the kitchen sheets' AS OF line and stamp.
+   *
+   * REQUIRED (2026-12-10). It was optional, with `fetchPacketData`'s own day
+   * as the fallback, and that day is UTC: the Tomorrow page's per-row Print
+   * passed none, so SO-10305, printed at DF02 at 7:51 PM on Dec 9, was stamped
+   * printed on Dec 10. Every caller has the org's day; make it say so.
+   */
+  printedOn: string;
   /**
    * Supervisor and up — migration 044's `mark_schedule_printed`.
    *
@@ -148,27 +190,55 @@ export function PrintPacket({
   const supabase = createClient();
   const router = useRouter();
 
-  // What THIS caller can offer. The special-orders row appears whenever the
-  // caller deals in them AT ALL — including when the answer is none — and never
-  // on `/schedules`, which is four rows as before.
-  const offersSpecial = specialOrders !== undefined;
-  const orderIds = (specialOrders ?? []).map((o) => o.id);
-  const offered = PACKET_PARTS.filter((p) => p.key !== "special" || offersSpecial);
   const [open, setOpen] = useState(false);
-  const [parts, setParts] = useState<PacketPart[]>(() => offered.map((p) => p.key));
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState<string | null>(null);
   // How many special-order schedules will come along with the selection
   // (decision 11). Asked when the dialog OPENS rather than held in a prop, so
   // an order scheduled a minute ago is already counted.
   const [companions, setCompanions] = useState(0);
+  // The orders whose OWN production schedule is in this packet — see
+  // `scheduledOrders`. Null while the dialog is still asking, and Print waits
+  // for the answer: a click in that moment would print the schedule sheet
+  // without its kitchen order, which is the failure this exists to end.
+  const [linked, setLinked] = useState<PacketOrder[] | null>(null);
+
+  // THE KITCHEN ORDER SHEETS THIS PACKET PRINTS: the caller's list, and every
+  // order whose own production schedule is in the packet (2026-12-10).
+  //
+  // SO-10305 was paid at 5:38 PM on Dec 9, after DF02's 5:04 packet. Karina
+  // scheduled it at 7:51 and printed its new schedule row — the one unprinted
+  // thing on the page — and got the schedule sheet alone: the per-row Print and
+  // a schedule record's Print… passed no `specialOrders`, so the kitchen order
+  // was not even offered. The 2026-11-27 stamp then marked the order printed,
+  // so nothing anywhere said the sheet was missing. A special-order schedule
+  // and its kitchen order are one order's paper; printing one now offers the
+  // other, ticked, from every route.
+  const allOrders = mergeOrders(specialOrders ?? [], linked ?? []);
+  const orderIds = allOrders.map((o) => o.id);
+  // The row appears whenever the caller deals in special orders AT ALL —
+  // including when the answer is none — or the packet holds one.
+  const offersSpecial = specialOrders !== undefined || allOrders.length > 0;
+  const offered = PACKET_PARTS.filter((p) => p.key !== "special" || offersSpecial);
+  const [parts, setParts] = useState<PacketPart[]>(() => offered.map((p) => p.key));
 
   function openDialog() {
     setFailed(null);
     setParts(initialParts(offered.map((p) => p.key)));
     setCompanions(0);
+    setLinked(null);
     setOpen(true);
-    void companionScheduleIds(supabase, scheduleIds).then((ids) => setCompanions(ids.length));
+    void companionScheduleIds(supabase, scheduleIds).then(async (ids) => {
+      setCompanions(ids.length);
+      const found = await scheduledOrders(supabase, [...scheduleIds, ...ids]);
+      setLinked(found);
+      // TICKED when it arrives. `special` is not a saveable part, so it starts
+      // ticked whenever it is offered at open; this is the same default for a
+      // row that could only be offered once the answer came back.
+      if (specialOrders === undefined && found.length > 0) {
+        setParts((prev) => (prev.includes("special") ? prev : [...prev, "special"]));
+      }
+    });
   }
 
   function toggle(key: PacketPart) {
@@ -239,14 +309,10 @@ export function PrintPacket({
           wantOrders ? fetchOrderDocData(supabase, orderIds) : null,
         ]);
 
-        // THE ORG'S DAY WINS OVER THE PACKET'S OWN, when a caller supplies one.
-        // `fetchPacketData` derives `printedOn` from `new Date().toISOString()`,
-        // which is UTC — so after 4pm Pacific it dates the packet to tomorrow.
-        // It matters more than usual now: the kitchen sheets carry AS OF, and
-        // the SAME sheet printed from the row above uses the org's today, so
-        // without this the two routes to one document would disagree about the
-        // day it was printed.
-        const packet = printedOn ? { ...fetched, printedOn } : fetched;
+        // THE ORG'S DAY, NEVER THE PACKET'S OWN. `fetchPacketData` derives
+        // `printedOn` from `new Date().toISOString()`, which is UTC — so after
+        // 4pm Pacific it dates the packet to tomorrow, and the stamps with it.
+        const packet = { ...fetched, printedOn };
 
         const blob = await pdf(
           <docs.ProductionPacketPdf
@@ -306,8 +372,7 @@ export function PrintPacket({
         // TWO WAYS A SHEET FOR AN ORDER COMES OUT, and both stamp it (Mark,
         // 2026-11-27: "the app only records these events when they are
         // initiated from a specific place"). One is the kitchen order sheet,
-        // the Special Orders part, offered only where the caller hands over
-        // `specialOrders`. The other is the order's own PRODUCTION SCHEDULE,
+        // the Special Orders part. The other is the order's own PRODUCTION SCHEDULE,
         // which `/schedules` and a schedule's record print with the night and
         // which is titled after the order. Before this, only the first one
         // stamped: DF02's 11-28 packet printed both orders' schedules from
@@ -325,15 +390,22 @@ export function PrintPacket({
           .filter((s) => s.source === "special_order")
           .map((s) => s.id);
         const byId = new Map(packet.schedules.map((s) => [s.id, s]));
-        const stamps: Promise<string | null>[] = [];
+        //
+        // THE KITCHEN ORDER STAMP GOES FIRST, AND ALONE. Both updates claim
+        // only an empty `order_printed_at`, so for an order on both lists the
+        // first to commit writes the History line. Run together, that was a
+        // race, and since 2026-12-10 every scheduled order is on both lists
+        // whenever its sheet is ticked: the line should name the sheet that
+        // came out, not whichever update won.
+        const stampErrs: (string | null)[] = [];
         if (wantOrders) {
-          stamps.push(
-            stampOrdersPrinted("id", orderIds, packet.printedOn, () => `${DOCUMENT_LABEL.order} printed`)
+          stampErrs.push(
+            await stampOrdersPrinted("id", orderIds, packet.printedOn, () => `${DOCUMENT_LABEL.order} printed`)
           );
         }
         if (orderSchedules.length > 0) {
-          stamps.push(
-            stampOrdersPrinted("production_schedule_id", orderSchedules, packet.printedOn, (id) => {
+          stampErrs.push(
+            await stampOrdersPrinted("production_schedule_id", orderSchedules, packet.printedOn, (id) => {
               const s = id ? byId.get(id) : undefined;
               return s
                 ? `Order printed with the ${s.kitchenCode} production schedule for ${shortDay(s.date)}`
@@ -341,7 +413,7 @@ export function PrintPacket({
             })
           );
         }
-        const stampErr = (await Promise.all(stamps)).find((m) => m !== null);
+        const stampErr = stampErrs.find((m) => m !== null);
         if (stampErr) setFailed(stampErr);
         setOpen(false);
         onPrinted?.();
@@ -395,7 +467,7 @@ export function PrintPacket({
               <button
                 type="button"
                 onClick={print}
-                disabled={pending || parts.length === 0}
+                disabled={pending || parts.length === 0 || linked === null}
                 className={DIALOG_COMMIT_CLASS}
               >
                 {pending ? "Rendering…" : "Print"}
@@ -477,7 +549,7 @@ export function PrintPacket({
                       claims its own line under the row. */}
                   {p.key === "special" && orderIds.length > 0 ? (
                     <ul className="basis-full pl-7 pt-1 text-muted">
-                      {(specialOrders ?? []).map((o) => (
+                      {allOrders.map((o) => (
                         <li key={o.id}>
                           {[o.number, o.title].filter(Boolean).join(" · ") || "Special order"}
                         </li>

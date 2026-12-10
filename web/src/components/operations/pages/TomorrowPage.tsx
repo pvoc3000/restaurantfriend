@@ -176,6 +176,7 @@ export function TomorrowPage({
                 ) : null}
                 <PrintPacket
                   scheduleIds={[s.id]}
+                  printedOn={today}
                   stampable={stampable}
                   label={s.printedAt ? "Print again" : "Print"}
                 />

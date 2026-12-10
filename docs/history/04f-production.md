@@ -2542,3 +2542,33 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
   `InventoryItemActions`, `PrintPacket`) WRAPS THE TABLE rather than sitting in
   the bar. The bar is a sticky header cell, and a dialog drawn inside one is
   stuck in its stacking context, under the masthead.
+
+### 2026-12-10 — printing a special order's schedule prints its kitchen order too
+
+- **The incident.** SO-10305 (Food Tours, DF02, Thu Dec 10) was paid at 5:38 PM
+  on Dec 9, after Karina's 5:04 packet, which had not offered it because it was
+  still an invoice. At 7:51 she scheduled it and printed its new schedule row
+  seven seconds later, most likely with the Tomorrow page's per-row Print. That
+  button and a schedule record's Print… passed no `specialOrders`, so the
+  dialog never offered the kitchen order. The kitchen got the schedule sheet
+  alone. The 2026-11-27 stamp then marked the order printed ("Order printed
+  with the DF02 production schedule"), so nothing said the sheet was missing.
+- **The fix (`PrintPacket`).** When the dialog opens it looks up every order
+  whose own `production_schedule_id` is in the packet (the selection plus its
+  companions, `kind` and `status` both 'order', `ordersForPacket`'s rule) and
+  adds them to the caller's list. The Special Orders part is offered, and
+  ticked, whenever that list is not empty, from every route. Print waits for
+  the lookup.
+- **The two order stamps run one after the other**, kitchen order first. They
+  both claim only an empty `order_printed_at`, so run together the History
+  line was whichever update won. Now a printed kitchen sheet reads "Kitchen
+  Order printed".
+- **`printedOn` is required.** The per-row Print passed none, and the
+  fallback is `fetchPacketData`'s UTC day, so SO-10305 was stamped Dec 10 for a
+  print on Dec 9.
+- **Still true:** unticking Special Orders and printing the schedule sheet
+  still stamps the order printed (the 11-27 rule: the schedule sheet is that
+  order's paper).
+- **Not checked in a browser** (the pane is on the shared-device lock screen).
+  Typecheck and lint pass; the lookup's query returns SO-10305 for its own
+  schedule and SO-10261 + SO-10305 for DF02's Dec 10 night.
