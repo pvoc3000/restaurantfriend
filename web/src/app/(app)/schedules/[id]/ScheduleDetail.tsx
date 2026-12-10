@@ -383,7 +383,12 @@ export async function ScheduleDetail({
         <Field label="Generated">
           <span className={`${READ_ONLY_VALUE} text-muted`}>
             {schedule.generated_at
-              ? `${String(schedule.generated_at).slice(0, 10)}${generatedBy ? ` by ${generatedBy}` : ""}`
+              ? // The org's day, as Printed below: a slice reads the UTC date,
+                // so a schedule generated at 7:51 PM read as the next day.
+                `${dateInTimeZone(
+                  String(schedule.generated_at),
+                  session.orgSettings.timezone ?? serverTimeZone()
+                )}${generatedBy ? ` by ${generatedBy}` : ""}`
               : "—"}
             {Number(schedule.regeneration_count) > 0
               ? ` · regenerated ${schedule.regeneration_count}×`

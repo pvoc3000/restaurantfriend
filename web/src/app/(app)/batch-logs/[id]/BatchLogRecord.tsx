@@ -374,7 +374,10 @@ export async function BatchLogRecord({
           {log.status === "complete" ? "Complete" : "Open"}
         </span>
         <span className="text-muted">
-          Generated {log.generated_at ? String(log.generated_at).slice(0, 10) : "—"}
+          Generated{" "}
+          {log.generated_at
+            ? dateInTimeZone(String(log.generated_at), session.orgSettings.timezone ?? serverTimeZone())
+            : "—"}
           {generatedByName ? ` by ${generatedByName}` : ""}
         </span>
         {log.printed_at ? (

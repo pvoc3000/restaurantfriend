@@ -2569,6 +2569,12 @@ no dialog offers today) and to the kitchen order sheet wherever it prints.
 - **Still true:** unticking Special Orders and printing the schedule sheet
   still stamps the order printed (the 11-27 rule: the schedule sheet is that
   order's paper).
-- **Not checked in a browser** (the pane is on the shared-device lock screen).
-  Typecheck and lint pass; the lookup's query returns SO-10305 for its own
-  schedule and SO-10261 + SO-10305 for DF02's Dec 10 night.
+- **Checked in a browser (Mark signed in), without pressing Print.** SO-10305's
+  schedule record → Print… lists "Special orders · 1 order · SO-10305 · Food
+  Tours", ticked. DF02's Dec 10 plan schedule → Print… lists SO-10261 and
+  SO-10305 under "Including 2 special-order schedules". The row arrives about a
+  second after the dialog opens, with Print greyed until it does. No console
+  errors.
+- **The same UTC slip on two Generated lines**, the schedule record's and the
+  batch log record's: `generated_at.slice(0, 10)` read SO-10305's 7:51 PM
+  schedule as generated Dec 10. Both now use `dateInTimeZone`, as Printed did.
