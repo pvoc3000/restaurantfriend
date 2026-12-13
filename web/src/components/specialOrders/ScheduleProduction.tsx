@@ -18,6 +18,7 @@ import {
   scheduleTitle,
   type SchedulableLine,
 } from "@/lib/specialOrderSchedule";
+import { STATUS_LABEL, type SpecialOrderStatus } from "@/lib/specialOrders";
 
 /**
  * A missing FUNCTION is PostgREST's `PGRST202`, and its own message names a
@@ -303,6 +304,15 @@ export function ScheduleProduction({
         >
           <div className="space-y-5">
             {blocker ? <p className="text-sm text-accent">{blocker}</p> : null}
+
+            {/* SCHEDULED MEANS ORDER (migration 234, Mark 2026-12-10): said
+                before the press, because it moves the order up the ladder. */}
+            {!blocker && order.status && ["lead", "quote", "invoice"].includes(order.status) ? (
+              <p className="text-sm">
+                Scheduling moves this {STATUS_LABEL[order.status as SpecialOrderStatus].toLowerCase()} to
+                Order.
+              </p>
+            ) : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block space-y-1.5">

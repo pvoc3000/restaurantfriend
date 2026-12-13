@@ -6801,3 +6801,27 @@ check, since Mark's go-ahead had been for 228.
   another message" at 10 (`MAX_LETTER_REQUESTS`), the gate's other bound the
   page never checked. The one left: 200 characters per message, unguarded,
   which would also come back as `items_invalid`.
+
+### 2026-12-10 — scheduling production makes the order an Order (migration 234, WRITTEN, not applied)
+
+Mark, after test order SO-10308 reached DF02's Dec 10 night while still a
+lead: "if someone pushes a special order to production, the status should be
+'order'". Offered refuse or promote, he chose **promote**.
+
+- `schedule_special_order` (the order record's Schedule Production) moves a
+  lead, quote or invoice to `order` in the same update that links the
+  schedule. 054's trigger writes the Status History line. Never moves an
+  order down; cancelled is still refused.
+- The to-do follows 121's paid-online rule: empty, Respond to Email/Call, Send
+  Quote, Send Invoice or Invoice Overdue! becomes Print Order while the order
+  sheet is unprinted, and is cleared once it is printed.
+- The dialog says it before the press: "Scheduling moves this quote to Order."
+- Generate is unchanged: it still pulls only orders already at Order.
+- **Dry run on the hosted DB (rolled back)**, SO-10313, a real quote, with its
+  to-do set to Send Quote, scheduled as Mark: status order, to-do Print Order,
+  scheduled stamp today, 5 lines; History "Status changed from quote to
+  order; To-do changed from Send Quote to Print Order", then "Production
+  scheduled for Sun Dec 20 at DF02". Afterwards SO-10313 was still a quote
+  with no schedule, and the live function had no 234 change.
+- A standing order's day at Quote (223) is promoted too when scheduled by
+  hand — Mark's choice covers it.
