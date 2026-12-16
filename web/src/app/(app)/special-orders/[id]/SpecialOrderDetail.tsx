@@ -1052,7 +1052,10 @@ export async function SpecialOrderDetail({
                       // Only a DELIVERY reaches the dialog without a pickup
                       // shop now (`missing` blocks a pickup): its kitchen
                       // stands in as the shop that sells it.
-                      sellsAssumed: orderSellsId === null && orderKitchenId !== null,
+                      // A pickup with no shop is refused by `missing` and must
+                      // not ALSO be told it is a delivery.
+                      sellsAssumed:
+                        row.fulfillment === "delivery" && orderSellsId === null && orderKitchenId !== null,
                       missing,
                       // You commit the night for the kitchen you are standing in
                       // (Mark, 2026-08-28) — the same rule /schedules generates

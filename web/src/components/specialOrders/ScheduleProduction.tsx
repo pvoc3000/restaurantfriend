@@ -352,10 +352,14 @@ export function ScheduleProduction({
                 since 235 a missing kitchen or a pickup's missing shop is
                 refused above, so only a delivery's — it has no pickup shop by
                 nature — is left to name. */}
-            <p className="text-sm">
-              Made at <span className="font-bold">{kitchenCode}</span>, picked up at{" "}
-              <span className="font-bold">{sellsCode}</span>.
-            </p>
+            {/* Not while something is missing: with no pickup shop, the
+                stand-in would claim one (SO-10310 read "picked up at DF01"). */}
+            {missing.length === 0 ? (
+              <p className="text-sm">
+                Made at <span className="font-bold">{kitchenCode}</span>, picked up at{" "}
+                <span className="font-bold">{sellsCode}</span>.
+              </p>
+            ) : null}
             {sellsAssumed ? (
               <p className="text-[13px]">
                 <span className="bg-mark-fill px-1">
@@ -375,8 +379,11 @@ export function ScheduleProduction({
               </div>
               <table className="w-full table-fixed">
                 <tbody>
-                  {draft.lines.map((l) => (
-                    <tr key={`${l.item_id}-${l.subtype ?? ""}`} className="align-top">
+                  {draft.lines.map((l, i) => (
+                    // The INDEX too: a letters order can ask for the same
+                    // letter twice ("HAPPY" has two P's), which made two rows
+                    // share item and subtype and React warn about the key.
+                    <tr key={`${l.item_id}-${l.subtype ?? ""}-${i}`} className="align-top">
                       <td className="py-1 pr-3 text-[13px]">
                         {l.item_name}
                         {l.subtype ? (
