@@ -6892,11 +6892,25 @@ both left for staff to ask the customer.
   `special_order_missing` live.
 - **Not covered:** deleting an order's last item past Lead (another table);
   New invoice from the Payments tab or a customer record does not consult the
-  list; the order screens were checked by type and fixtures but NOT in a
-  browser (the pane was at the shared-iPad PIN screen). /inquiry was.
+  list; the order screens were checked in a browser once Mark unlocked
+  the pane (below), and /inquiry before that.
 - **APPLIED 2026-12-16** by Claude at Mark's word ("Apply 235"), through
   `supabase db query --linked -f`. Before: the live `create_inquiry` hashed to
   232's md5 (82835063…) and no trigger existed. After: the trigger is live,
   `special_order_missing` names Pickup location on SO-10310 and SO-10124 and
   nothing on SO-10274, `create_inquiry` carries `location_required`, and anon
   cannot execute the new function.
+- **CHECKED IN A BROWSER 2026-12-16** on SO-10310 (pickup, no shop): the
+  asterisks on Event date, Event time, Pickup location, Kitchen and Customer
+  (not Ready by); "Missing pickup location" under the title; Send ▸ Quote and
+  Download ▸ Kitchen Order each refused with their sentence; Schedule
+  Production's dialog showed the refusal with its button disabled. Status ▸
+  Needs Attention lists 22 future orders, and only SO-10124, SO-10310 and
+  SO-10311 are there for a missing field. Two fixes came out of it: the
+  dialog told a PICKUP with no shop "A delivery has no pickup shop…", and
+  said "picked up at DF01" (the kitchen standing in) while refusing; the
+  note is now a delivery's only and the shop line hides while anything is
+  missing. And an older React duplicate-key warning in the same table — two
+  P's in "HAPPY" share item and subtype — is fixed by keying on the index too.
+  NOT checked live: the status cell's refusal, because a test that passed
+  would change a real order; the dry run covered it.
