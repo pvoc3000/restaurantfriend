@@ -185,7 +185,7 @@ export function OrderDelivery({
               {/* REQUIRED (235): the Delivery tab exists only on a delivery
                   order, where the address is what Pickup location is to a
                   pickup — `lib/orderRequirements`. */}
-              <Row label="Address" wide required>
+              <Row label="Address" wide required missing={!address.trim()}>
                 {canWrite ? (
                   <InlineValue
                     boxed={BOXED_FIELDS}
@@ -357,6 +357,7 @@ function Row({
   wide = false,
   first = false,
   required = false,
+  missing = false,
   children,
 }: {
   label: string;
@@ -365,6 +366,8 @@ function Row({
   first?: boolean;
   /** The red asterisk (`lib/orderRequirements`, 235). */
   required?: boolean;
+  /** Required and empty: the box fills yellow (`[data-rf-missing]`). */
+  missing?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -378,7 +381,7 @@ function Row({
           </>
         )}
       </dt>
-      <dd>{children}</dd>
+      <dd data-rf-missing={missing || undefined}>{children}</dd>
     </div>
   );
 }

@@ -129,3 +129,12 @@
     opacity: 0.35;
   }
 }
+
+/* A REQUIRED FIELD LEFT EMPTY FILLS YELLOW (Mark, 2026-12-16, after
+   SO-10311): the row's `dd` carries `data-rf-missing`, and every boxed
+   control inside it — InlineValue, DateField, TimePicker, PickList — wears
+   `rf-box` (`BOXED_FIELD_BORDER`). Yellow is a fill, never an ink. Unlayered,
+   so it beats the boxes' own white and their grey hover. */
+[data-rf-missing] .rf-box {
+  background-color: var(--color-mark-fill);
+}

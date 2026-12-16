@@ -421,6 +421,8 @@ export async function SpecialOrderDetail({
   /** Does this row carry the red asterisk? Only an order has the list. */
   const req = (field: RequiredField) =>
     row.kind === "order" && isRequired(field, (row.fulfillment as string | null) ?? null);
+  /** …and is it empty, so its box fills yellow? */
+  const gap = (field: RequiredField) => missing.includes(field);
   /**
    * THE CUSTOMER INVOICES THIS ORDER IS ON (124; several since 139 — a
    * deposit, a part payment, the balance). `liveInvoice` is the one billing
@@ -1217,12 +1219,12 @@ export async function SpecialOrderDetail({
                     ) : (
                       <div aria-hidden />
                     )}
-                    <Row label="Event date" required={req("event_date")}>
+                    <Row label="Event date" required={req("event_date")} missing={gap("event_date")}>
                       <Cell table="special_orders" id={id} column="event_date" kind="date"
                             value={row.event_date as string | null} canWrite={canEditItems}
                             ariaLabel="Event date" />
                     </Row>
-                    <Row label="Event time" required={req("event_time")}>
+                    <Row label="Event time" required={req("event_time")} missing={gap("event_time")}>
                       {/* `TimeCell`, not `Cell`: a `time` column reads back as
                           `10:00:00`. It has to be a client component — `format`
                           is a function, and one passed from here throws. */}
@@ -1247,13 +1249,13 @@ export async function SpecialOrderDetail({
                       />
                     </Row>
                     {/* PICKUP SHOP BEFORE KITCHEN (Mark, 2026-09-29). */}
-                    <Row label="Pickup location" required={req("pickup_location")}>
+                    <Row label="Pickup location" required={req("pickup_location")} missing={gap("pickup_location")}>
                       {/* Decision 8: location is where it is PICKED UP… */}
                       <Cell table="special_orders" id={id} column="location_id" kind="pick"
                             options={locationOptions} value={row.location_id as string | null}
                             canWrite={canWrite} ariaLabel="Pickup location" />
                     </Row>
-                    <Row label="Kitchen" required={req("kitchen")}>
+                    <Row label="Kitchen" required={req("kitchen")} missing={gap("kitchen")}>
                       {/* …and kitchen is where it is MADE. */}
                       <Cell table="special_orders" id={id} column="kitchen_location_id" kind="pick"
                             options={locationOptions} value={row.kitchen_location_id as string | null}
@@ -1328,7 +1330,7 @@ export async function SpecialOrderDetail({
                         lead — every phone order, and everything the inquiry
                         form will create — said "None linked" forever with
                         nothing to press. */}
-                    <Row label="Customer" required={req("customer")}>
+                    <Row label="Customer" required={req("customer")} missing={gap("customer")}>
                       <span className="flex flex-wrap items-center gap-3">
                         {/* With nothing linked and a pen in hand, Link stands
                             where the name would; "None linked" is left for
@@ -1722,6 +1724,7 @@ function Row({
   label,
   wide = false,
   required = false,
+  missing = false,
   className = "",
   children,
 }: {
@@ -1729,6 +1732,8 @@ function Row({
   wide?: boolean;
   /** The red asterisk — `lib/orderRequirements` says which (235). */
   required?: boolean;
+  /** Required and empty: the box fills yellow (`[data-rf-missing]`). */
+  missing?: boolean;
   /** Extra room under a row — the gap that ends the top block (2026-09-23). */
   className?: string;
   children: React.ReactNode;
@@ -1744,7 +1749,7 @@ function Row({
           </>
         )}
       </dt>
-      <dd>{children}</dd>
+      <dd data-rf-missing={missing || undefined}>{children}</dd>
     </div>
   );
 }

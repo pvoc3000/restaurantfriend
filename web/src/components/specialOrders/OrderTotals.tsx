@@ -152,6 +152,7 @@ export function OrderTotals({
           <Line
             label="Tax rate"
             required={taxRequired}
+            missing={taxRequired && (inputs.tax_rate == null || String(inputs.tax_rate).trim() === "")}
             after={
               missingTaxRate(inputs.tax_rate, totals.taxableSubtotal) ? (
                 <span className="bg-mark-fill px-1 text-[12px] font-normal text-ink">not set</span>
@@ -334,11 +335,14 @@ function Line({
   label,
   after,
   required = false,
+  missing = false,
   children,
 }: {
   label: string;
   after?: React.ReactNode;
   required?: boolean;
+  /** Required and empty: the box fills yellow (`[data-rf-missing]`). */
+  missing?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -359,7 +363,7 @@ function Line({
           <span className="normal-case tracking-normal">{after}</span>
         ) : null}
       </dt>
-      <dd className="text-right">{children}</dd>
+      <dd className="text-right" data-rf-missing={missing || undefined}>{children}</dd>
     </div>
   );
 }

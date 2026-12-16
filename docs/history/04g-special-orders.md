@@ -6914,3 +6914,13 @@ both left for staff to ask the customer.
   P's in "HAPPY" share item and subtype — is fixed by keying on the index too.
   NOT checked live: the status cell's refusal, because a test that passed
   would change a real order; the dry run covered it.
+- **A REQUIRED FIELD LEFT EMPTY FILLS YELLOW** (Mark, 2026-12-16: "can [you]
+  give any fields that are required but empty a yellow fill?"). The row's `dd`
+  carries `data-rf-missing`, and one unlayered rule in `globals.css` fills
+  `[data-rf-missing] .rf-box` with `--color-mark-fill`. `rf-box` is now part of
+  `BOXED_FIELD_BORDER`, so every boxed control (InlineValue, DateField,
+  TimePicker, PickList) carries it and the rule needs no per-control code. The
+  Info tab reads `missing` from `lib/orderRequirements`; the Delivery tab's
+  Address and the Totals' Tax rate read their own live value. CUSTOMER IS NOT
+  FILLED: an unlinked customer is a Link… BUTTON, not a box, and every button
+  is white. Checked on SO-10310: only Pickup location is yellow.

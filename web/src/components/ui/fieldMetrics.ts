@@ -90,7 +90,10 @@ export const BOXED_FIELDS = true;
 export const BOXED_FIELD = "min-h-9 w-full";
 
 /** The box itself — the resting cue that says "you can change this". */
-export const BOXED_FIELD_BORDER = "border border-hairline hover:border-ink";
+/* `rf-box` marks the box for `[data-rf-missing] .rf-box` in globals.css — a
+   required field left empty fills yellow (Mark, 2026-12-16). It styles
+   nothing by itself. */
+export const BOXED_FIELD_BORDER = "rf-box border border-hairline hover:border-ink";
 
 /** A boxed MULTILINE field grows instead, from a paragraph's worth of floor. */
 export const BOXED_FIELD_TALL = "min-h-16 w-full";
