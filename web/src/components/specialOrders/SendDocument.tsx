@@ -25,7 +25,8 @@ import { sendIntent, type InvoiceCandidate } from "@/lib/customerInvoices";
 import { withFrom } from "@/lib/breadcrumbs";
 import { renderOrderDocument } from "./renderOrderDocument";
 import { logOrderEvents } from "@/lib/specialOrderWrites";
-import { confirmDialog } from "@/lib/confirm";
+import { alertDialog, confirmDialog } from "@/lib/confirm";
+import { documentRefusal, type RequiredField } from "@/lib/orderRequirements";
 import { deliveryEstimateGoAhead } from "@/lib/specialOrderSend";
 
 /**
@@ -86,6 +87,7 @@ export function SendDocument({
   children,
   invoice = null,
   receiptGaps = [],
+  missing = [],
   deliveryEstimate = null,
 }: {
   /**
@@ -108,6 +110,13 @@ export function SendDocument({
    * never asks, because previewing commits to nothing.
    */
   receiptGaps?: string[];
+  /**
+   * WHAT THE ORDER MUST HAVE AND DOESN'T (`lib/orderRequirements`, 235, after
+   * SO-10311). Not empty, Send and Download REFUSE every document — not ask:
+   * a quote with no pickup shop is the paper that sent a customer to the
+   * wrong one. Preview still works, which is how you see the blank.
+   */
+  missing?: RequiredField[];
   /** The website's delivery estimate while the fee is still it
    *  (`unconfirmedDeliveryEstimate`). Download ▸ Quote asks first; Send ▸
    *  Quote asks at the Email tab's Send, where the quote actually goes. */
@@ -229,7 +238,16 @@ export function SendDocument({
       confirmLabel: `${verb} Anyway`,
     });
 
+  /** False, after saying why, when a required field is blank (235). */
+  const requiredGoAhead = async (k: DocumentKind, verb: "sending" | "downloading") => {
+    const why = documentRefusal(missing, DOCUMENT_LABEL[k], verb);
+    if (!why) return true;
+    await alertDialog({ title: "Fill in the required fields first", body: why });
+    return false;
+  };
+
   const download = async (k: DocumentKind) => {
+    if (!(await requiredGoAhead(k, "downloading"))) return;
     if (!(await receiptGoAhead(k, "Download"))) return;
     if (k === "quote" && !(await deliveryEstimateGoAhead(deliveryEstimate, "Download"))) return;
     return run("download", async () => {
@@ -291,6 +309,7 @@ export function SendDocument({
 
   /** Send, with Invoice routed through a customer invoice when one is wired. */
   const sendAct = async (k: DocumentKind) => {
+    if (!(await requiredGoAhead(k, "sending"))) return;
     if (!(await receiptGoAhead(k, "Send"))) return;
     if (k !== "invoice" || !invoice) {
       // To the Email tab, with the document attached there. The number makes

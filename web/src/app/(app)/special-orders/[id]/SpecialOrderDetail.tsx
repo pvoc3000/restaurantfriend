@@ -89,6 +89,8 @@ import {
   readInvoiceTerms,
 } from "@/lib/customerInvoices";
 import { canRefundPayments, canScheduleProduction } from "@/lib/roles";
+import { isRequired, missingRequired, type RequiredField } from "@/lib/orderRequirements";
+import { RequiredMark } from "@/components/ui/RequiredMark";
 
 const SPECIAL_ORDERS_CRUMB = { href: "/special-orders", label: "Orders" };
 
@@ -396,6 +398,29 @@ export async function SpecialOrderDetail({
   }
 
   const lines: OrderLineRow[] = ((lineRows ?? []) as unknown as OrderLineRow[]);
+
+  /**
+   * WHAT THE ORDER MUST HAVE BEFORE IT GOES FURTHER (`lib/orderRequirements`,
+   * migration 235, after SO-10311). Send and Download refuse every document
+   * while it is not empty, Schedule Production refuses, and the database
+   * refuses moving it past Lead. Items are not judged when the lines failed to
+   * load — an error is not an empty order.
+   */
+  const missing: RequiredField[] = missingRequired({
+    kind: row.kind as string,
+    fulfillment: (row.fulfillment as string | null) ?? null,
+    customer_id: (row.customer_id as string | null) ?? null,
+    event_date: (row.event_date as string | null) ?? null,
+    event_time: (row.event_time as string | null) ?? null,
+    location_id: (row.location_id as string | null) ?? null,
+    kitchen_location_id: (row.kitchen_location_id as string | null) ?? null,
+    delivery_address: (row.delivery_address as string | null) ?? null,
+    tax_rate: (row.tax_rate as number | string | null) ?? null,
+    line_count: lineError ? null : lines.length,
+  });
+  /** Does this row carry the red asterisk? Only an order has the list. */
+  const req = (field: RequiredField) =>
+    row.kind === "order" && isRequired(field, (row.fulfillment as string | null) ?? null);
   /**
    * THE CUSTOMER INVOICES THIS ORDER IS ON (124; several since 139 — a
    * deposit, a part payment, the balance). `liveInvoice` is the one billing
@@ -995,6 +1020,7 @@ export async function SpecialOrderDetail({
                       orgSettings: session.orgSettings,
                       today,
                       receiptGaps: orderReceiptGaps,
+                      missing,
                       deliveryEstimate,
                       invoice: {
                         liveInvoiceId: liveInvoice?.id ?? null,
@@ -1023,8 +1049,11 @@ export async function SpecialOrderDetail({
                       today,
                       kitchenCode: codeFor(kitchenId),
                       sellsCode: codeFor(sellsId),
-                      kitchenAssumed: orderKitchenId === null && orderSellsId !== null,
+                      // Only a DELIVERY reaches the dialog without a pickup
+                      // shop now (`missing` blocks a pickup): its kitchen
+                      // stands in as the shop that sells it.
                       sellsAssumed: orderSellsId === null && orderKitchenId !== null,
+                      missing,
                       // You commit the night for the kitchen you are standing in
                       // (Mark, 2026-08-28) — the same rule /schedules generates
                       // under. Null when the order names no shop at all, which
@@ -1185,12 +1214,12 @@ export async function SpecialOrderDetail({
                     ) : (
                       <div aria-hidden />
                     )}
-                    <Row label="Event date">
+                    <Row label="Event date" required={req("event_date")}>
                       <Cell table="special_orders" id={id} column="event_date" kind="date"
                             value={row.event_date as string | null} canWrite={canEditItems}
                             ariaLabel="Event date" />
                     </Row>
-                    <Row label="Event time">
+                    <Row label="Event time" required={req("event_time")}>
                       {/* `TimeCell`, not `Cell`: a `time` column reads back as
                           `10:00:00`. It has to be a client component — `format`
                           is a function, and one passed from here throws. */}
@@ -1215,13 +1244,13 @@ export async function SpecialOrderDetail({
                       />
                     </Row>
                     {/* PICKUP SHOP BEFORE KITCHEN (Mark, 2026-09-29). */}
-                    <Row label="Pickup location">
+                    <Row label="Pickup location" required={req("pickup_location")}>
                       {/* Decision 8: location is where it is PICKED UP… */}
                       <Cell table="special_orders" id={id} column="location_id" kind="pick"
                             options={locationOptions} value={row.location_id as string | null}
                             canWrite={canWrite} ariaLabel="Pickup location" />
                     </Row>
-                    <Row label="Kitchen">
+                    <Row label="Kitchen" required={req("kitchen")}>
                       {/* …and kitchen is where it is MADE. */}
                       <Cell table="special_orders" id={id} column="kitchen_location_id" kind="pick"
                             options={locationOptions} value={row.kitchen_location_id as string | null}
@@ -1296,7 +1325,7 @@ export async function SpecialOrderDetail({
                         lead — every phone order, and everything the inquiry
                         form will create — said "None linked" forever with
                         nothing to press. */}
-                    <Row label="Customer">
+                    <Row label="Customer" required={req("customer")}>
                       <span className="flex flex-wrap items-center gap-3">
                         {/* With nothing linked and a pen in hand, Link stands
                             where the name would; "None linked" is left for
@@ -1545,6 +1574,7 @@ export async function SpecialOrderDetail({
                     shopRates={(rateRows ?? []) as { code: string; tax_rate: number | string | null }[]}
                     isDelivery={row.fulfillment === "delivery"}
                     canWrite={canWrite && !refundedInFull}
+                    taxRequired={req("tax_rate")}
                   />
                 </div>
 
@@ -1628,7 +1658,8 @@ export async function SpecialOrderDetail({
                         orgSettings: session.orgSettings,
                         today,
                         receiptGaps: orderReceiptGaps,
-                      deliveryEstimate,
+                        missing,
+                        deliveryEstimate,
                       }
                     : null
                 }
@@ -1687,18 +1718,29 @@ export async function SpecialOrderDetail({
 function Row({
   label,
   wide = false,
+  required = false,
   className = "",
   children,
 }: {
   label: string;
   wide?: boolean;
+  /** The red asterisk — `lib/orderRequirements` says which (235). */
+  required?: boolean;
   /** Extra room under a row — the gap that ends the top block (2026-09-23). */
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className={`${wide ? "space-y-1 sm:col-span-2" : "space-y-1"} ${className}`}>
-      <dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</dt>
+      <dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+        {label}
+        {required && (
+          <>
+            {" "}
+            <RequiredMark />
+          </>
+        )}
+      </dt>
       <dd>{children}</dd>
     </div>
   );

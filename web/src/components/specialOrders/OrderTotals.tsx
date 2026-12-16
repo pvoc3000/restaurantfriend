@@ -1,5 +1,6 @@
 "use client";
 
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { useState, useTransition } from "react";
 import { BOXED_FIELDS } from "@/components/ui/fieldMetrics";
 import { useRouter } from "next/navigation";
@@ -37,6 +38,7 @@ export function OrderTotals({
   shopRates,
   isDelivery,
   canWrite,
+  taxRequired = false,
 }: {
   id: string;
   totals: Totals;
@@ -48,6 +50,9 @@ export function OrderTotals({
   /** Decision 22's figure, or null outside the cutoff. */
   rushSuggestion: number | null;
   canWrite: boolean;
+  /** The Tax rate label wears the red asterisk — an order's, not a
+   *  template's (`lib/orderRequirements`, 235). */
+  taxRequired?: boolean;
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -146,6 +151,7 @@ export function OrderTotals({
               nothing. 0% is a rate and is not flagged. */}
           <Line
             label="Tax rate"
+            required={taxRequired}
             after={
               missingTaxRate(inputs.tax_rate, totals.taxableSubtotal) ? (
                 <span className="bg-mark-fill px-1 text-[12px] font-normal text-ink">not set</span>
@@ -327,16 +333,28 @@ export function OrderTotals({
 function Line({
   label,
   after,
+  required = false,
   children,
 }: {
   label: string;
   after?: React.ReactNode;
+  required?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
       <dt className="flex items-baseline gap-2 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-        {label}
+        {/* One span, so the gap-2 does not open between the label and its
+            asterisk. */}
+        <span>
+          {label}
+          {required && (
+            <>
+              {" "}
+              <RequiredMark />
+            </>
+          )}
+        </span>
         {after ? (
           <span className="normal-case tracking-normal">{after}</span>
         ) : null}

@@ -620,7 +620,14 @@ export function kitchenOrderPages(
                     <View style={s.statMarked}>
                       <Text style={s.statValue}>{time || "—"}</Text>
                     </View>
-                    <Text style={s.statSub}>{order.location_code ?? ""}</Text>
+                    {/* WHERE IT GOES, and an arrow when that is not the
+                        kitchen it is made in (235, after SO-10311 waited at
+                        DF01 for a customer at DF02). */}
+                    <Text style={s.statSub}>
+                      {order.location_code && order.location_code !== order.kitchen_code
+                        ? `→ ${order.location_code}`
+                        : order.location_code ?? ""}
+                    </Text>
                   </View>
                 </View>
               </View>
@@ -646,7 +653,16 @@ export function kitchenOrderPages(
                   <Text style={s.sectionHead}>Order</Text>
                   <Field label="Taken by" value={order.taken_by} />
                   <Field label="Taken" value={order.date_initiated} />
-                  <Field label="Handoff" value={delivery ? "Delivery" : "Pickup"} />
+                  <Field
+                    label="Handoff"
+                    value={
+                      delivery
+                        ? "Delivery"
+                        : order.location_code
+                          ? `Pickup at ${order.location_code}`
+                          : "Pickup"
+                    }
+                  />
                 </View>
                 <View style={s.block}>
                   <Text style={s.sectionHead}>Contact</Text>

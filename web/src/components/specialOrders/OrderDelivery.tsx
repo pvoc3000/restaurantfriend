@@ -1,5 +1,6 @@
 "use client";
 
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -181,7 +182,10 @@ export function OrderDelivery({
           <section className="space-y-3">
             <SectionHeading>Where</SectionHeading>
             <div className={GRID}>
-              <Row label="Address" wide>
+              {/* REQUIRED (235): the Delivery tab exists only on a delivery
+                  order, where the address is what Pickup location is to a
+                  pickup — `lib/orderRequirements`. */}
+              <Row label="Address" wide required>
                 {canWrite ? (
                   <InlineValue
                     boxed={BOXED_FIELDS}
@@ -352,17 +356,28 @@ function Row({
   label,
   wide = false,
   first = false,
+  required = false,
   children,
 }: {
   label: string;
   wide?: boolean;
   /** Begins a line — column 1. */
   first?: boolean;
+  /** The red asterisk (`lib/orderRequirements`, 235). */
+  required?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className={`space-y-1 ${wide ? "sm:col-span-2 sm:col-start-1" : first ? "sm:col-start-1" : ""}`}>
-      <dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</dt>
+      <dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+        {label}
+        {required && (
+          <>
+            {" "}
+            <RequiredMark />
+          </>
+        )}
+      </dt>
       <dd>{children}</dd>
     </div>
   );

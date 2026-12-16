@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "rea
 import { useRouter } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/client";
-import { confirmDialog } from "@/lib/confirm";
+import { alertDialog, confirmDialog } from "@/lib/confirm";
+import { documentRefusal, type RequiredField } from "@/lib/orderRequirements";
 import { BUTTON_CLASS, PRIMARY_BUTTON_CLASS } from "@/components/ui/buttons";
 import { FORM_FIELD_DRESS } from "@/components/ui/fieldMetrics";
 import { MenuButton } from "@/components/ui/MenuButton";
@@ -50,6 +51,9 @@ export type OrderEmailDocuments = {
   today: string;
   /** What the order still lacks for its receipt; attaching one asks first. */
   receiptGaps: string[];
+  /** Required fields still blank (`lib/orderRequirements`, 235): attaching or
+   *  sending any of the order's documents is refused while there are any. */
+  missing: RequiredField[];
   /** The website's delivery estimate while the fee is still it
    *  (`unconfirmedDeliveryEstimate`); sending a quote asks first. */
   deliveryEstimate: number | null;
@@ -353,8 +357,17 @@ export function OrderEmails({
     );
   }
 
+  /** False, after saying why, when a required field is blank (235). */
+  async function requiredGoAhead(kind: DocumentKind): Promise<boolean> {
+    const why = documentRefusal(documents?.missing ?? [], DOCUMENT_LABEL[kind], "sending");
+    if (!why) return true;
+    await alertDialog({ title: "Fill in the required fields first", body: why });
+    return false;
+  }
+
   async function prepare(kind: DocumentKind): Promise<PreparedDocument | null> {
     if (!documents) return null;
+    if (!(await requiredGoAhead(kind))) return null;
     if (!(await receiptGoAhead(kind))) return null;
     setBusy("attach");
     setError(null);
@@ -632,6 +645,9 @@ export function OrderEmails({
     });
 
   const send = async () => {
+    // Again at Send: a document attached before a field was blanked must not
+    // go out with the blank.
+    if (doc && !(await requiredGoAhead(doc.kind))) return;
     if (doc?.kind === "quote" && !(await deliveryEstimateGoAhead(documents?.deliveryEstimate, "Send"))) {
       return;
     }

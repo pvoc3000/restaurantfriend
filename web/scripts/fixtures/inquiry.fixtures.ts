@@ -42,6 +42,7 @@ function full(over: Partial<InquiryDraft> = {}): InquiryDraft {
     occasion: "Birthday",
     eventDate: "2026-10-30",
     eventTime: "10:00",
+    locationId: "df02",
     ...over,
   });
 }
@@ -150,7 +151,17 @@ test("REQUIRED (135, Mark 2026-09-24): name, email, phone, occasion, date, time"
 });
 
 test("everything else stays optional", () => {
-  eq(validateInquiry(full({ address: "", locationId: "", description: "", allergies: "", interest: "" })), {});
+  eq(validateInquiry(full({ address: "", description: "", allergies: "", interest: "" })), {});
+});
+
+test("a PICKUP needs a shop (235, SO-10311); a delivery never does", () => {
+  eq(Object.keys(validateInquiry(full({ locationId: "" }))), ["locationId"]);
+  eq(Object.keys(validateInquiry(full({ locationId: "  " }))), ["locationId"]);
+  eq(validateInquiry(full({ fulfillment: "delivery", address: "5107 York Blvd", locationId: "" })), {});
+  no(inquiryIsSubmittable(full({ locationId: "" })));
+  eq(inquiryStateMessage("location_required").ok, false);
+  ok(inquiryStateMessage("location_required").title !== inquiryStateMessage("nonsense").title,
+     "the refusal has its own words, not the fallback");
 });
 
 test("a DELIVERY needs an address (136); a pickup never does", () => {

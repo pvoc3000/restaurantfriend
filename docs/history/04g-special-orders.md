@@ -6825,3 +6825,72 @@ lead: "if someone pushes a special order to production, the status should be
   with no schedule, and the live function had no 234 change.
 - A standing order's day at Quote (223) is promoted too when scheduled by
   hand — Mark's choice covers it.
+
+### 2026-12-16 — required fields; a pickup names its shop (migration 235, WRITTEN, not applied)
+
+**The incident.** SO-10311 came in through /inquiry with "No preference" for
+its pickup shop. `inquiry_price_location` fell to the first open shop by code,
+DF01, and 152 made that the kitchen; the pickup shop stayed null. The quote,
+the approval and the receipt printed "—" for Location, the schedule dialog's
+`pickup ?? kitchen` recorded it as sold at DF01 (with its yellow note), and the
+customer went to DF02 while the order waited at DF01. Mark: "a customer should
+probably have to choose a location for pickup … if the pickup location is
+blank, that should be a blocker … We should make a list of required fields."
+
+**Measured first** over the 228 orders made in the app since 2026-10-01: the
+only required field ever missing past Lead was the pickup shop — 7 orders, all
+from /inquiry — plus one order with no customer and one quote with no items.
+So one list costs the ordinary path nothing. Open at the time: **SO-10310**
+(Order, Dec 18) and **SO-10124** (Quote, Jan 27), both pickups with no shop,
+both left for staff to ask the customer.
+
+- **THE LIST** is `lib/orderRequirements` and, the same in SQL,
+  `special_order_missing(order)`: Customer · Event date · Event time · Pickup
+  location (pickup) or Delivery address (delivery) · Kitchen · Tax rate ·
+  Items. A zero tax rate is a rate. Templates and standing orders are never
+  judged; a LEAD may be incomplete.
+- **THE DATABASE REFUSES** (`trg_special_orders_require_fields`), by any route:
+  moving an order into Quote, Invoice or Order from anything else ("Fill in
+  Pickup location before moving SO-10311 to Quote."); scheduling production
+  ("… before scheduling production for SO-10310."); and blanking a required
+  field on an order past Lead ("Pickup location is required once an order is
+  past Lead."). Only what the write itself emptied is refused, so a FileMaker
+  order already missing its shop can still have its note edited. A pickup ↔
+  delivery switch is NOT a blanking: the address is typed on the Delivery tab,
+  which only appears after the switch. Inserts are not judged.
+- **THE SCREENS REFUSE FIRST**: Send ▸ and Download ▸ every document (quote,
+  invoice, receipt, kitchen order), the Email tab's attach and Send, and
+  Schedule Production all stop with "Fill in … before sending the quote." An
+  email cannot be unsent, so the screen must refuse before it goes, not after.
+  Preview is never refused — it is how you see the blank.
+- **THE RED ASTERISK** is `ui/RequiredMark` (moved out of `/inquiry`'s form):
+  Event date, Event time, Pickup location (pickups), Kitchen, Customer, the
+  Delivery tab's Address and the Items tab's Tax rate.
+- **NEEDS ATTENTION** names the blank ahead of everything the app works out —
+  "Missing pickup location" — on an order past Lead whose event has not
+  passed (the 8,000 FileMaker orders with no shop must not light up). The list
+  and the start-page widget now select `customer_id`, `delivery_address` (and
+  the widget `event_time`), because an unselected column reads as missing.
+- **/inquiry**: "Preferred location" is now **Pickup location**, required, with
+  no "No preference". `create_inquiry` (232 verbatim otherwise) refuses a pickup
+  with no shop (`location_required`) and a named shop that no longer resolves
+  (it used to be dropped to null); and the kitchen is never a shop nobody
+  named — a delivery measured from no shop arrives with no kitchen, and says
+  so.
+- **The schedule dialog** lost its `kitchenAssumed` note (a missing kitchen is
+  refused now); a delivery's "sold at its kitchen" is the only coercion left.
+- **The kitchen sheet** says `Pickup at DF02` under Handoff, and `→ DF02` under
+  the pickup time when the pickup shop is not the kitchen.
+- **Dry run on the hosted DB (raised, nothing committed):** a complete lead to
+  Quote passed; SO-10246 (no items) to Quote refused; a note on SO-10310
+  passed; scheduling SO-10310 refused; filling its shop passed, blanking it
+  again refused; blanking SO-10274's tax refused; switching SO-10274 to
+  delivery passed; blanking SO-10322's shop while moving it to Order refused;
+  `create_inquiry` with no shop and with a random shop id both answered
+  `location_required` (the number function stubbed, no sequence read).
+  Afterwards: SO-10322 still a lead, SO-10310 still blank, no trigger and no
+  `special_order_missing` live.
+- **Not covered:** deleting an order's last item past Lead (another table);
+  New invoice from the Payments tab or a customer record does not consult the
+  list; the order screens were checked by type and fixtures but NOT in a
+  browser (the pane was at the shared-iPad PIN screen). /inquiry was.

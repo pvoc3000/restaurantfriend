@@ -39,6 +39,8 @@ export type InquiryState =
   | "time_required"
   // Migration 136: a delivery needs an address.
   | "address_required"
+  // Migration 235: a pickup needs a shop (SO-10311).
+  | "location_required"
   | "email_invalid"
   | "date_invalid"
   | "time_invalid"
@@ -122,10 +124,12 @@ function candidateShops(blackouts: InquiryBlackouts): string[] {
 }
 
 /**
- * The shop a "No preference" inquiry for `date` goes to: the first that is NOT
- * blacked out that day, or null when every one is (Mark, 2026-10-10: "a
+ * The shop an inquiry that names none yet for `date` goes to: the first that
+ * is NOT blacked out that day, or null when every one is (Mark, 2026-10-10: "a
  * blackout at either shop should set the location of the inquiry to the other
  * shop automatically"). `create_inquiry` makes the same choice (migration 192).
+ * Since 235 a pickup must name its shop to be sent, so this only judges the
+ * page before one is chosen, and a delivery not yet measured from one.
  */
 export function inquiryShopFor(blackouts: InquiryBlackouts, date: string): string | null {
   const shops = candidateShops(blackouts);
@@ -395,6 +399,13 @@ export type InquiryErrors = Partial<Record<keyof InquiryDraft, string>>;
  * the page marks each of these after its label. Until then only the name and
  * ONE way to reach them were required, and nothing on the page said so.
  * Migration 135 refuses the same set; keep the two in step by hand.
+ *
+ * THE PICKUP SHOP JOINED THEM IN 235 (Mark, 2026-12-16, after SO-10311: a
+ * customer chose "No preference", the order went to DF01 by alphabet, and
+ * they went to DF02). Required for a PICKUP only — a delivery's shop is the
+ * nearest one, worked out from the address — so it is not in this list,
+ * whose keys are required whatever the fulfillment; its label is marked by
+ * hand, as the delivery address's is.
  */
 export const INQUIRY_REQUIRED: readonly (keyof InquiryDraft)[] = [
   "name",
@@ -409,10 +420,8 @@ export const INQUIRY_REQUIRED: readonly (keyof InquiryDraft)[] = [
  * What is wrong with this draft, keyed by field so the message can sit under
  * the box it is about.
  *
- * REQUIRED: a name, and ONE WAY TO REACH THEM. Everything else is optional,
- * including the date — a lead is the beginning of a conversation, and refusing
- * somebody who has not decided when their party is would turn away exactly the
- * inquiries this shop wants.
+ * What is required is `INQUIRY_REQUIRED`, plus an address for a delivery and
+ * a shop for a pickup; the rest is optional.
  */
 export function validateInquiry(
   draft: InquiryDraft,
@@ -449,6 +458,12 @@ export function validateInquiry(
   // only shows for a delivery, and a pickup never sends one.
   if (draft.fulfillment === "delivery" && !draft.address.trim()) {
     errors.address = "Where are we delivering to?";
+  }
+  // A PICKUP needs a shop (235). "No preference" is gone: everybody collects
+  // from SOME shop, and a lead that named none was sent to the first one in
+  // the alphabet while the customer went to the other.
+  if (draft.fulfillment === "pickup" && !draft.locationId.trim()) {
+    errors.locationId = "Choose the shop you’ll pick up from.";
   }
 
   if (!draft.occasion.trim()) {
@@ -556,6 +571,8 @@ export function inquiryStateMessage(state: InquiryState | string): {
       return { ok: false, title: "What’s the occasion?", body: "A birthday, a wedding, an office party — tell us what it’s for." };
     case "address_required":
       return { ok: false, title: "Where are we delivering to?", body: "Add the delivery address, or choose pickup." };
+    case "location_required":
+      return { ok: false, title: "Where will you pick it up?", body: "Choose the shop you’ll pick up from." };
     case "date_required":
       return { ok: false, title: "When do you need it?", body: "Choose a date." };
     case "date_past":

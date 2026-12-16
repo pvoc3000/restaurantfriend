@@ -153,7 +153,7 @@ export default async function SpecialOrdersPage({
        tax_rate, discount_amount, discount_rate, delivery_charge, rush_fee, rush_rate,
        quote_sent_at, quote_returned_at, invoice_sent_at, invoice_paid_at,
        receipt_sent_at, delivery_scheduled_at, order_printed_at, order_scheduled_at,
-       location_id, kitchen_location_id,
+       location_id, kitchen_location_id, customer_id, delivery_address,
        customers ( id, first_name, last_name, company )`
     )
     .eq("org_id", session.membership.org_id)

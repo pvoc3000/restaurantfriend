@@ -49,11 +49,11 @@ async function loadSpecialOrders(
   const { data, error } = await supabase
     .from("special_orders")
     .select(
-      `id, number, kind, status, todo, flag_reason, flag_source, title, event_date, fulfillment,
+      `id, number, kind, status, todo, flag_reason, flag_source, title, event_date, event_time, fulfillment,
        ignore_balance, standing_order_id, tax_rate, discount_amount, discount_rate, delivery_charge, rush_fee, rush_rate,
        quote_sent_at, quote_returned_at, invoice_sent_at, invoice_paid_at,
        receipt_sent_at, delivery_scheduled_at, order_printed_at, order_scheduled_at,
-       location_id, kitchen_location_id,
+       location_id, kitchen_location_id, customer_id, delivery_address,
        customers ( first_name, last_name, company )`
     )
     .eq("org_id", orgId)

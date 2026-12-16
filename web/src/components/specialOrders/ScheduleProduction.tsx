@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { missingSentence, type RequiredField } from "@/lib/orderRequirements";
 import Link from "next/link";
 
 import { createClient } from "@/lib/supabase/client";
@@ -95,8 +96,8 @@ export function ScheduleProduction({
   today,
   kitchenCode,
   sellsCode,
-  kitchenAssumed,
   sellsAssumed,
+  missing,
   lines,
   scheduleId,
   scheduleLineCount,
@@ -118,13 +119,16 @@ export function ScheduleProduction({
   eventDate: string | null;
   /** The ORG's calendar day. Never `new Date()` — see `lib/today`. */
   today: string;
-  /** Already coerced by the caller: kitchen ?? pickup shop. */
+  /** The order's kitchen, or its pickup shop when it names none — which
+   *  `missing` now refuses, so in practice the kitchen. */
   kitchenCode: string | null;
   sellsCode: string | null;
-  /** True when the order names no kitchen and the pickup shop stood in. */
-  kitchenAssumed: boolean;
-  /** True when the order names no pickup shop and the kitchen stood in. */
+  /** True when the order names no pickup shop and the kitchen stood in —
+   *  a DELIVERY, since a pickup with no shop is refused by `missing`. */
   sellsAssumed: boolean;
+  /** What the order lacks (`lib/orderRequirements`, migration 235). Not
+   *  empty, nothing is scheduled: the dialog says what to fill in. */
+  missing: RequiredField[];
   lines: SchedulableLine[];
   scheduleId: string | null;
   scheduleLineCount: number;
@@ -228,8 +232,14 @@ export function ScheduleProduction({
   // Why this order cannot be scheduled, in words. The button STAYS ENABLED and
   // the dialog says it: a disabled control explains itself only on hover and the
   // iPad has none, and both of these need a sentence rather than a shrug.
+  //
+  // THE REQUIRED FIELDS COME FIRST (235, after SO-10311): a night committed
+  // to an order with no pickup shop is how that order went to the wrong one.
+  // The database refuses the same thing; this says it before you pick a date.
   const blocker =
-    kitchenCode === null
+    missing.length > 0
+      ? missingSentence(missing, "scheduling production")
+      : kitchenCode === null
       ? "This order has no kitchen and no pickup shop, so there is nowhere to make it."
       : !atThisKitchen
         ? `This order is made at ${kitchenCode}${
@@ -337,22 +347,19 @@ export function ScheduleProduction({
               </label>
             </div>
 
-            {/* BOTH COERCIONS ARE NAMED, which is 040's own rule for the
-                generator ("names every coercion in its receipt"). Each of these
-                columns is NOT NULL on a schedule and nullable on an order — the
-                kitchen is filled on 83% of rows and the pickup shop only on
-                recent ones — so silence here would let somebody commit a night
-                to a shop the order never mentioned. */}
+            {/* THE COERCION IS NAMED, which is 040's own rule for the generator
+                ("names every coercion in its receipt"). There used to be two;
+                since 235 a missing kitchen or a pickup's missing shop is
+                refused above, so only a delivery's — it has no pickup shop by
+                nature — is left to name. */}
             <p className="text-sm">
               Made at <span className="font-bold">{kitchenCode}</span>, picked up at{" "}
               <span className="font-bold">{sellsCode}</span>.
             </p>
-            {kitchenAssumed || sellsAssumed ? (
+            {sellsAssumed ? (
               <p className="text-[13px]">
                 <span className="bg-mark-fill px-1">
-                  {kitchenAssumed
-                    ? `This order names no kitchen, so ${kitchenCode} will make it.`
-                    : `This order names no pickup shop, so the schedule records it as sold at ${sellsCode}.`}
+                  {`A delivery has no pickup shop, so the schedule records it as sold at ${sellsCode}, its kitchen.`}
                 </span>
               </p>
             ) : null}

@@ -16,6 +16,7 @@
  */
 
 import type { PickOption } from "@/components/ui/PickList";
+import { listLabels, missingRequired } from "./orderRequirements";
 
 /* ==========================================================================
  * 1. THE VOCABULARY
@@ -821,6 +822,13 @@ export type AttentionOrder = MoneyOrder & {
   flag_source?: string | null;
   /** A standing order's day at Quote is owed (`countsAsOwed`, 223). */
   standing_order_id?: string | null;
+  // `lib/orderRequirements` (235). SELECT THEM: an unselected column reads as
+  // missing, and every upcoming order would claim to need it.
+  customer_id: string | null;
+  event_time: string | null;
+  location_id: string | null;
+  kitchen_location_id: string | null;
+  delivery_address: string | null;
 };
 
 /**
@@ -853,6 +861,17 @@ export function needsAttention(
 
   const days = order.event_date ? businessDaysUntil(today, order.event_date) : null;
   const past = order.event_date ? order.event_date < today : false;
+
+  // A REQUIRED FIELD IS BLANK (235, Mark, 2026-12-16). Before everything the
+  // app works out, because nothing after it can go right without it — SO-10311
+  // was paid, printed and scheduled with no pickup shop, and went to the wrong
+  // one. Not on a lead, which may be incomplete, nor on a past event, where
+  // 8,000 FileMaker orders with no pickup shop would all light up. The lines
+  // are not judged here: the callers do not fetch them as a count.
+  if (!past && order.status !== "lead") {
+    const missing = missingRequired({ ...order, line_count: null });
+    if (missing.length > 0) return `Missing ${listLabels(missing).toLowerCase()}`;
+  }
 
   // A past event, which is the end of the list and the only branch that can
   // fire for one — so nothing below needs a `past` guard.

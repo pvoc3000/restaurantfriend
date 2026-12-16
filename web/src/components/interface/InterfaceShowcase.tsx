@@ -1,5 +1,6 @@
 "use client";
 
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { LOCATION_KIND_OPTIONS } from "@/lib/locations";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
@@ -500,6 +501,14 @@ function ChoosingBlock() {
               { key: "will", label: "Will order", count: 41 },
             ]}
           />
+        </Specimen>
+        <Specimen name="RequiredMark">
+          <dl className="space-y-1">
+            <dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              Pickup location <RequiredMark />
+            </dt>
+            <dd className="text-[14px]">DF02</dd>
+          </dl>
         </Specimen>
         <Specimen name="TabPicker · alert (ui/AlertMark)" wide>
           <TabPicker

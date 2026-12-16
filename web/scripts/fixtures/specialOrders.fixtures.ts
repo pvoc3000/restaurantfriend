@@ -88,6 +88,14 @@ function order(over: Partial<AttentionOrder> = {}): AttentionOrder {
     receipt_sent_at: null,
     todo: null,
     flag_reason: null,
+    // COMPLETE by default (`lib/orderRequirements`, 235), so every other
+    // attention case is judged on what it is about rather than on a blank.
+    tax_rate: 0.0975,
+    customer_id: "cust-1",
+    event_time: "10:00",
+    location_id: "df01",
+    kitchen_location_id: "df01",
+    delivery_address: null,
     ...over,
   };
 }
@@ -343,6 +351,39 @@ test("a cancelled order is never in the queue", () => {
   eq(needsAttention(order({ status: "cancelled" }), "2026-08-17", unpaid), null);
 });
 
+test("a blank REQUIRED field is named, ahead of everything worked out (235, SO-10311)", () => {
+  const healthy = { event_date: "2026-09-30", order_printed_at: "2026-08-01", order_scheduled_at: "2026-08-01" };
+  eq(needsAttention(order({ ...healthy, location_id: null }), "2026-08-17", paid), "Missing pickup location");
+  eq(
+    needsAttention(order({ ...healthy, location_id: null, tax_rate: null }), "2026-08-17", paid),
+    "Missing pickup location and tax rate"
+  );
+  // Ahead of the money: an unpaid order with no shop says the shop first.
+  eq(needsAttention(order({ event_date: "2026-08-18", location_id: null }), "2026-08-17", unpaid), "Missing pickup location");
+  // A flag still outranks it — a person said what to look at.
+  eq(needsAttention(order({ ...healthy, location_id: null, flag_reason: "Call them" }), "2026-08-17", paid), "Call them");
+});
+
+test("a lead may be incomplete, a past event is not chased, and a delivery needs no shop", () => {
+  const healthy = { event_date: "2026-09-30", order_printed_at: "2026-08-01", order_scheduled_at: "2026-08-01" };
+  eq(needsAttention(order({ ...healthy, status: "lead", location_id: null }), "2026-08-17", paid), null);
+  eq(needsAttention(order({ event_date: "2026-08-01", location_id: null, receipt_sent_at: "2026-08-02" }), "2026-08-17", paid), null,
+     "8,000 FileMaker orders with no shop must not light up");
+  eq(
+    needsAttention(
+      order({ ...healthy, fulfillment: "delivery", location_id: null, delivery_address: "5107 York Blvd",
+              delivery_scheduled_at: "2026-08-01" }),
+      "2026-08-17",
+      paid
+    ),
+    null
+  );
+  eq(
+    needsAttention(order({ ...healthy, fulfillment: "delivery", delivery_scheduled_at: "2026-08-01" }), "2026-08-17", paid),
+    "Missing delivery address"
+  );
+});
+
 test("an unanswered quote is counted from when it was SENT", () => {
   // Sent 6 business days ago, event still far off — the event date is not the
   // clock here, which is the case a naive "event is close" rule would miss.
@@ -392,6 +433,7 @@ test("a delivery with no booking, close to the event", () => {
   const o = order({
     event_date: "2026-08-18",
     fulfillment: "delivery",
+    delivery_address: "5107 York Blvd",
     order_printed_at: "2026-08-01",
     order_scheduled_at: "2026-08-01",
   });

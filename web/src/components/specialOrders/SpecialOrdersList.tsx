@@ -99,6 +99,11 @@ export type SpecialOrderRow = {
   fulfillment: string | null;
   location_code: string | null;
   kitchen_code: string | null;
+  /** The raw columns `needsAttention` reads for `lib/orderRequirements` (235). */
+  location_id: string | null;
+  kitchen_location_id: string | null;
+  customer_id: string | null;
+  delivery_address: string | null;
   customer: { id: string; first_name: string | null; last_name: string | null; company: string | null } | null;
   standing_days: number[] | null;
   /** Set when 099 materialized this day FROM a standing order; null on a

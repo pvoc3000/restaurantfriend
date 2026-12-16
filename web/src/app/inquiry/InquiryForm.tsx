@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { RequiredMark } from "@/components/ui/RequiredMark";
 
 import { DateField } from "@/components/ui/DateField";
 import { TimePicker } from "@/components/ui/TimePicker";
@@ -125,9 +126,10 @@ export function InquiryForm({ orgId }: { orgId: string }) {
   // `create_inquiry` falls to. So the calendar greys out exactly the days the
   // gate would refuse, and changing the shop can change them.
   //
-  // WITH NO SHOP NAMED the inquiry goes to whichever shop IS taking orders that
-  // day (migration 192), so a date is refused only when every shop is off —
-  // and the basket is priced at the shop it will actually go to.
+  // WITH NO SHOP NAMED YET — a pickup before its shop is chosen (235 requires
+  // one to submit), or a delivery not yet measured — the page judges as 192's
+  // routing would: a date is refused only when every shop is off, and the
+  // basket is priced at the first shop taking orders that day.
   const unavailable = (date: string) => inquiryBlackoutOn(blackouts, date, priceLocation);
   const upcomingBlackouts = inquiryBlackoutNotices(blackouts, priceLocation).slice(0, 6);
   const routedShop =
@@ -387,8 +389,9 @@ export function InquiryForm({ orgId }: { orgId: string }) {
         </p>
         {/* The key to the mark every required label carries (Mark, 2026-09-24:
             "Indicate the fields that are required by putting a symbol or
-            glyph after the label"). */}
-        <p className="text-[13px] text-muted">
+            glyph after the label"). Hidden from screen readers, which hear
+            "(required)" on each field instead and need no key. */}
+        <p aria-hidden className="text-[13px] text-muted">
           <RequiredMark /> Required
         </p>
       </header>
@@ -470,14 +473,21 @@ export function InquiryForm({ orgId }: { orgId: string }) {
           </div>
         </Field>
 
-        {shops.length > 0 && draft.fulfillment === "pickup" && (
-          <Field label="Preferred location">
+        {/* PICKUP ONLY, AND REQUIRED (migration 235, Mark, 2026-12-16).
+            "No preference" sent SO-10311 to DF01 by alphabet while the
+            customer went to DF02. Shown even before the shops arrive, so the
+            error that holds the button is never under a hidden field. */}
+        {draft.fulfillment === "pickup" && (
+          <Field label="Pickup location" required error={shown.locationId}>
             <select
               value={draft.locationId}
               onChange={(e) => set("locationId", e.target.value)}
-              className={inputClass()}
+              aria-required
+              className={inputClass(shown.locationId)}
             >
-              <option value="">No preference</option>
+              <option value="" disabled>
+                Choose a shop
+              </option>
               {shops.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -675,7 +685,6 @@ function Field({
           <>
             {" "}
             <RequiredMark />
-            <span className="sr-only"> (required)</span>
           </>
         )}
       </span>
@@ -686,16 +695,6 @@ function Field({
         <span className="block text-[13px] text-muted">{hint}</span>
       ) : null}
     </label>
-  );
-}
-
-/** The required mark: an asterisk in the error colour, hidden from screen
- *  readers, which hear "(required)" beside it instead. */
-function RequiredMark() {
-  return (
-    <span aria-hidden className="font-semibold text-accent">
-      *
-    </span>
   );
 }
 
