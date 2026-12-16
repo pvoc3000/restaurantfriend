@@ -6826,7 +6826,7 @@ lead: "if someone pushes a special order to production, the status should be
 - A standing order's day at Quote (223) is promoted too when scheduled by
   hand — Mark's choice covers it.
 
-### 2026-12-16 — required fields; a pickup names its shop (migration 235, WRITTEN, not applied)
+### 2026-12-16 — required fields; a pickup names its shop (migration 235, APPLIED 2026-12-16)
 
 **The incident.** SO-10311 came in through /inquiry with "No preference" for
 its pickup shop. `inquiry_price_location` fell to the first open shop by code,
@@ -6894,3 +6894,9 @@ both left for staff to ask the customer.
   New invoice from the Payments tab or a customer record does not consult the
   list; the order screens were checked by type and fixtures but NOT in a
   browser (the pane was at the shared-iPad PIN screen). /inquiry was.
+- **APPLIED 2026-12-16** by Claude at Mark's word ("Apply 235"), through
+  `supabase db query --linked -f`. Before: the live `create_inquiry` hashed to
+  232's md5 (82835063…) and no trigger existed. After: the trigger is live,
+  `special_order_missing` names Pickup location on SO-10310 and SO-10124 and
+  nothing on SO-10274, `create_inquiry` carries `location_required`, and anon
+  cannot execute the new function.

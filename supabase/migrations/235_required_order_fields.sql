@@ -35,6 +35,8 @@
 --    no longer resolves is refused rather than dropped, and the kitchen is
 --    never a shop nobody named.
 --
+-- APPLIED 2026-12-16 (Claude, at Mark's word).
+--
 -- ORDER: the web change first or together — until it ships, the form still
 -- offers "No preference", which this refuses with a state the old page words
 -- as its generic failure. Wrap in begin/commit. RERUNNABLE.
