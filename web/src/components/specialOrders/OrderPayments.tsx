@@ -150,7 +150,7 @@ export function OrderPayments({
   const memoDelivery = useMemo(() => normalizeDelivery(mc?.raw), [mc?.raw]);
   const memoInvoiceOf = (p: PaymentRow) =>
     p.customer_invoice_id && mc?.invoices.some((i) => i.id === p.customer_invoice_id) ? p.customer_invoice_id : null;
-  const [opening, setOpening] = useState<"invoice" | "payment" | null>(null);
+  const [opening, setOpening] = useState<"invoice" | "balance" | "payment" | null>(null);
 
   /**
    * RECORDING THE MONEY IS THE PAID EVENT (Mark, 2026-08-21) — asked only
@@ -227,12 +227,21 @@ export function OrderPayments({
             left to bill, and one that shrank is billed for more than it now
             comes to. */}
         {ctx && invoices.length > 0 && Math.abs(ctx.unbilled) >= 0.01 ? (
-          <p className="text-[13px]">
+          <p className="flex flex-wrap items-center gap-3 text-[13px]">
             <span className="box-decoration-clone bg-mark-fill px-1">
               {ctx.unbilled > 0
                 ? `${money(ctx.unbilled)} of this order is not on an invoice yet.`
                 : `Its invoices bill ${money(-ctx.unbilled)} more than the order now comes to.`}
             </span>
+            {/* THE NEXT STEP, BESIDE THE SENTENCE THAT CALLS FOR IT (Mark,
+                2026-12-16, SO-10313: additions to a paid order went to
+                Revise… instead). New Invoice with Balance Due chosen, then
+                straight to the draft's Send. */}
+            {canWrite && ctx.unbilled > 0 ? (
+              <button type="button" className={SMALL_BUTTON_CLASS} onClick={() => setOpening("balance")}>
+                Send Invoice for Balance…
+              </button>
+            ) : null}
           </p>
         ) : null}
         {invoices.length === 0 ? (
@@ -383,8 +392,9 @@ export function OrderPayments({
 
 
       {error ? <p className="text-[13px] text-accent">{error}</p> : null}
-      {opening === "invoice" && ctx && (
+      {(opening === "invoice" || opening === "balance") && ctx && (
         <NewInvoiceDialog
+          sendAfter={opening === "balance"}
           orderId={orderId}
           orderNumber={ctx.orderNumber}
           total={ctx.total}

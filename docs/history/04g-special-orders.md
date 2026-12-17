@@ -6924,3 +6924,32 @@ both left for staff to ask the customer.
   Address and the Totals' Tax rate read their own live value. CUSTOMER IS NOT
   FILLED: an unlinked customer is a Link… BUTTON, not a box, and every button
   is white. Checked on SO-10310: only Pickup location is yellow.
+
+## 2026-12-16 — SO-10313: additions to a paid order (three fixes)
+
+The customer added to an order already paid in full on INV-10115. Traci
+pressed Revise… on the paid invoice; the draft revision showed the whole
+order ($459.19), because a revision moves the paid money across only when
+it is SENT. Mark deleted it and had her use New Invoice from Billing, which
+made a draft that collected through QuickBooks (163's column default), with
+no choice in the dialog; she saw it only on the send screen and left the
+draft behind. It ended as INV-10125, $19.30, Square, sent.
+- **Revise… is not offered once an invoice is paid in full** (Mark: "I don't
+  think revise should be offered on invoices that are already paid in
+  full"). `revisable` in `CustomerInvoiceDetail` adds `status !== "paid"`.
+  Additions are a new invoice for the difference; taking money back off a
+  paid invoice is a credit memo (217). A menu gate only: the database's
+  `revise_customer_invoice` still accepts a paid invoice.
+- **The order's New Invoice asks Collect through** (Mark: "there should be a
+  switch on the dialogue to allow the user to change billing services"),
+  the same radio and default as the Invoices list's Create Invoice.
+  `create_payment_invoice` takes no processor, so the dialog updates the
+  draft straight after it is made, as `ProcessorField` does; no migration.
+- **Send Invoice for Balance… beside "$X of this order is not on an invoice
+  yet."** (Mark: a small button next to that text). It opens the same
+  dialog with Balance Due chosen and lands on the draft with Send open
+  (`?send=`), its commit reading Continue to Send.
+- Checked in the browser: INV-10115's menu is Preview, Download, Send
+  Again…, Void…; SO-10301 ($5.51 unbilled) shows the button, and the dialog
+  shows Collect through and Continue to Send. NOT checked: pressing Continue,
+  which would make a real draft.

@@ -236,7 +236,12 @@ export async function CustomerInvoiceDetail({
           inQuickBooks={Boolean(qbo?.id)}
           processor={processor}
           revisable={
-            Boolean(invoice.sent_at) && !invoice.voided_at && !isPendingRevision && !pendingRevision
+            // NOT ONCE PAID IN FULL (Mark, 2026-12-16, SO-10313): additions to
+            // a paid order are a NEW invoice for the difference, and a
+            // revision of a paid one read as a bill for the whole amount
+            // again. Taking money back off a paid invoice is a credit memo.
+            Boolean(invoice.sent_at) && !invoice.voided_at && !isPendingRevision && !pendingRevision &&
+            status !== "paid"
           }
           credit={processor === "square" ? credit : 0}
           autoSend={typeof rawParams.send === "string" ? rawParams.send : null}

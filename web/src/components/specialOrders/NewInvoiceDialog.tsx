@@ -10,6 +10,7 @@ import { TextInput } from "@/components/ui/TextInput";
 import { money } from "@/lib/specialOrders";
 import { withFrom } from "@/lib/breadcrumbs";
 import { toPercent } from "@/lib/percent";
+import { DEFAULT_PROCESSOR, PROCESSOR_OPTIONS, sendIntent, type InvoiceProcessor } from "@/lib/customerInvoices";
 import {
   NEW_INVOICE_LABEL,
   amountFromPercent,
@@ -34,6 +35,13 @@ const LABEL = "inline-block w-[7.5rem]";
  * can edit it or press Send". A deposit's % is of the order's total and starts
  * at Settings' rate; typing either box fills the other, and typing in a box
  * chooses its option. Money RECEIVED is New Payment's, next to Payments.
+ *
+ * COLLECT THROUGH IS ASKED HERE TOO (Mark, 2026-12-16, SO-10313): without it
+ * the draft took the column's default, QuickBooks, and the first place the
+ * choice showed was the send screen — where nobody thought to go back to the
+ * invoice to change it. The same radio and default as the Invoices list's
+ * Create Invoice. `create_payment_invoice` takes no processor, so the draft's
+ * is set straight after, as `ProcessorField` would on the invoice.
  */
 export function NewInvoiceDialog({
   orderId,
@@ -44,6 +52,7 @@ export function NewInvoiceDialog({
   noTaxRate,
   defaultDepositRate,
   from,
+  sendAfter = false,
   onClose,
 }: {
   orderId: string;
@@ -59,6 +68,9 @@ export function NewInvoiceDialog({
   defaultDepositRate: number;
   /** The invoice's breadcrumb back to this order. */
   from: { href: string; label: string };
+  /** From Send Invoice for Balance (Mark, 2026-12-16): land on the draft
+   *  with its Send card already open (`?send=`), as Create and Send does. */
+  sendAfter?: boolean;
   onClose: () => void;
 }) {
   const supabase = createClient();
@@ -71,6 +83,7 @@ export function NewInvoiceDialog({
   const [depositPercent, setDepositPercent] = useState(() => String(toPercent(defaultDepositRate)));
   const [other, setOther] = useState("");
   const [note, setNote] = useState("");
+  const [processor, setProcessor] = useState<InvoiceProcessor>(DEFAULT_PROCESSOR);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -93,7 +106,22 @@ export function NewInvoiceDialog({
       setError(e?.message ?? "The invoice was not created.");
       return;
     }
-    router.push(withFrom(`/customer-invoices/${data as string}`, from));
+    const { data: set, error: pe } = await supabase
+      .from("customer_invoices")
+      .update({ processor })
+      .eq("id", data as string)
+      .select("id");
+    if (pe || !set?.length) {
+      setBusy(false);
+      setError(
+        `The draft invoice was made, but Collect through wasn't saved${pe ? ` (${pe.message})` : ""}. ` +
+          "Open it from Billing and change it there."
+      );
+      return;
+    }
+    router.push(
+      withFrom(`/customer-invoices/${data as string}${sendAfter ? `?send=${sendIntent()}` : ""}`, from)
+    );
   }
 
   const box = (
@@ -134,7 +162,7 @@ export function NewInvoiceDialog({
             Cancel
           </button>
           <button type="button" className={DIALOG_COMMIT_CLASS} onClick={() => void go()} disabled={!ready}>
-            {busy ? "Creating…" : "Continue"}
+            {busy ? "Creating…" : sendAfter ? "Continue to Send" : "Continue"}
           </button>
         </div>
       }
@@ -195,6 +223,21 @@ export function NewInvoiceDialog({
           </span>
           <TextInput value={note} onValueChange={setNote} aria-label="Note on the Invoice" fullWidth disabled={busy} />
         </label>
+
+        <div className="space-y-1.5">
+          <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+            Collect through
+          </span>
+          <div className="flex h-9 items-center">
+            <Radio
+              options={PROCESSOR_OPTIONS}
+              value={processor}
+              onChange={setProcessor}
+              ariaLabel="Collect through"
+              disabled={busy}
+            />
+          </div>
+        </div>
 
         {problem && (amountText.trim() || choice === "balance" || !hasCustomer || noTaxRate) ? (
           <p className="text-[13px]">
