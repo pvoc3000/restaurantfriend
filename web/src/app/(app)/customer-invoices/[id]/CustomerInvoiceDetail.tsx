@@ -78,6 +78,10 @@ export async function CustomerInvoiceDetail({
   }
 
   const { invoice, payments, groups } = view;
+  /** A draft revision's preview of its original's money (`carried_from`):
+   *  in the balance, but not money THIS invoice holds — so not what Delete,
+   *  Void and Revise ask about. */
+  const carried = Math.round(payments.filter((p) => p.carried_from).reduce((a, p) => a + p.amount, 0) * 100) / 100;
   const status = invoiceStatus(invoice, today);
   const numberText = invoiceNumberText(invoice.number, terms, invoice.revision);
   // Editable: nothing sent, nothing void, no money on it (141).
@@ -230,18 +234,17 @@ export async function CustomerInvoiceDetail({
           numberText={numberText}
           status={status}
           balance={view.balance}
-          paid={view.paid}
+          paid={Math.round((view.paid - carried) * 100) / 100}
           today={today}
           canWrite={canWrite}
           inQuickBooks={Boolean(qbo?.id)}
           processor={processor}
           revisable={
-            // NOT ONCE PAID IN FULL (Mark, 2026-12-16, SO-10313): additions to
-            // a paid order are a NEW invoice for the difference, and a
-            // revision of a paid one read as a bill for the whole amount
-            // again. Taking money back off a paid invoice is a credit memo.
-            Boolean(invoice.sent_at) && !invoice.voided_at && !isPendingRevision && !pendingRevision &&
-            status !== "paid"
+            // A PAID invoice too: hidden for an hour on 2026-12-16 after
+            // SO-10313, then restored once the draft revision showed the
+            // payments it takes over (Mark: "if that's how revise is meant
+            // to work, then it's okay").
+            Boolean(invoice.sent_at) && !invoice.voided_at && !isPendingRevision && !pendingRevision
           }
           credit={processor === "square" ? credit : 0}
           autoSend={typeof rawParams.send === "string" ? rawParams.send : null}
@@ -257,12 +260,13 @@ export async function CustomerInvoiceDetail({
             {(() => {
               // The figures, previewed by `fetchInvoiceView` (Mark,
               // 2026-12-16): what moves across, and what is left over.
-              const carried = payments.filter((p) => p.carried_from).reduce((a, p) => a + p.amount, 0);
               return carried > 0.005
                 ? ` Sending it voids ${labelOf(original)} and moves the ${money(carried)} paid on it here` +
                     (view.carriedCredit > 0.005
                       ? `; the other ${money(view.carriedCredit)} it does not need becomes the customer's credit.`
-                      : ", so this asks for what is still due.")
+                      : view.balance > 0.005
+                        ? `, so this asks for the ${money(view.balance)} still due.`
+                        : ", which pays it in full.")
                 : ` Sending it voids ${labelOf(original)}.`;
             })()}
           </span>

@@ -6965,5 +6965,15 @@ draft behind. It ended as INV-10125, $19.30, Square, sent.
   in `frozen` and are not refundable (`refundable: 0`). What the revision does
   not need is `carriedCredit`, named in the banner as the customer's credit.
   Credit memos on the original are not previewed, because the send does not
-  move them. NOT checked on screen: no unsent revision existed, and making one
-  is a write.
+  move them.
+- **REVISE… IS OFFERED ON A PAID INVOICE AGAIN** (Mark: "Yes, test on
+  INV-10115"), the hour-old `status !== "paid"` gate removed now that the
+  draft shows what it bills. Checked by revising INV-10115: INV-10115-2,
+  Draft, $439.89, one Payments row "Paid on INV-10115 — moves here when this
+  is sent", no amount due, banner "…moves the $439.89 paid on it here, which
+  pays it in full." Issued, Due and Collect through stayed editable. The check
+  caught a bug: the menu offered Void… and not Delete…, because its `paid`
+  read the carried money; the detail now passes `view.paid` less the carried
+  rows. After the fix Delete… was offered, and the draft was deleted with it;
+  INV-10115 is untouched (paid, $439.89 applied). The PDF was not opened (the
+  pane cannot show one); it reads the same `cashPaid`.

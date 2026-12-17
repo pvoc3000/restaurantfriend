@@ -84,7 +84,7 @@ export function CustomerInvoiceCommandMenu({
   canWrite: boolean;
   /** Reached with `?send=<code>`: open Send once for that code. */
   autoSend?: string | null;
-  /** Sent, not paid in full, not void, not a draft revision, and not already being revised. */
+  /** Sent, not void, not a draft revision, and not already being revised. */
   revisable?: boolean;
   /** The customer's credit (143), 0 where it cannot apply. */
   credit?: number;
