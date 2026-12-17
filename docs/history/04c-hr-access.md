@@ -264,3 +264,30 @@ the database's counts by status match FileMaker's exactly (26 eligible). The
 page's own select was run against the hosted DB and returns the three columns.
 **Not yet seen in a browser:** the test pane sat on the shared-iPad lock
 screen, and signing in is Mark's to do.
+
+## Quick Find on /employees, and one way to say no to CalSavers — 237 (2026-12-17)
+
+Mark: "we don't need a calsavers column, but we do need a way to find people
+who are not enrolled but haven't opted out or declined … maybe we can have a
+picklist called [Quick Find] … for other macro type finds like has missing
+phone or email or ids … missing documentation."
+**Quick Find** is a captioned PickList after Status. One find at a time; it
+narrows what Location, Position and Status show, its counts are over that set,
+and the filter toggle sets it aside with the others. The finds are rows in
+`lib/employeeQuickFind.ts`, each a test over `QuickFindFacts`, which the page
+gathers per person from columns and documents it already loads (no new round
+trip). CalSavers: Not enrolled, not opted out (New Hire, Invited, Not
+Established, Failed, or no status) · Enrolled (Registered, Auto Enrolled,
+Opted In) · Opted out. Contact: phone, email. IDs: Payroll, Time Clock,
+Organization. Documents: paperwork incomplete, food handler card missing (no
+card filed AND no date on the record) or expired, handbook, meal break waiver.
+Underage falls in none of the three CalSavers finds, on purpose: exempt.
+Fixtures in `employeeQuickFind.fixtures.ts`, checked by breaking the rule.
+**237 folds Declined into Opted Out** (Mark: "settle on one and use it for
+everyone"): only that pair meant the same thing; the rest are steps, problems
+to follow up, or the exemption. 6 people (4 active); the six rows were saved to
+`FMP Export/backup-236-calsavers-declined-2026-12-17.json` first. The backfill
+now maps FileMaker's Declined to opted_out.
+**Status:** 237 WRITTEN, not applied. Until it is, the six still read
+"declined" (the label falls back to the key) and no CalSavers find matches
+them. Not seen in a browser — the test pane is on the shared-iPad lock screen.

@@ -28,6 +28,7 @@ import { makeComparator, type SortDir, type SortValue } from "@/lib/tableSort";
 import { NewEmployee } from "./NewEmployee";
 import { PAUSED } from "@/components/ui/FilterMenus";
 import { FilterToggle } from "@/components/ui/FilterToggle";
+import { QUICK_FINDS, quickFind, type QuickFindFacts } from "@/lib/employeeQuickFind";
 
 const WIDTHS_STORAGE_KEY = "rf.employees.columnWidths.v1";
 
@@ -56,6 +57,8 @@ export type EmployeeRow = {
   location_code: string | null;
   /** The role of this person's app access, or null if they have none. */
   role: Role | null;
+  /** What Quick Find tests, gathered by the page. */
+  find: QuickFindFacts;
 };
 
 type StatusFilter = EmployeeStatus | "all";
@@ -118,6 +121,8 @@ export function EmployeesList({
   const [status, setStatus] = useState<StatusFilter>("active");
   const [location, setLocation] = useState("");
   const [position, setPosition] = useState("");
+  /** A `lib/employeeQuickFind` value, or "" for none. */
+  const [find, setFind] = useState("");
   const [filtersOff, setFiltersOff] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({
     key: "name",
@@ -188,9 +193,11 @@ export function EmployeesList({
   // THE FILTER TOGGLE (`ui/FilterToggle`): the search always refines, and the
   // toggle sets Location, Position and Status aside — how to find a former
   // employee by name. Idle when all three are at their widest anyway.
-  const filtersIdle = !location && !position && status === "all";
+  const filtersIdle = !location && !position && status === "all" && !find;
   const off = filtersOff && !filtersIdle;
-  const shown = useMemo(() => {
+
+  /** Everyone the search and the three filters let through, before Quick Find. */
+  const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (
@@ -208,6 +215,18 @@ export function EmployeesList({
       return true;
     });
   }, [rows, search, status, location, position, off]);
+
+  // Quick Find narrows what the filters show, so its counts are over that.
+  const findCounts = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const q of QUICK_FINDS) c.set(q.value, filtered.filter((r) => q.test(r.find, today)).length);
+    return c;
+  }, [filtered, today]);
+
+  const shown = useMemo(() => {
+    const q = off ? null : quickFind(find);
+    return q ? filtered.filter((r) => q.test(r.find, today)) : filtered;
+  }, [filtered, find, off, today]);
 
   const sorted = useMemo(
     () =>
@@ -463,6 +482,28 @@ export function EmployeesList({
                   label: t.label,
                   hint: String(t.count),
                 }))}
+                fit
+              />
+            </ControlField>
+          </div>
+          <div className={off ? PAUSED : undefined}>
+            <ControlField label="Quick Find">
+              <PickList
+                value={find}
+                repick
+                onPick={(v) => pick(() => setFind(v))}
+                variant="field"
+                placeholder="None"
+                ariaLabel="Quick Find"
+                options={[
+                  { value: "", label: "None" },
+                  ...QUICK_FINDS.map((q) => ({
+                    value: q.value,
+                    label: q.label,
+                    group: q.group,
+                    hint: String(findCounts.get(q.value) ?? 0),
+                  })),
+                ]}
                 fit
               />
             </ControlField>

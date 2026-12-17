@@ -4,7 +4,7 @@ import { canReadHr, type Role } from "@/lib/roles";
 import { serverTimeZone, todayInTimeZone } from "@/lib/today";
 import { EmployeesList, type EmployeeRow } from "@/components/hr/EmployeesList";
 import type { EmployeeSchedule, EmployeeStatus } from "@/lib/employees";
-import { expiryRoll, type DocumentKind } from "@/lib/employeeDocuments";
+import { expiryRoll, foodHandlerExpiry, type DocumentKind } from "@/lib/employeeDocuments";
 
 /**
  * The roster — everyone who has ever worked here, and who among them can sign
@@ -42,7 +42,7 @@ export default async function EmployeesPage() {
       supabase
         .from("employees")
         .select(
-          "id, status, last_name, first_name, nickname, phone, email, position, schedule, start_date, food_handler_expires, main_location_id, user_id"
+          "id, status, last_name, first_name, nickname, phone, email, position, schedule, start_date, food_handler_expires, main_location_id, user_id, legacy_id, gusto_id, homebase_id, calsavers_status"
         )
         .order("last_name"),
       // Who has access, and as what. Separate from the employee row because the
@@ -111,6 +111,21 @@ export default async function EmployeesPage() {
       ? (codeById.get(e.main_location_id as string) ?? null)
       : null,
     role: e.user_id ? (roleByUser.get(e.user_id as string) ?? null) : null,
+    // What Quick Find looks at (`lib/employeeQuickFind`), gathered here where
+    // the documents already are.
+    find: {
+      phone: (e.phone ?? null) as string | null,
+      email: (e.email ?? null) as string | null,
+      gusto_id: (e.gusto_id ?? null) as string | null,
+      homebase_id: (e.homebase_id ?? null) as string | null,
+      legacy_id: (e.legacy_id ?? null) as number | null,
+      calsavers_status: (e.calsavers_status ?? null) as string | null,
+      doc_kinds: (docsByEmployee.get(e.id as string) ?? []).map((d) => d.kind),
+      food_handler_expires: foodHandlerExpiry(
+        docsByEmployee.get(e.id as string) ?? [],
+        (e.food_handler_expires ?? null) as string | null
+      ).on,
+    },
   }));
 
   // The vocabulary is whatever the data already uses — the item-category

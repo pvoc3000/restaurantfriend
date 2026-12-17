@@ -38,7 +38,7 @@ const STATUS = {
   'Auto Enrolled': 'auto_enrolled',
   'Opted In': 'opted_in',
   'Opted Out': 'opted_out',
-  'Declined': 'declined',
+  'Declined': 'opted_out', // 237: one way to say no
   'Not Established': 'not_established',
   'Failed': 'failed',
   'Underage': 'underage',
