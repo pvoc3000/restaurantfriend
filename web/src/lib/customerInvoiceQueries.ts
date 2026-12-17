@@ -18,6 +18,7 @@ import {
   groupInvoiceLines,
   invoiceBalance,
   invoiceNumberText,
+  readInvoiceTerms,
   type CustomerInvoice,
   type CustomerInvoiceLine,
   type InvoiceCredit,
@@ -89,6 +90,10 @@ export type InvoiceViewPayment = {
   /** 218: this row is a CREDIT MEMO's credit, not money — read-only, never
    *  refunded or edited from here. */
   credit_memo: { id: string; label: string } | null;
+  /** A DRAFT REVISION's preview of money still on its original — "INV-10115"
+   *  — that sending it will move here (`mark_customer_invoice_sent`, 143).
+   *  Not on this invoice yet: read-only, never refunded from here. */
+  carried_from?: string;
 };
 
 export type InvoiceView = {
@@ -110,6 +115,9 @@ export type InvoiceView = {
   total: number;
   paid: number;
   balance: number;
+  /** A draft revision only: what the original holds that this does NOT need,
+   *  which becomes the customer's credit when it is sent. */
+  carriedCredit: number;
 };
 
 const LINE_COLUMNS =
@@ -279,6 +287,89 @@ export async function fetchInvoiceView(
           }
     )
     .sort((a, b) => (a.paid_on ?? "").localeCompare(b.paid_on ?? ""));
+  const realPayments = payments.length;
+
+  /*
+   * A DRAFT REVISION SHOWS THE MONEY IT WILL TAKE OVER (Mark, 2026-12-16,
+   * SO-10313: "the invoice displayed should reflect what is actually being
+   * billed, previous payments, etc."). Sending a revision moves every payment
+   * on its original here, net of refunds, up to what this invoice needs; the
+   * rest becomes credit (`mark_customer_invoice_sent`, 143). Until then the
+   * draft held nothing, so it — and the PDF emailed AT that send, rendered
+   * before the move — asked for the whole order again. These rows are the
+   * same move, previewed: in `paid`, `cashPaid` and `balance`, but not in
+   * `frozen` (the draft stays editable) and not refundable from here.
+   * Credit memos on the original are not carried; neither does the send.
+   */
+  let carriedCredit = 0;
+  const pendingRevision = Boolean(
+    (inv as { revision_of: string | null }).revision_of &&
+      !(inv as { sent_at: string | null }).sent_at &&
+      !(inv as { voided_at: string | null }).voided_at
+  );
+  if (pendingRevision) {
+    type PayFacts = NonNullable<(typeof appList)[number]["customer_payments"]>;
+    const originalId = (inv as { revision_of: string }).revision_of;
+    const [{ data: original }, { data: origApps, error: origError }] = await Promise.all([
+      supabase.from("customer_invoices").select("number, revision").eq("id", originalId).maybeSingle(),
+      supabase
+        .from("payment_applications")
+        .select("payment_id, special_order_id, amount, customer_payments ( paid_on, payment_type, note, external_ref, refund_of )")
+        .eq("customer_invoice_id", originalId)
+        .not("payment_id", "is", null),
+    ]);
+    if (origError) throw new Error(origError.message);
+    const fromLabel = original
+      ? invoiceNumberText(
+          (original as { number: number }).number,
+          readInvoiceTerms((orgRow?.settings ?? {}) as Record<string, unknown>),
+          (original as { revision: number }).revision
+        )
+      : "the original";
+    // Net per PAYMENT (a refund rides with the payment it gave back), as the
+    // send groups them.
+    const byRoot = new Map<string, { amount: number; order_id: string | null; pay: PayFacts | null }>();
+    for (const a of (origApps ?? []) as unknown as {
+      payment_id: string;
+      special_order_id: string | null;
+      amount: number;
+      customer_payments: PayFacts | null;
+    }[]) {
+      const root = a.customer_payments?.refund_of ?? a.payment_id;
+      const had = byRoot.get(root);
+      byRoot.set(root, {
+        amount: (had?.amount ?? 0) + Number(a.amount),
+        order_id: had?.order_id ?? a.special_order_id,
+        pay: a.customer_payments?.refund_of ? had?.pay ?? null : a.customer_payments,
+      });
+    }
+    let room = invoiceBalance(lines, payments).balance;
+    const ordered = [...byRoot.entries()].sort((a, b) => (a[1].pay?.paid_on ?? "").localeCompare(b[1].pay?.paid_on ?? ""));
+    for (const [root, c] of ordered) {
+      const amount = Math.round(c.amount * 100) / 100;
+      if (amount <= 0) continue;
+      const take = Math.max(0, Math.min(amount, room));
+      carriedCredit += amount - take;
+      room = Math.round((room - take) * 100) / 100;
+      if (take <= 0) continue;
+      payments.push({
+        id: `carried:${root}`,
+        payment_id: root,
+        refund_of: null,
+        refundable: 0,
+        order_id: c.order_id,
+        order_number: numberOf(c.order_id),
+        paid_on: c.pay?.paid_on ?? null,
+        amount: take,
+        payment_type: c.pay?.payment_type ?? null,
+        note: `Paid on ${fromLabel} — moves here when this is sent`,
+        external_ref: c.pay?.external_ref ?? null,
+        credit_memo: null,
+        carried_from: fromLabel,
+      });
+    }
+    carriedCredit = Math.round(carriedCredit * 100) / 100;
+  }
 
   // Each memo once, however many of its orders' shares it was split into.
   const creditOf = new Map<string, InvoiceCredit>();
@@ -319,7 +410,8 @@ export async function fetchInvoiceView(
     payments,
     credits,
     cashPaid: Math.round((money.paid - credits.reduce((a, c) => a + c.amount, 0)) * 100) / 100,
-    frozen: Boolean(invoice.sent_at || invoice.voided_at || payments.length > 0),
+    frozen: Boolean(invoice.sent_at || invoice.voided_at || realPayments > 0),
+    carriedCredit,
     ...money,
   };
 }

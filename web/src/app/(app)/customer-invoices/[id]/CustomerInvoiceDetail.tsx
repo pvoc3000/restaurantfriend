@@ -254,7 +254,17 @@ export async function CustomerInvoiceDetail({
           <span className="box-decoration-clone bg-mark-fill px-1">
             A draft revision of{" "}
             <Link href={relatedHref(original)} className="underline underline-offset-2">{labelOf(original)}</Link>.
-            Sending it voids {labelOf(original)} and moves what was paid on it here.
+            {(() => {
+              // The figures, previewed by `fetchInvoiceView` (Mark,
+              // 2026-12-16): what moves across, and what is left over.
+              const carried = payments.filter((p) => p.carried_from).reduce((a, p) => a + p.amount, 0);
+              return carried > 0.005
+                ? ` Sending it voids ${labelOf(original)} and moves the ${money(carried)} paid on it here` +
+                    (view.carriedCredit > 0.005
+                      ? `; the other ${money(view.carriedCredit)} it does not need becomes the customer's credit.`
+                      : ", so this asks for what is still due.")
+                : ` Sending it voids ${labelOf(original)}.`;
+            })()}
           </span>
         </p>
       ) : pendingRevision ? (

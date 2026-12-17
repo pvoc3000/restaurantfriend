@@ -6953,3 +6953,17 @@ draft behind. It ended as INV-10125, $19.30, Square, sent.
   Again…, Void…; SO-10301 ($5.51 unbilled) shows the button, and the dialog
   shows Collect through and Continue to Send. NOT checked: pressing Continue,
   which would make a real draft.
+- **A DRAFT REVISION SHOWS THE MONEY IT WILL TAKE OVER** (Mark, same day: "if
+  that's how revise is meant to work, then it's okay, but the invoice
+  displayed should reflect what is actually being billed, previous payments,
+  etc."). `fetchInvoiceView` previews `mark_customer_invoice_sent`'s move: the
+  original's payments, netted per payment with their refunds, oldest first,
+  capped at what the revision needs, as Payments rows reading "Paid on
+  INV-10115 — moves here when this is sent". They count in `paid`, `cashPaid`
+  and `balance`, so the screen, the Totals window and the PDF emailed at send
+  (rendered BEFORE the move) all ask for what is still due. They do not count
+  in `frozen` and are not refundable (`refundable: 0`). What the revision does
+  not need is `carriedCredit`, named in the banner as the customer's credit.
+  Credit memos on the original are not previewed, because the send does not
+  move them. NOT checked on screen: no unsent revision existed, and making one
+  is a write.
