@@ -175,25 +175,42 @@ export function EmployeePayroll({
 
       <dt className="text-subtle">Tips</dt>
       <dd>
-        <ExcludesTips employeeId={employeeId} value={excludesTips} editable={editable} />
+        <EmployeeCheckbox
+          employeeId={employeeId}
+          column="excludes_tips"
+          value={excludesTips}
+          editable={editable}
+          onLabel="Excluded from the tip pool"
+          offLabel="In the tip pool"
+        />
       </dd>
     </dl>
   );
 }
 
 /**
- * `InlineValue` has no boolean kind and `ActiveToggle` is a switch hardcoded to
- * `is_active` in a table's leading column, so this is a `ui/Checkbox` — the
- * app's one checkbox — with the sentence it needs beside it.
+ * A yes/no column on `employees`. `InlineValue` has no boolean kind and
+ * `ActiveToggle` is a switch hardcoded to `is_active` in a table's leading
+ * column, so this is a `ui/Checkbox` — the app's one checkbox — with the
+ * sentence it needs beside it. Used by the Tips row here and by CalSavers'
+ * Eligible.
  */
-function ExcludesTips({
+export function EmployeeCheckbox({
   employeeId,
+  column,
   value,
   editable,
+  onLabel,
+  offLabel,
 }: {
   employeeId: string;
+  column: "excludes_tips" | "calsavers_eligible";
   value: boolean;
   editable: boolean;
+  /** The checkbox's sentence, and the read-only text when it is on. */
+  onLabel: string;
+  /** The read-only text when it is off. */
+  offLabel: string;
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -211,7 +228,7 @@ function ExcludesTips({
       // success and the checkbox stays where you put it.
       const { data, error } = await supabase
         .from("employees")
-        .update({ excludes_tips: next })
+        .update({ [column]: next })
         .eq("id", employeeId)
         .select("id");
       if (error || (data ?? []).length === 0) {
@@ -227,12 +244,10 @@ function ExcludesTips({
     <div className="space-y-1">
       {editable ? (
         <Checkbox checked={on} onChange={toggle} disabled={pending}>
-          Excluded from the tip pool
+          {onLabel}
         </Checkbox>
       ) : (
-        <span className={READ_ONLY_VALUE}>
-          {on ? "Excluded from the tip pool" : "In the tip pool"}
-        </span>
+        <span className={READ_ONLY_VALUE}>{on ? onLabel : offLabel}</span>
       )}
       {failed && <p className="text-[12px] text-accent">{failed}</p>}
     </div>

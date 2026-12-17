@@ -234,3 +234,31 @@
    **APPLIED 2026-10-20** with Mark's OK (`db query --linked -f`). Dulce
    already read 1000 when it ran, typed in by hand, so the backfill was a no-op;
    trigger present, setting 1000, `anon` cannot execute.
+
+## CalSavers on the employee record — migration 236 (2026-12-17)
+
+Mark: "I don't have any way to mark that an employee has been added to
+calsavers … I used to have this in FMP, along with their contribution amount
+%." Right — the HR transform dropped all three FileMaker fields
+(`CalSavers_Account_Status`, `CalSavers_Contribution_Eligible`,
+`CalSavers_Contribution_Percentage`) as "vestigial", the same call that
+wrongly dropped the commuter benefit (033).
+**Measured in `Employees.mer`:** 125 of 445 records carry a value. Status:
+Opted Out 32, New Hire 20, Failed 20, Auto Enrolled 14, Registered 11, Invited
+10, Not Established 8, Declined 3, Underage 2, Opted In 2, blank 3. Eligible:
+26 Yes, 99 No. Contribution: 96 at .05, 28 at 0 — 5% is the program's default,
+so it is often set on people who opted out. Of the 100 with no `End_Date`, 38
+have a status and 6 contribute (5 Auto Enrolled, 1 Registered).
+FileMaker's `cActiveStatus` reads Active on all 445 and cannot be used.
+All 125 match an app employee on `legacy_id`.
+**Where it lives (Mark chose):** Employment tab, under Payroll, a CalSavers
+sub-heading after Benefits — Status (chosen from the ten), Eligible
+(checkbox, "Contributions are taken"), Contribution (a percentage, stored as
+a fraction like every rate). Three columns on `employees`, not an
+`employee_benefits` row: that table is employer-paid, with amount, unit and
+shops. The Tips checkbox became `EmployeeCheckbox`, shared with Eligible.
+No `/employees` column yet.
+**Status:** 236 WRITTEN, not applied. Then
+`node --env-file=.env backfill-employee-calsavers.mjs --apply` from
+`migration/` (dry run first). The page selects the new columns, so the
+employee record fails until 236 is applied.

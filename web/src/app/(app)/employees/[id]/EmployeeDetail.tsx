@@ -32,6 +32,7 @@ import { InlineValue } from "@/components/catalog/InlineValue";
 import { READ_ONLY_VALUE } from "@/components/ui/fieldMetrics";
 import { BOXED_FIELDS } from "@/components/ui/fieldMetrics";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { EmployeeCalSavers } from "@/components/hr/EmployeeCalSavers";
 import { SectionNav } from "@/components/ui/SectionNav";
 import { EmployeeDocuments } from "@/components/hr/EmployeeDocuments";
 import { AppAccess } from "@/components/hr/AppAccess";
@@ -118,7 +119,7 @@ export async function EmployeeDetail({
     supabase
       .from("employees")
       .select(
-        "id, org_id, user_id, legacy_id, status, last_name, first_name, nickname, phone, email, address, date_of_birth, main_location_id, schedule, employment_type, start_date, end_date, position, notes, food_handler_expires, gusto_id, homebase_id, primary_wage_type, excludes_tips, workday_starts_at"
+        "id, org_id, user_id, legacy_id, status, last_name, first_name, nickname, phone, email, address, date_of_birth, main_location_id, schedule, employment_type, start_date, end_date, position, notes, food_handler_expires, gusto_id, homebase_id, primary_wage_type, excludes_tips, workday_starts_at, calsavers_status, calsavers_eligible, calsavers_contribution"
       )
       .eq("id", id)
       .maybeSingle(),
@@ -778,6 +779,17 @@ export async function EmployeeDetail({
               </div>
             </>
           )}
+        </div>
+
+        <div className="space-y-2 pt-4">
+          <h3 className="text-[11px] uppercase tracking-[0.12em] text-subtle">CalSavers</h3>
+          <EmployeeCalSavers
+            employeeId={person.id}
+            status={person.calsavers_status}
+            eligible={person.calsavers_eligible}
+            contribution={person.calsavers_contribution === null ? null : Number(person.calsavers_contribution)}
+            editable
+          />
         </div>
       </section>
 

@@ -160,6 +160,11 @@ export type Employee = {
   excludes_tips: boolean;
   /** Migration 061. Null = midnight; an afternoon time for the overnight crew. */
   workday_starts_at: string | null;
+  /** Migration 236 — a key from `lib/calsavers`; null = no CalSavers record. */
+  calsavers_status: string | null;
+  calsavers_eligible: boolean;
+  /** A fraction: 0.05 is 5%. */
+  calsavers_contribution: number | null;
 };
 
 /** "Prentice, Ada" — the sort order and the way a roster reads. */
