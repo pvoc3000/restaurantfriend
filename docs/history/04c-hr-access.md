@@ -258,7 +258,9 @@ a fraction like every rate). Three columns on `employees`, not an
 `employee_benefits` row: that table is employer-paid, with amount, unit and
 shops. The Tips checkbox became `EmployeeCheckbox`, shared with Eligible.
 No `/employees` column yet.
-**Status:** 236 WRITTEN, not applied. Then
-`node --env-file=.env backfill-employee-calsavers.mjs --apply` from
-`migration/` (dry run first). The page selects the new columns, so the
-employee record fails until 236 is applied.
+**APPLIED 2026-12-17** with Mark's OK (`db query --linked -f`, in one
+transaction), then the backfill: 125 written, a re-run finds 0 to write, and
+the database's counts by status match FileMaker's exactly (26 eligible). The
+page's own select was run against the hosted DB and returns the three columns.
+**Not yet seen in a browser:** the test pane sat on the shared-iPad lock
+screen, and signing in is Mark's to do.

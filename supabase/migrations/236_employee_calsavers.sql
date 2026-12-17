@@ -29,6 +29,8 @@
 -- Backfill: `migration/backfill-employee-calsavers.mjs`, matched on
 -- `legacy_id` = FileMaker's Employee_ID, AFTER this has run.
 --
+-- APPLIED 2026-12-17 (Claude, at Mark's word), backfill run the same day.
+--
 -- ORDER: run this BEFORE deploying the web change — the employee record
 -- selects these columns. NOT rerunnable (add column fails a second time, which
 -- means it already ran).
