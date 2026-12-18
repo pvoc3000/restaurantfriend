@@ -42,4 +42,10 @@ comment on column employees.calsavers_status is
 --
 --   select count(*) from employees where calsavers_status = 'declined';  -- 0
 --   select count(*) from employees where calsavers_status = 'opted_out'; -- 38
+--
+-- APPLIED 2026-12-17 (Claude, at Mark's word). Measured after: 0 declined, the
+-- six backed-up ids all opted_out, and 43 opted_out rather than 38 — statuses
+-- had been edited in the app between the backfill and this (new_hire, failed
+-- and not_established no longer match FileMaker's counts either), so 38 was a
+-- FileMaker number, not a live one.
 -- ============================================================================

@@ -288,6 +288,7 @@ everyone"): only that pair meant the same thing; the rest are steps, problems
 to follow up, or the exemption. 6 people (4 active); the six rows were saved to
 `FMP Export/backup-236-calsavers-declined-2026-12-17.json` first. The backfill
 now maps FileMaker's Declined to opted_out.
-**Status:** 237 WRITTEN, not applied. Until it is, the six still read
-"declined" (the label falls back to the key) and no CalSavers find matches
-them. Not seen in a browser — the test pane is on the shared-iPad lock screen.
+**Status:** 237 APPLIED 2026-12-17 at Mark's word: 0 declined, all six
+backed-up ids now opted_out, 43 opted_out in all (not the 38 FileMaker's counts
+predicted — statuses had already been edited in the app since the backfill).
+Not seen in a browser — the test pane is on the shared-iPad lock screen.
