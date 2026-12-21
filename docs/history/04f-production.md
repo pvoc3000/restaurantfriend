@@ -2668,3 +2668,32 @@ letters after the label the text 'OUT OF DATE' next to them."
   Special orders (SO-10308) and Premade ticked, the three guides unticked with
   OUT OF DATE in red. SO-10305 is not named: its lines were written before the
   233 trigger existed, so it has no `lines_changed_at`.
+
+### 2026-12-21 — a schedule's date can be changed on its record
+
+Mark: "i need to be able to change the date of a production schedule."
+
+- **Date** is a boxed date field on `/schedules/[id]`, first in the column it
+  now shares with Sells at and Made at (`components/production/ScheduleDateCell`,
+  an `InlineValue kind="date"` with its own `onWrite`). Purchaser+ only — the
+  same `editable` gate and the same UPDATE policy the two shop pickers already
+  write through. Read-only roles see the ISO date.
+- **One update moves the night everywhere.** The date lives only on the
+  schedule: a special order points at it by `production_schedule_id` and keeps
+  no production date (068's `order_scheduled_at` is the day of the act), and
+  the shift report, batch logs, `/production-day` and the calendar all find a
+  night by `schedule_date`. What is NOT rewritten: the order's history line
+  "Production scheduled for <old date>", and a plan schedule's recorded
+  `plan_ids` (173), which say what it was generated from, not what is in force
+  on the new day. 040's comment "a schedule's date never moves" is now
+  history; the migration is applied and was left as written.
+- **A taken night is refused in words.** 040's keys allow one PLAN schedule per
+  shop, date and kitchen, and one per special order per shop-day; a 23505 reads
+  "That shop already has a schedule from this source on that date."
+- **Asks first when the night has paper or counts**: a printed sheet still
+  carries the old date, and counted lines take their sales to the new one.
+  An unprinted, uncounted schedule moves on the pick.
+- After a plan schedule moves, its old day is empty, so Generate will build a
+  fresh one there if asked — the ordinary behavior, not a guard.
+- Typecheck and lint clean. **Not yet checked in a browser**: the test pane
+  was on the shared iPad's lock screen.

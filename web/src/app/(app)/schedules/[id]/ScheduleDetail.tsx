@@ -10,6 +10,7 @@ import { InlineValue } from "@/components/catalog/InlineValue";
 import { READ_ONLY_VALUE } from "@/components/ui/fieldMetrics";
 import { BOXED_FIELDS } from "@/components/ui/fieldMetrics";
 import { ScheduleLocationCell } from "@/components/production/ScheduleLocationCell";
+import { ScheduleDateCell } from "@/components/production/ScheduleDateCell";
 import { crumbPath, parseTrail } from "@/lib/breadcrumbs";
 import { packetDate, planDeviation, plansInForce } from "@/lib/productionSchedule";
 import { meansNoAllergy } from "@/lib/specialOrders";
@@ -432,8 +433,26 @@ export async function ScheduleDetail({
         </Field>
         {/* Re-pointable in place (Mark, 2026-09-30), the list's picklists in
             the record's box. `activeLocations` is what may be CHOSEN; a closed
-            shop the schedule already names stays on the list, sunk. */}
-        <div className="grid grid-cols-2 gap-x-4">
+            shop the schedule already names stays on the list, sunk. The DATE
+            joined them (Mark, 2026-12-21) — the third fact that says which
+            night this is, and in this column so Note keeps its two. */}
+        <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-4">
+          <Field label="Date">
+            {editable ? (
+              <ScheduleDateCell
+                boxed={BOXED_FIELDS}
+                scheduleId={id}
+                value={schedule.schedule_date as string}
+                printed={Boolean(schedule.printed_at)}
+                counted={countedLines > 0}
+                className="font-medium"
+              />
+            ) : (
+              <span className={`${READ_ONLY_VALUE} font-medium`}>
+                {schedule.schedule_date as string}
+              </span>
+            )}
+          </Field>
           <Field label="Sells at">
             {editable ? (
               <ScheduleLocationCell
