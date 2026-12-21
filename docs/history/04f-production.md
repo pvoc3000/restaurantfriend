@@ -2697,3 +2697,20 @@ Mark: "i need to be able to change the date of a production schedule."
   fresh one there if asked — the ordinary behavior, not a guard.
 - Typecheck and lint clean. **Not yet checked in a browser**: the test pane
   was on the shared iPad's lock screen.
+
+### 2026-12-21 — Renumber Trays follows the grouping, then tray number
+
+Mark, grouped by category: "I expected the trays to be reordered each category
+is still together sequentially." Then: "follow grouping, then tray number."
+
+- `renumberTrays` used to sort by tray number alone, ignoring the grouping, so
+  a category whose trays were 03, 09, 14 came out 02, 06, 10 — while the
+  confirm said "in the order they are listed".
+- It now numbers trays in the order it is GIVEN, and the plan screen gives it
+  `buildMatrix`'s rows under the grouping in force (the whole plan, never the
+  search's found set). Grouped by category, each category becomes one run,
+  numbered by its old tray numbers within it, no-category last; grouped by type,
+  type → cut → finish; grouped by tray, number order, as before.
+- `sort` follows the new numbers (unchanged `resortTrays`), so the printed
+  packet and `production_day` read the plan in the grouped order too.
+- Fixture added (`npm run fixtures`, 2,657 passing). Not checked in a browser.

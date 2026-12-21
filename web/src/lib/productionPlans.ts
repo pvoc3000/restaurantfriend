@@ -548,14 +548,20 @@ export function traySortUpdates(
  * padded to two digits (more only past 99), which is what FileMaker's numbers
  * look like and what `compareTrayNumbers` sorts as a number anyway. Returns
  * ONLY the trays whose number changes, in reading order.
+ *
+ * THE CALLER GIVES THE ORDER, and it is the order ON SCREEN: `buildMatrix`'s
+ * rows under the grouping in force — group first, then tray number (Mark,
+ * 2026-12-21: "follow grouping, then tray number"). Until then this sorted by
+ * tray number alone and ignored the grouping, so renumbering a plan grouped by
+ * category kept each category's numbers scattered (03, 09, 14 → 02, 06, 10)
+ * while the confirm claimed "in the order they are listed". Grouped by tray,
+ * the screen's order IS number order, so nothing changes there.
  */
 export function renumberTrays(
-  trays: readonly { id: string; tray_number: string; sort: number | null }[]
+  ordered: readonly { id: string; tray_number: string }[]
 ): { id: string; from: string; to: string }[] {
-  const width = Math.max(2, String(trays.length).length);
-  return trays
-    .slice()
-    .sort((a, b) => compareTrayNumbers(a.tray_number, b.tray_number) || (a.sort ?? 0) - (b.sort ?? 0))
+  const width = Math.max(2, String(ordered.length).length);
+  return ordered
     .map((t, i) => ({ id: t.id, from: t.tray_number, to: String(i + 1).padStart(width, "0") }))
     .filter((t) => t.from !== t.to);
 }

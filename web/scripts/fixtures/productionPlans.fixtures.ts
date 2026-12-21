@@ -171,13 +171,13 @@ test("trays order by their NUMBER, numerically, whatever `sort` says", () => {
   eq(m.map((r) => r.tray.tray_number), ["7", "17", "18", "20"]);
 });
 
-test("renumberTrays reads top to bottom, pads to two digits, names only what changes", () => {
+test("renumberTrays numbers in the order given, pads to two digits, names only what changes", () => {
   eq(
     renumberTrays([
-      { id: "a", tray_number: "01", sort: 1 },
-      { id: "b", tray_number: "07", sort: 2 },
-      { id: "c", tray_number: "7A", sort: 3 },
-      { id: "d", tray_number: "18", sort: 4 },
+      { id: "a", tray_number: "01" },
+      { id: "b", tray_number: "07" },
+      { id: "c", tray_number: "7A" },
+      { id: "d", tray_number: "18" },
     ]),
     [
       { id: "b", from: "07", to: "02" },
@@ -185,7 +185,40 @@ test("renumberTrays reads top to bottom, pads to two digits, names only what cha
       { id: "d", from: "18", to: "04" },
     ]
   );
-  eq(renumberTrays([{ id: "a", tray_number: "01", sort: 1 }, { id: "b", tray_number: "02", sort: 2 }]), []);
+  eq(renumberTrays([{ id: "a", tray_number: "01" }, { id: "b", tray_number: "02" }]), []);
+});
+
+test("renumbering a plan grouped by CATEGORY numbers each category as one run", () => {
+  // Mark, 2026-12-21: "follow grouping, then tray number". Cake held 03, 09
+  // and 14; numbered by tray number alone they stayed scattered.
+  const trays = [
+    { id: "c3", tray_number: "03", band: "Cake", sort: 1 },
+    { id: "r5", tray_number: "05", band: "Raised", sort: 2 },
+    { id: "c9", tray_number: "09", band: "Cake", sort: 3 },
+    { id: "r12", tray_number: "12", band: "Raised", sort: 4 },
+    { id: "c14", tray_number: "14", band: "Cake", sort: 5 },
+    { id: "x1", tray_number: "01", band: null, sort: 6 },
+  ];
+  const m = buildMatrix(trays, [], new Map(), "category");
+  eq(
+    renumberTrays(m.map((r) => r.tray)),
+    [
+      { id: "c3", from: "03", to: "01" },
+      { id: "c9", from: "09", to: "02" },
+      { id: "c14", from: "14", to: "03" },
+      { id: "r5", from: "05", to: "04" },
+      { id: "r12", from: "12", to: "05" },
+      // No category sorts last, as it is listed.
+      { id: "x1", from: "01", to: "06" },
+    ]
+  );
+  // Grouped by tray, the screen's order is number order: the old behaviour.
+  const byTray = buildMatrix(trays, [], new Map(), "tray");
+  // Tray 01 is already 01, so it is not named.
+  eq(
+    renumberTrays(byTray.map((r) => r.tray)).map((t) => `${t.from}>${t.to}`),
+    ["03>02", "05>03", "09>04", "12>05", "14>06"]
+  );
 });
 
 test("traySortUpdates renumbers by tray number and names only what moves", () => {

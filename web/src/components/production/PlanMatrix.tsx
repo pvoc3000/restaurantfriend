@@ -451,7 +451,9 @@ export function PlanMatrix({
    * you can see beats a silent one.
    */
   async function renumber() {
-    const moves = renumberTrays(trays);
+    // `matrix`, not `shown`: the WHOLE plan in the grouping on screen, never
+    // just the trays a search has left visible.
+    const moves = renumberTrays(matrix.map((r) => r.tray));
     if (moves.length === 0) {
       await alertDialog({
         title: "Nothing to renumber",
