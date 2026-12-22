@@ -53,12 +53,15 @@ export function NewEmployee({
   positions,
   /** The org's today, for the Started default. */
   today,
+  /** The command that opens it — the list's Actions menu row (2026-12-22). */
+  children,
 }: {
   orgId: string;
   roster: EmployeeRow[];
   locationOptions: { id: string; code: string; name: string }[];
   positions: string[];
   today: string;
+  children: (open: () => void) => ReactNode;
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -145,18 +148,7 @@ export function NewEmployee({
 
   return (
     <>
-      {/* Outlined, like every other button in the app — black fill is reserved
-          for a SET FILTER (see CLAUDE.md's button rule, swept 2026-08-02). This
-          shipped black and was wrong: a filled cell among outlined ones reads as
-          a different KIND of control rather than as the important one, and it
-          sat inches from a TabPicker whose black cell means "selected". */}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="ml-auto inline-flex h-9 shrink-0 items-center whitespace-nowrap mac-control border border-ink bg-white px-4 text-[12px] font-semibold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-ink hover:text-white disabled:opacity-35"
-      >
-        New employee
-      </button>
+      {children(() => setOpen(true))}
 
       {open && (
         <Dialog

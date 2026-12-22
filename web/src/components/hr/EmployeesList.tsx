@@ -26,6 +26,8 @@ import { ROLE_LABEL, type Role } from "@/lib/roles";
 import { usePublishRecordSet } from "@/lib/recordSet";
 import { makeComparator, type SortDir, type SortValue } from "@/lib/tableSort";
 import { NewEmployee } from "./NewEmployee";
+import { ExportToCalSavers } from "./ExportToCalSavers";
+import { ActionMenu } from "@/components/ui/ActionMenu";
 import { PAUSED } from "@/components/ui/FilterMenus";
 import { FilterToggle } from "@/components/ui/FilterToggle";
 import { QUICK_FINDS, quickFind, type QuickFindFacts } from "@/lib/employeeQuickFind";
@@ -398,7 +400,10 @@ export function EmployeesList({
         visible={shown.length}
         total={rows.length}
         noun="people"
-        // The create command rides in the TITLE row (Mark, 2026-09-10).
+        // ONE ACTIONS MENU in the title row (Mark, 2026-12-22), the
+        // Inventory list's shape: New Employee moved into it from its own
+        // button, beside Export to CalSavers. Each component still owns its
+        // dialog and hands the menu a row.
         action={
           <NewEmployee
             orgId={orgId}
@@ -408,7 +413,23 @@ export function EmployeesList({
             locationOptions={locationOptions}
             positions={positions}
             today={today}
-          />
+          >
+            {(openNew) => (
+              <ExportToCalSavers today={today}>
+                {(openExport) => (
+                  <ActionMenu
+                    label="Actions"
+                    ariaLabel="Actions for employees"
+                    minWidth={230}
+                    items={[
+                      { label: "New Employee", onSelect: openNew },
+                      { label: "Export to CalSavers…", onSelect: openExport, separatorBefore: true },
+                    ]}
+                  />
+                )}
+              </ExportToCalSavers>
+            )}
+          </NewEmployee>
         }
       />
 

@@ -16,6 +16,7 @@ import "./threadSubject.fixtures";
 import "./orderEmail.fixtures";
 import "./orderRequirements.fixtures";
 import "./employeeQuickFind.fixtures";
+import "./calsaversCensus.fixtures";
 import "./batchLogFilters.fixtures";
 import "./batchLogSheet.fixtures";
 import "./printNights.fixtures";

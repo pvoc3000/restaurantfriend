@@ -292,3 +292,37 @@ now maps FileMaker's Declined to opted_out.
 backed-up ids now opted_out, 43 opted_out in all (not the 38 FileMaker's counts
 predicted — statuses had already been edited in the app since the backfill).
 Not seen in a browser — the test pane is on the shared-iPad lock screen.
+
+## Actions menu and Export to CalSavers (2026-12-22)
+
+Mark: "this is a template calsavers provided that I can use to import new
+employees … Add an 'Actions' button to the employees list screen, move the
+'new employee' action into it, and add a new 'Export to CalSavers' option",
+then, mid-build: "After exporting an employee to calsavers, the app should ask
+if the user wants to set their calsaver status to 'Invited'".
+**The menu** is `ui/ActionMenu` in the title row, the Inventory list's shape:
+New Employee (its button removed; `NewEmployee` now takes a `children` render
+prop) and Export to CalSavers…, each component owning its dialog.
+**Who is exported:** Active or New Hire people the "Not enrolled, not opted
+out" Quick Find finds (`calsaversNeedsAction`) — `inCensus` in
+`lib/calsaversCensus.ts`. Former employees never. 4 people on 2026-12-22.
+**The file** is the template's "Payroll census" sheet: its twenty headers
+verbatim, in order (checked against the template's own strings), every cell
+TEXT so ZIPs and IDs keep their zeros. Birthdate MM/DD/YYYY, phone
+555-555-5555, External Payroll ID = `gusto_id`. Written by `lib/xlsx.ts`, a
+stored-zip writer with no dependency (a spreadsheet library for one export
+was not worth it); macOS Quick Look opens the output.
+**Not filled:** SSN/ITIN (required by CalSavers) — the app stores no SSNs, so
+the dialog says to fill the column before uploading; M.I., Suffix and the
+mailing address (not recorded; mailing is optional).
+**The address** is one free-text field (020). Measured: almost all are
+"street ⏎ City, ST 12345". `splitAddress` takes that, ZIP+4, a ZIP on its own
+line, and one comma-separated line; anything else (no state, one line without
+commas) goes whole into Address 1 and the dialog flags the person as missing
+an address rather than guessing.
+**After Download** the dialog asks "Set the CalSavers status of the N people in
+this file to Invited?" — Set to Invited / Not Now. Asked, never automatic: a
+download cannot tell whether the upload happened. The update checks the count
+it got back, because RLS refuses by returning no rows.
+Fixtures: `calsaversCensus.fixtures.ts`. **Not seen in a browser** — the test
+pane sat on the shared-iPad lock screen.
