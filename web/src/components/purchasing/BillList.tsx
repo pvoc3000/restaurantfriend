@@ -32,6 +32,8 @@ import {
   billDetailHref,
   billFiltersToQuery,
   billListHref,
+  billStatusFilterLabel,
+  matchesBillStatus,
   parseBillFilters,
   serializeBillView,
   BILL_VIEW_COOKIE,
@@ -244,10 +246,11 @@ export function BillList({
   const off = filters.filtersOff && !filtersIdle;
 
   const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
+    const counts: Record<string, number> = { all: bills.length, unpaid: 0 };
     for (const i of bills) {
       const stage = stageOf(i);
       counts[stage] = (counts[stage] ?? 0) + 1;
+      if (matchesBillStatus(stage, "unpaid")) counts.unpaid += 1;
     }
     return counts;
   }, [bills]);
@@ -279,7 +282,7 @@ export function BillList({
         if (!words.every((w) => haystack.includes(w))) return false;
       }
       if (off) return true;
-      if (filters.status !== "all" && stageOf(i) !== filters.status) return false;
+      if (!matchesBillStatus(stageOf(i), filters.status)) return false;
       if (filters.aging !== "all" && agingBucket(i.due_date, today) !== filters.aging) {
         return false;
       }
@@ -760,6 +763,7 @@ export function BillList({
    */
   const statusTabs: BillStatusFilter[] = [
     "all",
+    "unpaid",
     "open",
     ...BILL_STAGE_ORDER.filter(
       (s) => s !== "open" && ((statusCounts[s] ?? 0) > 0 || s === filters.status)
@@ -1021,8 +1025,8 @@ export function BillList({
               onPick={(status) => pick({ status: status as BillStatusFilter })}
               options={statusTabs.map((s) => ({
                 value: s,
-                label: s === "all" ? "All" : BILL_STAGE_LABEL[s],
-                hint: String(s === "all" ? bills.length : statusCounts[s] ?? 0),
+                label: billStatusFilterLabel(s),
+                hint: String(statusCounts[s] ?? 0),
               }))}
               fit          />
           </ControlField>

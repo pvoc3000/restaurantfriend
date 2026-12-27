@@ -5,10 +5,12 @@ import { test, eq } from "./harness";
 import {
   DEFAULT_BILL_FILTERS,
   billFiltersToQuery,
+  matchesBillStatus,
   parseBillFilters,
   parseBillView,
   serializeBillView,
 } from "../../src/lib/billFilters";
+import { BILL_STAGE_ORDER } from "../../src/lib/bills";
 
 test("a preset key, a custom pair, and half a pair", () => {
   eq(parseBillFilters({ range: "7" }).range, "7");
@@ -28,4 +30,14 @@ test("the session cookie round-trips both, and a pre-picker cookie still reads",
   eq(parseBillView(serializeBillView(custom)).range, custom.range);
   eq(parseBillView("status=open&aging=all&range=90&sort=due_date&dir=asc").range, "90");
   eq(parseBillView("range=banana").range, undefined);
+});
+
+test("Unpaid is every stage but Paid and Void, and survives the URL and the cookie", () => {
+  eq(BILL_STAGE_ORDER.filter((s) => matchesBillStatus(s, "unpaid")).join(","), "open,approved,submitted");
+  eq(BILL_STAGE_ORDER.filter((s) => matchesBillStatus(s, "all")).length, BILL_STAGE_ORDER.length);
+  eq(BILL_STAGE_ORDER.filter((s) => matchesBillStatus(s, "paid")).join(","), "paid");
+  const unpaid = { ...DEFAULT_BILL_FILTERS, status: "unpaid" as const };
+  eq(billFiltersToQuery(unpaid), "status=unpaid");
+  eq(parseBillFilters({ status: "unpaid" }).status, "unpaid");
+  eq(parseBillView(serializeBillView(unpaid)).status, "unpaid");
 });

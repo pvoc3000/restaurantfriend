@@ -13,16 +13,9 @@ import {
   parseVendorFilter,
   VENDOR_FILTER_PARAM,
 } from "./vendorFilter";
-import { AGING_ORDER, BILL_STAGE_ORDER,
+import { AGING_ORDER, BILL_STAGE_LABEL, BILL_STAGE_ORDER,
   type BillStage, type AgingBucket } from "./bills";
 
-/**
- * The status chips: the three real statuses plus `all`.
- *
- * There is no `open` ROLL-UP here, unlike the PO list — `open` is already one
- * of the three, and a roll-up over "not void" would be a fourth chip that
- * almost always equals `all`.
- */
 /**
  * IT FILTERS ON THE LADDER, NOT ON `bills.status` (2026-09-02). The chip in
  * the row says Open · Approved · Submitted · Paid · Void, and a filter offering
@@ -31,11 +24,33 @@ import { AGING_ORDER, BILL_STAGE_ORDER,
  *
  * Submitted and Paid are derived (`billStage`), so this filter is applied in
  * the browser over rows the server already sent, which it was anyway.
+ *
+ * `unpaid` IS A ROLL-UP (Mark, 2026-12-26: "show only the ones that still need
+ * to be worked on in some way"): every stage but the two finished ones, Paid
+ * and Void. A part-paid bill is Submitted, so it stays in.
  */
-export type BillStatusFilter = BillStage | "all";
+export type BillStatusFilter = BillStage | "unpaid" | "all";
 
 function isStatusFilter(value: string): value is BillStatusFilter {
-  return value === "all" || (BILL_STAGE_ORDER as string[]).includes(value);
+  return (
+    value === "all" ||
+    value === "unpaid" ||
+    (BILL_STAGE_ORDER as string[]).includes(value)
+  );
+}
+
+export function billStatusFilterLabel(filter: BillStatusFilter): string {
+  if (filter === "all") return "All";
+  if (filter === "unpaid") return "Unpaid";
+  return BILL_STAGE_LABEL[filter];
+}
+
+/** Whether a bill at this stage is in the list. The filter and the count
+ *  beside each option both ask here, so they cannot disagree. */
+export function matchesBillStatus(stage: BillStage, filter: BillStatusFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "unpaid") return stage !== "paid" && stage !== "void";
+  return stage === filter;
 }
 
 /**

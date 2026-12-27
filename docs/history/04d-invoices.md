@@ -1109,3 +1109,12 @@ read it.
   `InventoryItemActions`, `PrintPacket`) WRAPS THE TABLE rather than sitting in
   the bar. The bar is a sticky header cell, and a dialog drawn inside one is
   stuck in its stacking context, under the masthead.
+
+### 2026-12-26 — Status has an Unpaid option
+
+- Mark: "filter out any orders that are paid, voided, canceled … and show only
+  the ones that still need to be worked on in some way." `unpaid` is a roll-up
+  of Open, Approved and Submitted (`matchesBillStatus` in `lib/billFilters`),
+  second in the list after All. Part-paid bills are Submitted, so they show.
+- The default is still Open, and the date window still applies: an unpaid bill
+  older than the window needs a wider one.
