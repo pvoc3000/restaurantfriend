@@ -3,26 +3,31 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { fetchEntries } from "./calendarQueries";
-import { SUGGESTION_WEEKS, type ParEvidence, type SuggestionLine } from "./parSuggestions";
+import {
+  LONGEST_SUGGESTION_WEEKS,
+  type ParEvidence,
+  type SuggestionLine,
+} from "./parSuggestions";
 import { daysBefore } from "./today";
 
 const PAGE = 1000;
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 /**
- * One shop's plan schedules for the `SUGGESTION_WEEKS` before `today`, with
- * the calendar and closing times they are judged against.
+ * One shop's plan schedules for the LONGEST window before `today`, with the
+ * calendar and closing times they are judged against. The longest always, so
+ * choosing another window re-reads nothing (`suggestPars` slices it).
  *
  * `today` comes from the server, in the org's timezone (`lib/today`). Paged
- * and ordered: four weeks of one shop is about 1,000 lines, exactly where
- * PostgREST stops without saying so.
+ * and ordered: six weeks of one shop is about 1,500 lines, and PostgREST
+ * stops at 1,000 without saying so.
  */
 export async function fetchParEvidence(
   supabase: SupabaseClient,
   locationId: string,
   today: string
 ): Promise<{ evidence: ParEvidence | null; error: string | null }> {
-  const from = daysBefore(today, SUGGESTION_WEEKS * 7);
+  const from = daysBefore(today, LONGEST_SUGGESTION_WEEKS * 7);
   const to = daysBefore(today, 1);
 
   const readLines = async () => {

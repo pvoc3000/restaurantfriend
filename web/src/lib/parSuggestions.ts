@@ -19,11 +19,23 @@ import { blackoutFor, type CalendarEntry } from "./blackoutDates";
 import { clockTime } from "./calendar";
 import { isoWeekday } from "./payPeriods";
 import { historyDate } from "./productionHistory";
+import { daysBefore } from "./today";
 
-/** How far back to look, not counting today. */
-export const SUGGESTION_WEEKS = 4;
-/** Fewer counted days than this and there is no suggestion. */
-export const MIN_DAYS = 3;
+/** How far back to look, not counting today — the choices, and the default. */
+export const SUGGESTION_WINDOWS = [2, 4, 6] as const;
+export type SuggestionWeeks = (typeof SUGGESTION_WINDOWS)[number];
+export const DEFAULT_SUGGESTION_WEEKS: SuggestionWeeks = 4;
+/** What the screen fetches, once: every shorter window is a slice of it. */
+export const LONGEST_SUGGESTION_WEEKS = Math.max(...SUGGESTION_WINDOWS);
+/**
+ * Fewer counted days than this and there is no suggestion. TWO WEEKS HOLD ONLY
+ * TWO of each weekday, so there both must count; three would switch it off.
+ */
+export function minDaysFor(weeks: SuggestionWeeks): number {
+  return weeks === 2 ? 2 : 3;
+}
+/** …and never one day alone, which half of two would otherwise be. */
+export const MIN_AGREEING = 2;
 /**
  * Every change is a multiple of this. The CHANGE, not the resulting par: 20
  * becomes 14 or 26, never 18 (Mark: "always change by factors of 6"). Not the
@@ -88,7 +100,7 @@ export type ParSuggestion = {
 export type ParSuggestions = {
   /** Keyed by slot id. A slot with nothing to change is absent. */
   bySlot: Map<string, ParSuggestion>;
-  /** Slots with a par but fewer than `MIN_DAYS` counted days. */
+  /** Slots with a par but fewer than `minDaysFor` counted days. */
   tooFew: number;
 };
 
@@ -186,17 +198,18 @@ function stepsUp(day: EvidenceDay, par: number, closes: string | null): number {
 
 /** The most steps that at least `share` of the days support. */
 function agreedSteps(steps: readonly number[], share: number): number {
-  const needed = Math.ceil(steps.length * share);
+  const needed = Math.max(MIN_AGREEING, Math.ceil(steps.length * share));
   return [...steps].sort((a, b) => b - a)[needed - 1] ?? 0;
 }
 
-/** What `days` say about `par`, or null when they say nothing clear. */
+/** What `days` say about `par`, or null when they say nothing clear. The caller
+ *  has already checked there are enough of them (`minDaysFor`). */
 export function suggestPar(
   days: readonly EvidenceDay[],
   par: number,
   closes: string | null
 ): { par: number; direction: "raise" | "lower" } | null {
-  if (par <= 0 || days.length < MIN_DAYS) return null;
+  if (par <= 0) return null;
   const up = agreedSteps(days.map((d) => stepsUp(d, par, closes)), RAISE_SHARE);
   if (up > 0) return { par: par + up * PAR_STEP, direction: "raise" };
   const down = Math.min(
@@ -217,12 +230,16 @@ export function suggestPar(
 export function suggestPars(
   slots: readonly SuggestionSlot[],
   evidence: ParEvidence,
-  locationId: string
+  locationId: string,
+  window: { today: string; weeks: SuggestionWeeks }
 ): ParSuggestions {
+  const from = daysBefore(window.today, window.weeks * 7);
+  const minDays = minDaysFor(window.weeks);
   const key = (itemId: string, weekday: number) => `${itemId}:${weekday}`;
   const lines = new Map<string, SuggestionLine[]>();
   for (const l of evidence.lines) {
     if (l.source !== "plan") continue;
+    if (l.schedule_date < from || l.schedule_date >= window.today) continue;
     const k = key(l.item_id, isoWeekday(l.schedule_date));
     const run = lines.get(k);
     if (run) run.push(l);
@@ -240,7 +257,7 @@ export function suggestPars(
   for (const [k, group] of groups) {
     const total = group.reduce((n, s) => n + (s.par ?? 0), 0);
     const days = countedDays(lines.get(k) ?? [], total, locationId, evidence.entries);
-    if (days.length < MIN_DAYS) {
+    if (days.length < minDays) {
       tooFew += group.length;
       continue;
     }

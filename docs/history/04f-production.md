@@ -2758,3 +2758,19 @@ with too few days; DF02 3 lower and 36 raise of 259, 108 with too few. About
 Checked in the browser on a temporary inactive duplicate, since deleted: the
 two modes exclude each other, take / step back / dismiss, and Apply All with a
 search on and one offer dismissed changed exactly the other 24 (7 up, 17 down).
+
+**Later the same day — the window is chosen: 2, 4 or 6 weeks** (Mark). A "Look
+back" picker under the switch, shown while it is on, 4 weeks by default and not
+remembered between visits, like the switch itself. The longest window is
+fetched once and the shorter ones are slices of it, so changing it is instant.
+A new window brings dismissed offers back: it is another question.
+
+**Two weeks needed its own rule.** It holds only two of each weekday, so "3
+counted days" would have switched it off. There, both days must count and BOTH
+must agree, up or down; `MIN_AGREEING` is why half of two is not one day. The
+4 and 6 week rules are unchanged.
+
+| Winter 2027 | 2 weeks | 4 weeks | 6 weeks |
+|---|---|---|---|
+| DF01 lower / raise / too few | 4 / 2 / 135 | 17 / 8 / 76 | 16 / 5 / 47 |
+| DF02 lower / raise / too few | 4 / 17 / 111 | 3 / 36 / 108 | 3 / 37 / 46 |

@@ -42,9 +42,11 @@ import { withSlot } from "@/lib/production";
 import {
   evidenceLine,
   suggestPars,
-  SUGGESTION_WEEKS,
+  DEFAULT_SUGGESTION_WEEKS,
+  SUGGESTION_WINDOWS,
   type ParEvidence,
   type ParSuggestion,
+  type SuggestionWeeks,
 } from "@/lib/parSuggestions";
 import { fetchParEvidence } from "@/lib/parSuggestionQueries";
 import { alertDialog, confirmDialog, splitConfirmMessage } from "@/lib/confirm";
@@ -229,16 +231,18 @@ export function PlanMatrix({
   const [review, setReview] = useState(reviewDefaults);
   /**
    * PAR SUGGESTIONS: the other mode (Mark, 2026-12-30). Par Check asks "does
-   * this match the shop's defaults?"; this asks "did this par fit the last four
+   * this match the shop's defaults?"; this asks "did this par fit the last few
    * weeks?" (`lib/parSuggestions`). ONE AT A TIME: turning either on turns the
    * other off, so a slot never shows two numbers to choose between.
    *
    * The schedules are fetched when the switch goes on, never with the page —
-   * about a thousand lines that most visits to a plan do not want. `history`
+   * about 1,500 lines that most visits to a plan do not want. `history`
    * names the shop it was read for, so an answer that lands after the plan has
    * moved is not used for the new one.
    */
   const [suggesting, setSuggesting] = useState(false);
+  /** How far back the suggestions look (Mark, 2026-12-30: 2, 4 or 6 weeks). */
+  const [weeks, setWeeks] = useState<SuggestionWeeks>(DEFAULT_SUGGESTION_WEEKS);
   const [history, setHistory] = useState<{
     locationId: string;
     evidence: ParEvidence | null;
@@ -289,8 +293,8 @@ export function PlanMatrix({
   const historyHere = history?.locationId === locationId ? history : null;
   const evidence = historyHere?.evidence ?? null;
   const suggestions = useMemo(
-    () => (suggesting && evidence ? suggestPars(slots, evidence, locationId) : null),
-    [suggesting, evidence, slots, locationId]
+    () => (suggesting && evidence ? suggestPars(slots, evidence, locationId, { today, weeks }) : null),
+    [suggesting, evidence, slots, locationId, today, weeks]
   );
   const openSuggestions = suggestions
     ? [...suggestions.bySlot].filter(([rowId]) => !declined.has(rowId))
@@ -316,6 +320,14 @@ export function PlanMatrix({
         error: e instanceof Error ? e.message : "The schedules could not be read.",
       }))
       .then((read) => setHistory({ locationId, ...read }));
+  }
+
+  /** Another window is another question, so an earlier "no" does not answer it. */
+  function pickWeeks(next: string) {
+    const found = SUGGESTION_WINDOWS.find((w) => String(w) === next);
+    if (!found || found === weeks) return;
+    setWeeks(found);
+    setDeclined(new Set());
   }
 
   /** The par the schedules suggest for this slot, unless it was declined. */
@@ -844,7 +856,7 @@ export function PlanMatrix({
     if (
       !(await confirmDialog({
         title: `Change ${count} par${count === 1 ? "" : "s"} on this plan?`,
-        body: `${raises} raised and ${lowers} lowered, from the last ${SUGGESTION_WEEKS} weeks of ${locationCode}’s schedules. ${locationCode}’s defaults and schedules already generated do not change.`,
+        body: `${raises} raised and ${lowers} lowered, from the last ${weeks} weeks of ${locationCode}’s schedules. ${locationCode}’s defaults and schedules already generated do not change.`,
         confirmLabel: "Change pars",
       }))
     ) {
@@ -1374,14 +1386,33 @@ export function PlanMatrix({
                 className="mt-3"
                 checked={suggesting}
                 onChange={toggleSuggesting}
-                title={`Suggest par changes from the last ${SUGGESTION_WEEKS} weeks of ${locationCode}’s schedules`}
+                title={`Suggest par changes from ${locationCode}’s recent schedules`}
               >
                 Par Suggestions
               </Switch>
+              {/* Group by's own dress and width, so the two line up. */}
+              {suggesting ? (
+                <div className="my-1 flex items-center gap-2">
+                  <span className="text-xs uppercase tracking-[0.12em] text-subtle">
+                    Look back
+                  </span>
+                  <PickList
+                    ariaLabel="How far back par suggestions look"
+                    variant="field"
+                    value={String(weeks)}
+                    onPick={pickWeeks}
+                    options={SUGGESTION_WINDOWS.map((w) => ({
+                      value: String(w),
+                      label: `${w} weeks`,
+                    }))}
+                    className={PLAN_CONTROL_WIDTH}
+                  />
+                </div>
+              ) : null}
               {suggesting ? (
                 <div className="text-right text-[13px] text-muted" aria-live="polite">
                   {!historyHere ? (
-                    <p>Reading {SUGGESTION_WEEKS} weeks of schedules…</p>
+                    <p>Reading the schedules…</p>
                   ) : historyHere.error ? (
                     <p className="text-accent">
                       Could not read the schedules: {historyHere.error}

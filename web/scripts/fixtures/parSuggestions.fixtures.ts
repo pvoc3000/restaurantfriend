@@ -11,6 +11,7 @@ import {
   type ParEvidence,
   type SuggestionLine,
   type SuggestionSlot,
+  type SuggestionWeeks,
 } from "../../src/lib/parSuggestions";
 import type { CalendarEntry } from "../../src/lib/blackoutDates";
 
@@ -56,10 +57,11 @@ const CLOSES = ["21:00:00", "21:00:00", "21:00:00", "21:00:00", "22:00:00", "22:
 function ask(
   lines: SuggestionLine[],
   slots: SuggestionSlot[] = [slot()],
-  entries: CalendarEntry[] = []
+  entries: CalendarEntry[] = [],
+  weeks: SuggestionWeeks = 4
 ) {
   const evidence: ParEvidence = { lines, entries, closeByWeekday: CLOSES };
-  return suggestPars(slots, evidence, SHOP);
+  return suggestPars(slots, evidence, SHOP, { today: "2026-12-30", weeks });
 }
 const parOf = (r: ReturnType<typeof ask>, id = "s1") => r.bySlot.get(id)?.par ?? null;
 
@@ -212,6 +214,38 @@ test("par suggestions: on two trays the total is judged and the larger tray chan
   const r = ask(lines, [slot({ par: 12 }), slot({ id: "s2", par: 18 })]);
   eq(parOf(r), null);
   eq(parOf(r, "s2"), 12);
+});
+
+/* -- the window ---------------------------------------------------------- */
+
+test("par suggestions: two weeks needs both days counted, and both agreeing", () => {
+  const two = (a: SuggestionLine, b: SuggestionLine) => ask([a, b], [slot()], [], 2);
+  eq(parOf(two(line(MON[2], 18, 7), line(MON[3], 18, 7))), 12);
+  eq(parOf(two(line(MON[2], 18, 1), line(MON[3], 18, 7))), null);
+  const early = (d: string) => line(d, 18, 0, { sold_out_at: "15:00:00" });
+  eq(parOf(two(early(MON[2]), early(MON[3]))), 24);
+  // Half of two is one, and one day is never enough.
+  eq(parOf(two(early(MON[2]), line(MON[3], 18, 1))), null);
+  eq(ask([early(MON[3])], [slot()], [], 2).tooFew, 1);
+});
+
+test("par suggestions: the window decides which days are read", () => {
+  // Six Mondays: the last two had 7 left, the four before them 1.
+  const six = ["2026-11-23", "2026-11-30", ...MON];
+  const lines = six.map((d, i) => line(d, 18, i < 4 ? 1 : 7));
+  eq(parOf(ask(lines, [slot()], [], 2)), 12);
+  eq(parOf(ask(lines, [slot()], [], 4)), null);
+  eq(ask(lines, [slot()], [], 6).bySlot.size, 0);
+  const old = six.slice(0, 3).map((d) => line(d, 18, 7));
+  eq(ask(old, [slot()], [], 4).tooFew, 1);
+  eq(parOf(ask(old, [slot()], [], 6)), 12);
+});
+
+test("par suggestions: the window's first day is in, and today is not", () => {
+  // Wednesdays: today is Wed 12/30, and two weeks back is Wed 12/16.
+  const wed = ["2026-12-16", "2026-12-23", "2026-12-30"].map((d) => line(d, 18, 7));
+  const r = ask(wed, [slot({ weekday: 3 })], [], 2);
+  eq(r.bySlot.get("s1")?.days.map((d) => d.date), ["2026-12-16", "2026-12-23"]);
 });
 
 /* -- the hover ----------------------------------------------------------- */
