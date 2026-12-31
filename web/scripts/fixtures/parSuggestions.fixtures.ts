@@ -57,10 +57,12 @@ function ask(
   lines: SuggestionLine[],
   slots: SuggestionSlot[] = [slot()],
   entries: CalendarEntry[] = [],
-  weeks = 4
+  weeks = 4,
+  target: number | null = null,
+  declined: string[] = []
 ) {
-  const evidence: ParEvidence = { lines, entries, closeByWeekday: CLOSES };
-  return suggestPars(slots, evidence, SHOP, { today: "2026-12-30", weeks });
+  const evidence: ParEvidence = { lines, entries, closeByWeekday: CLOSES, leftoverTarget: target };
+  return suggestPars(slots, evidence, SHOP, { today: "2026-12-30", weeks }, new Set(declined));
 }
 const parOf = (r: ReturnType<typeof ask>, id = "s1") => r.bySlot.get(id)?.par ?? null;
 
@@ -252,6 +254,120 @@ test("par suggestions: the window's first day is in, and today is not", () => {
   const wed = ["2026-12-16", "2026-12-23", "2026-12-30"].map((d) => line(d, 18, 7));
   const r = ask(wed, [slot({ weekday: 3 })], [], 2);
   eq(r.bySlot.get("s1")?.days.map((d) => d.date), ["2026-12-16", "2026-12-23"]);
+});
+
+/* -- the night's total ---------------------------------------------------- */
+
+// Donuts on one Monday tray list, each made to its par of 18 every week.
+// `left` is per Monday; a string is the time it sold out.
+function night(
+  donuts: Record<string, (number | string)[]>,
+  target: number,
+  declined: string[] = [],
+  par = 18
+) {
+  const ids = Object.keys(donuts);
+  return ask(
+    ids.flatMap((id) =>
+      donuts[id].map((v, i) =>
+        line(MON[i], par, typeof v === "string" ? 0 : v, {
+          item_id: id,
+          planned_par: par,
+          sold_out_at: typeof v === "string" ? v : null,
+        })
+      )
+    ),
+    ids.map((id) => slot({ id, item_id: id, par })),
+    [],
+    4,
+    target,
+    declined
+  );
+}
+const EARLY = ["15:00:00", "15:00:00", "15:00:00", "15:00:00"];
+const moves = (r: ReturnType<typeof ask>) =>
+  [...r.bySlot].map(([id, s]) => `${id} ${s.par}`).sort();
+
+test("par suggestions: a night at its target keeps donuts that have some to spare", () => {
+  const r = night({ a: [7, 7, 7, 7], b: [7, 7, 7, 7] }, 14);
+  eq(moves(r), []);
+  eq(r.nights.get(1), { now: 14, after: 14 });
+});
+
+test("par suggestions: an early sell-out is raised even on a night already at its target", () => {
+  const r = night({ a: EARLY, b: [3, 3, 3, 3], c: [4, 4, 4, 4] }, 7);
+  eq(r.bySlot.get("a")?.par, 24);
+  eq(r.bySlot.get("a")?.forNight, false);
+});
+
+test("par suggestions: a raise that puts the night over is paid for by a cut elsewhere", () => {
+  // a runs out early half the time and leaves none late the other half, so its
+  // raise adds 3 a night; c has the most to spare.
+  const a = ["15:00:00", "15:00:00", 0, 0];
+  const r = night({ a, b: [3, 3, 3, 3], c: [9, 9, 9, 9] }, 9);
+  eq(moves(r), ["a 24", "c 12"]);
+  eq(r.nights.get(1), { now: 12, after: 9 });
+});
+
+test("par suggestions: cuts stop at the target, the surest and largest first", () => {
+  const r = night({ a: [7, 7, 7, 7], b: [9, 9, 9, 9], c: [7, 7, 7, 0] }, 16);
+  eq(moves(r), ["b 12"]);
+  eq(r.nights.get(1)?.after, 15);
+});
+
+test("par suggestions: half the days is enough to lower only on a night well over", () => {
+  const half = [12, 12, 0, 0];
+  // 12 left against 5: over, but inside the band.
+  eq(moves(night({ a: half, b: [6, 6, 6, 0].map((n) => n + 1) }, 5)), ["b 12"]);
+  // 24 against 5: well over, so the weaker ones go too, 3 a night each, until
+  // it is 15 and only "about" over.
+  const r = night({ a: half, b: half, c: half, d: half }, 5);
+  eq(r.bySlot.size, 3);
+  eq(r.bySlot.get("a")?.forNight, true);
+});
+
+test("par suggestions: a cut made only for the night is one step, however far over", () => {
+  // Promise Ring, DF01 Mondays: 16 and 17 left, then 1 and none.
+  const r = night({ a: [16, 1, 17, 0], b: [16, 1, 17, 0] }, 0, [], 30);
+  eq(moves(r), ["a 24", "b 24"]);
+  // 13 spare every week is two clear steps, and then no weaker one.
+  eq(moves(night({ a: [13, 13, 13, 13] }, 0, [], 30)), ["a 18"]);
+});
+
+test("par suggestions: a short night raises the donuts nearest to running out", () => {
+  const r = night({ a: [0, 0, 0, 0], b: [1, 1, 1, 1], c: [4, 4, 4, 4] }, 24);
+  eq(moves(r), ["a 24", "b 24"]);
+  eq(r.bySlot.get("a")?.forNight, true);
+  // 5 of 15 is short by exactly the band, which is still "about".
+  eq(moves(night({ a: [0, 0, 0, 0], b: [1, 1, 1, 1], c: [4, 4, 4, 4] }, 15)), []);
+});
+
+test("par suggestions: saying no to one cut brings the next forward", () => {
+  const d = { a: [7, 7, 7, 7], b: [9, 9, 9, 9] };
+  eq(moves(night(d, 10)), ["b 12"]);
+  eq(moves(night(d, 10, ["b"])), ["a 12"]);
+});
+
+test("par suggestions: once taken, a night's changes are not asked for again", () => {
+  // Baked to 18 with 9 left; the plan now says 12, so 3 will be left, not 9.
+  const lines = ["a", "b"].flatMap((id) => MON.map((d) => line(d, 18, 9, { item_id: id })));
+  const slots = ["a", "b"].map((id) => slot({ id, item_id: id, par: 12 }));
+  const r = ask(lines, slots, [], 4, 6);
+  eq(r.nights.get(1), { now: 6, after: 6 });
+  eq(r.bySlot.size, 0);
+});
+
+test("par suggestions: a night made short and emptied does not predict leftovers", () => {
+  const short = MON.map((d) => line(d, 6, 0));
+  eq(ask(short, [slot()], [], 4, 100).nights.size, 0);
+});
+
+test("par suggestions: too little known about a night and each donut is judged alone", () => {
+  const lines = MON.map((d) => line(d, 18, 7));
+  const slots = [slot(), slot({ id: "x", item_id: "x" }), slot({ id: "y", item_id: "y" })];
+  const r = ask(lines, slots, [], 4, 100);
+  eq(moves(r), ["s1 12"]);
+  eq(r.nights.size, 0);
 });
 
 /* -- the hover ----------------------------------------------------------- */

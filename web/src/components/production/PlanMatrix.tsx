@@ -44,6 +44,7 @@ import {
   DEFAULT_SUGGESTION_WEEKS,
   LONGEST_SUGGESTION_WEEKS,
   SHORTEST_SUGGESTION_WEEKS,
+  type NightForecast,
   type ParEvidence,
   type ParSuggestion,
 } from "@/lib/parSuggestions";
@@ -80,6 +81,12 @@ const MENU_COLUMN = 60;
 
 /** The Actions menu and the Group by picker are one width (Mark, 2026-09-12). */
 const PLAN_CONTROL_WIDTH = "w-40";
+
+/** "117 → 102", or one number when nothing on the day would move it. */
+function nightLabel(night: NightForecast | undefined): string {
+  if (!night) return "—";
+  return night.now === night.after ? `${night.now}` : `${night.now} → ${night.after}`;
+}
 
 /** What the slots offer beside their pars — see `mode` in `PlanMatrix`. */
 type ParMode = "normal" | "check" | "suggest";
@@ -300,12 +307,13 @@ export function PlanMatrix({
   const historyHere = history?.locationId === locationId ? history : null;
   const evidence = historyHere?.evidence ?? null;
   const suggestions = useMemo(
-    () => (suggesting && evidence ? suggestPars(slots, evidence, locationId, { today, weeks }) : null),
-    [suggesting, evidence, slots, locationId, today, weeks]
+    () => (suggesting && evidence 
+        ? suggestPars(slots, evidence, locationId, { today, weeks }, declined)
+        : null),
+    [suggesting, evidence, slots, locationId, today, weeks, declined]
   );
-  const openSuggestions = suggestions
-    ? [...suggestions.bySlot].filter(([rowId]) => !declined.has(rowId))
-    : [];
+  // Declined ones are already out: the night was balanced around them.
+  const openSuggestions = suggestions ? [...suggestions.bySlot] : [];
   const raises = openSuggestions.filter(([, s]) => s.direction === "raise").length;
   const lowers = openSuggestions.length - raises;
 
@@ -338,7 +346,7 @@ export function PlanMatrix({
 
   /** The par the schedules suggest for this slot, unless it was declined. */
   function historySuggestionFor(rowId: string): ParSuggestion | null {
-    return declined.has(rowId) ? null : suggestions?.bySlot.get(rowId) ?? null;
+    return suggestions?.bySlot.get(rowId) ?? null;
   }
 
   /** Stop offering for this slot, without changing its par. */
@@ -417,6 +425,7 @@ export function PlanMatrix({
    */
   const { search } = usePlanSearch();
   const needle = search.trim().toLowerCase();
+  const nightsShown = suggestions && !needle ? suggestions.nights : null;
   const matches = (name: string) => needle !== "" && name.toLowerCase().includes(needle);
   const matchingTrays = needle
     ? new Set(slots.filter((s) => matches(itemNames.get(s.item_id) ?? "")).map((s) => s.tray_id))
@@ -1814,7 +1823,14 @@ export function PlanMatrix({
                                           type="button"
                                           onClick={() => writePar(slot.rowId, s.par)}
                                           disabled={pending}
-                                          title={s.days.map(evidenceLine).join("\n")}
+                                          title={[
+                                            ...(s.forNight
+                                              ? [
+                                                  `To keep ${WEEKDAYS[i].long} near ${historyHere?.evidence?.leftoverTarget} left over`,
+                                                ]
+                                              : []),
+                                            ...s.days.map(evidenceLine),
+                                          ].join("\n")}
                                           aria-label={`${s.direction === "raise" ? "Raise" : "Lower"} ${slot.name} on ${WEEKDAYS[i].long} from ${slotParLabel(slot.par)} to ${s.par}`}
                                           className="whitespace-nowrap bg-mark-fill px-1 text-[11px] tabular-nums text-ink underline underline-offset-2 hover:bg-ink hover:text-white"
                                         >
@@ -2018,6 +2034,15 @@ export function PlanMatrix({
                       )
                       .reduce((n, s) => n + (s.par ?? 0), 0)
                       .toLocaleString()}
+                    {/* What the night is expected to leave, now and with every
+                        suggestion taken — the number they are balanced to
+                        (Mark, 2026-12-30). Not while searching: it is the
+                        whole case's, and the sum above it would not be. */}
+                    {nightsShown ? (
+                      <span className="block whitespace-nowrap text-[11px] font-normal text-muted">
+                        {nightLabel(nightsShown.get(d.iso))}
+                      </span>
+                    ) : null}
                   </td>
                 ))}
                 {/* While searching, the day's total of the MATCHING items only
@@ -2026,6 +2051,7 @@ export function PlanMatrix({
                     it. Renamed so the row says which sum it is. */}
                 <td className="h-11 px-1 py-2 text-[11px] uppercase tracking-[0.12em] text-muted">
                   {needle ? "Found" : "Total"}
+                  {nightsShown ? <span className="block">Left</span> : null}
                 </td>
               </tr>
             </tfoot>

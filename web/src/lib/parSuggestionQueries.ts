@@ -1,9 +1,10 @@
-/** What `lib/parSuggestions` reads, fetched when the switch is turned on. */
+/** What `lib/parSuggestions` reads, fetched when Suggestion Mode is turned on. */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { fetchEntries } from "./calendarQueries";
 import {
+  DEFAULT_LEFTOVER_TARGET,
   LONGEST_SUGGESTION_WEEKS,
   type ParEvidence,
   type SuggestionLine,
@@ -67,15 +68,17 @@ export async function fetchParEvidence(
   const [read, calendar, shop] = await Promise.all([
     readLines(),
     fetchEntries(supabase, { from, to }),
-    supabase.from("locations").select("close_time_by_weekday").eq("id", locationId).maybeSingle(),
+    supabase.from("locations").select("close_time_by_weekday, settings").eq("id", locationId).maybeSingle(),
   ]);
   const error = read.error ?? calendar.error ?? shop.error?.message ?? null;
   if (error) return { evidence: null, error };
+  const target = (shop.data?.settings as { leftover_target?: unknown } | null)?.leftover_target;
   return {
     evidence: {
       lines: read.lines,
       entries: calendar.entries,
       closeByWeekday: (shop.data?.close_time_by_weekday ?? []) as (string | null)[],
+      leftoverTarget: typeof target === "number" ? target : DEFAULT_LEFTOVER_TARGET,
     },
     error: null,
   };

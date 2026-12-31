@@ -2804,3 +2804,34 @@ The count of differing pars shows only in Par Check Mode now. That text sits in 
 yellow box (Mark, same day), all in ink. Its Turn Off
 button does what choosing the ticked row does; it was "Clear" for a minute, the
 word each weekday column already uses for taking that day's items off.
+
+**The night is balanced to about 100 left over** (Mark, 2026-12-30: he likes to
+see about 100 at the end of a night; early sell-outs "should take precedent",
+and "if we're already at 100 leftover and we need to suggest raising a donut
+because of this, then we also need to suggest lowering another"). Until then
+each donut was judged alone and nothing knew the night's total. Per shop, per
+weekday, in `balanceNight`:
+
+1. Every raise a donut's own days argue for, always.
+2. Over 100: lower the donuts with the most to spare, surest first, until
+   another cut would land further away. More than 10 over, a donut with 6 spare
+   on only HALF its days may go too, by one step. So a night already at 100
+   offers no cuts, however much one donut leaves.
+3. More than 10 short: raise the donuts nearest to running out (under 3 left on
+   average), one step each, until it is about right.
+
+- **The forecast is demand against the pars on the plan NOW**, not the old
+  nights' totals. Those were baked to the old pars, so taking the suggestions
+  and asking again would have cut the same donuts twice. Checked on both
+  Winter 2027 plans: taken, then asked again, nothing further is offered.
+- An early sell-out counts as 6 more than it sold; a night made short and
+  emptied predicts nothing; a donut with no history leaves the average share.
+- "Left over" includes rescued, which were not sold either.
+- ✕ keeps that par and rebalances around it, so another cut may take its place.
+- With under half a weekday's donuts readable there is no forecast ("—") and
+  each donut is judged alone, as before.
+- The target is `locations.settings.leftover_target`, 100 when unset. Nothing
+  on screen edits it yet.
+
+The Total row shows what each night leaves now → with every suggestion taken,
+and the hover says when a change is for the night rather than the donut.
