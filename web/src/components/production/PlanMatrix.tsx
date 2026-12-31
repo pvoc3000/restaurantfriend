@@ -14,7 +14,7 @@ import { InlineValue } from "@/components/catalog/InlineValue";
 import { READ_ONLY_VALUE } from "@/components/ui/fieldMetrics";
 import { usePlanSearch } from "@/components/production/PlanSearch";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
-import { BUTTON_CLASS } from "@/components/ui/buttons";
+import { BUTTON_CLASS, SMALL_BUTTON_CLASS } from "@/components/ui/buttons";
 import {
   STICKY_HEAD_ROW,
   STICKY_TOTALS_ROW,
@@ -1372,9 +1372,21 @@ export function PlanMatrix({
               all its type is ink: grey on yellow is hard to read. */}
           {editable && mode !== "normal" ? (
             <div className="mt-3 flex flex-col items-end gap-1 border border-ink bg-mark-fill px-3 py-2 text-ink">
-              <span className="text-xs uppercase tracking-[0.12em]">
-                {review ? "Par Check Mode" : "Suggestion Mode"}
-              </span>
+              <div className="flex w-full items-center justify-between gap-4">
+                <span className="text-xs uppercase tracking-[0.12em]">
+                  {review ? "Par Check Mode" : "Suggestion Mode"}
+                </span>
+                {/* Back to normal without opening the menu (Mark, same day).
+                    Not "Clear", which over a weekday here takes its items off. */}
+                <button
+                  type="button"
+                  onClick={() => setMode("normal")}
+                  aria-label={`Turn off ${review ? "Par Check Mode" : "Suggestion Mode"}`}
+                  className={SMALL_BUTTON_CLASS}
+                >
+                  Turn Off
+                </button>
+              </div>
               {review ? (
                 <p className="text-[13px]">
                   {differing.length === 0 ? (
