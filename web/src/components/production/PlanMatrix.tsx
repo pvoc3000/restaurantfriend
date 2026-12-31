@@ -7,7 +7,6 @@ import Link from "next/link";
 
 import { createClient } from "@/lib/supabase/client";
 import { PickList } from "@/components/ui/PickList";
-import { Switch } from "@/components/ui/Switch";
 import { TextInput } from "@/components/ui/TextInput";
 import { Dialog, DIALOG_CANCEL_CLASS, DIALOG_COMMIT_CLASS } from "@/components/ui/Dialog";
 import { RowMenu } from "@/components/ui/RowMenu";
@@ -82,6 +81,9 @@ const MENU_COLUMN = 60;
 /** The Actions menu and the Group by picker are one width (Mark, 2026-09-12). */
 const PLAN_CONTROL_WIDTH = "w-40";
 
+/** What the slots offer beside their pars — see `mode` in `PlanMatrix`. */
+type ParMode = "normal" | "check" | "suggest";
+
 /**
  * The tray × weekday matrix — FileMaker's best idea in this module, and the one
  * screen in this app that is genuinely a grid of its own.
@@ -152,7 +154,7 @@ export function PlanMatrix({
    * two ways in.
    */
   reviewDefaults?: boolean;
-  /** Today in the org's timezone — Par Suggestions reads the weeks before it. */
+  /** Today in the org's timezone — Suggestion mode reads the weeks before it. */
   today: string;
   editable: boolean;
   /** The record's title block — the left of the title row, whose right holds
@@ -215,12 +217,19 @@ export function PlanMatrix({
    */
   const [grouping, setGrouping] = useState<MatrixGrouping>("tray");
   /**
-   * REVIEW MODE: every par that disagrees with this shop's default offers it.
+   * ONE MODE AT A TIME, IN ONE CONTROL (Mark, 2026-12-30: "a single control
+   * that allows the user to set the mode … too cluttered with two separate
+   * controls"). One value rather than a boolean each, so a slot can never show
+   * two numbers to choose between.
+   */
+  const [mode, setMode] = useState<ParMode>(reviewDefaults ? "check" : "normal");
+  /**
+   * PAR CHECK: every par that disagrees with this shop's default offers it.
    *
    * One mode with three doors, because they are the same question asked at
    * three moments (Mark, 2026-08-08, having moved a copied plan from DF01 to
    * DF02): a DUPLICATE arrives in it, MOVING the plan to another shop turns it
-   * on by itself, and the Check pars control turns it on whenever you like.
+   * on by itself, and the Mode menu turns it on whenever you like.
    *
    * A MODE rather than a permanent flag, which is the one option not taken. A
    * plan is supposed to diverge from the defaults — that is what a seasonal
@@ -228,19 +237,18 @@ export function PlanMatrix({
    * exactly the slots somebody had already thought hardest about, and teach the
    * reader to stop seeing it.
    */
-  const [review, setReview] = useState(reviewDefaults);
+  const review = mode === "check";
   /**
-   * PAR SUGGESTIONS: the other mode (Mark, 2026-12-30). Par Check asks "does
+   * SUGGESTION MODE (Mark, 2026-12-30). Par Check asks "does
    * this match the shop's defaults?"; this asks "did this par fit the last few
-   * weeks?" (`lib/parSuggestions`). ONE AT A TIME: turning either on turns the
-   * other off, so a slot never shows two numbers to choose between.
+   * weeks?" (`lib/parSuggestions`).
    *
-   * The schedules are fetched when the switch goes on, never with the page —
+   * The schedules are fetched when the mode is chosen, never with the page —
    * about 3,000 lines that most visits to a plan do not want. `history`
    * names the shop it was read for, so an answer that lands after the plan has
    * moved is not used for the new one.
    */
-  const [suggesting, setSuggesting] = useState(false);
+  const suggesting = mode === "suggest";
   /** How far back the suggestions look (Mark, 2026-12-30), 2 weeks or more. */
   const [weeks, setWeeks] = useState(DEFAULT_SUGGESTION_WEEKS);
   const [history, setHistory] = useState<{
@@ -259,8 +267,7 @@ export function PlanMatrix({
   const [reviewedShop, setReviewedShop] = useState(locationId);
   if (locationId !== reviewedShop) {
     setReviewedShop(locationId);
-    setReview(true);
-    setSuggesting(false);
+    setMode("check");
   }
   /**
    * Slots a drag has landed on, each with the destination's own default par —
@@ -302,16 +309,12 @@ export function PlanMatrix({
   const raises = openSuggestions.filter(([, s]) => s.direction === "raise").length;
   const lowers = openSuggestions.length - raises;
 
-  function toggleReview(on: boolean) {
-    setReview(on);
-    if (on) setSuggesting(false);
-  }
-
-  /** Read afresh every time it goes on: a night may have been counted since. */
-  function toggleSuggesting(on: boolean) {
-    setSuggesting(on);
-    if (!on) return;
-    setReview(false);
+  /** The schedules are read afresh every time Suggestion mode is chosen: a
+   *  night may have been counted since. */
+  function pickMode(next: ParMode) {
+    if (next === mode) return;
+    setMode(next);
+    if (next !== "suggest") return;
     setDeclined(new Set());
     setHistory(null);
     void fetchParEvidence(createClient(), locationId, today)
@@ -357,7 +360,7 @@ export function PlanMatrix({
    * it, which is why that set exists at all.
    */
   function suggestionFor(slot: TraySlot, weekday: number): number | null {
-    // Par Suggestions has the slot's one offer while it is on; what a drag
+    // Suggestion mode has the slot's one offer while it is on; what a drag
     // left behind waits, and is there again when the mode goes off.
     if (suggesting || dismissed[slot.rowId]) return null;
     const explicit = landed[slot.rowId];
@@ -369,8 +372,8 @@ export function PlanMatrix({
    * This shop's default for the slot, when it disagrees with the par — the
    * FACT, independent of whether the screen is currently offering it.
    *
-   * Kept apart from `suggestionFor` so the Check pars control can say how many
-   * differ while review is OFF. A count that only worked once you had already
+   * Kept apart from `suggestionFor` so the Mode menu can say how many differ
+   * while Par Check is OFF. A count that only worked once you had already
    * turned the thing on would be no use for deciding whether to.
    */
   function defaultGap(slot: TraySlot, weekday: number): number | null {
@@ -1290,7 +1293,7 @@ export function PlanMatrix({
           disabled: pending || !review || differing.length === 0,
         },
         {
-          label: "Apply All Par Suggestions",
+          label: "Apply All Suggestions",
           onSelect: () => void applyAllSuggestions(),
           disabled: pending || openSuggestions.length === 0,
           separatorBefore: true,
@@ -1343,32 +1346,39 @@ export function PlanMatrix({
               />
             </div>
           ) : null}
-          {/* PAR CHECK MODE IS A SWITCH, not a menu command (Mark, 2026-09-23:
-              "might be more intuitive"). It is a MODE — it stays on and changes
-              what every slot shows — and a menu item that renamed itself to
-              "Stop Checking Pars" hid that state behind a click. It is NEVER
-              disabled, even with nothing to check (Mark, 2026-10-29: "There's
-              no way for the user to know there's nothing to check") — turned
-              on, the line under it says every par matches.
-              UNDER Group by, set apart by `mt-3` (Mark, same day, after trying
-              it between the menu and the picker and then in a strip above the
-              table): the two are different kinds of control — one arranges
-              the rows, the other changes what every slot says. */}
+          {/* THE MODE, under Group by and in its dress (Mark, 2026-12-30), where
+              Par Check and Suggestion mode were a switch each. Set apart by
+              `mt-3`: the picker above arranges the rows, this one changes what
+              every slot says. No mode is ever disabled, even with nothing to
+              offer (Mark, 2026-10-29: "There's no way for the user to know
+              there's nothing to check") — the line under it says so.
+
+              HOW MANY PARS DIFFER FROM THE DEFAULTS is Par Check's hint in the
+              menu: it is the count you need to decide whether to choose it, so
+              it is stated before you do, without a line on the page. */}
           {editable ? (
             <div className="mt-3 flex flex-col items-end gap-1">
-              <Switch
-                checked={review}
-                onChange={toggleReview}
-                title={`Offer ${locationCode}'s default beside every par that differs from it`}
-              >
-                Par Check Mode
-              </Switch>
-              {/* How many pars disagree with this shop's defaults — the count
-                  you need to decide whether to turn the mode on, stated BEFORE
-                  you do. Under the switch it describes (Mark, 2026-10-29),
-                  where it used to sit above the table. */}
-              {differing.length > 0 || review ? (
-                <p className="text-[13px] text-muted">
+              <div className="flex items-center gap-2">
+                <span className="text-xs uppercase tracking-[0.12em] text-subtle">Mode</span>
+                <PickList
+                  ariaLabel="What each par offers"
+                  variant="field"
+                  value={mode}
+                  onPick={(next) => pickMode(next as ParMode)}
+                  options={[
+                    { value: "normal", label: "Normal" },
+                    {
+                      value: "check",
+                      label: "Par Check",
+                      hint: differing.length > 0 ? `${differing.length} differ` : undefined,
+                    },
+                    { value: "suggest", label: "Suggestion" },
+                  ]}
+                  className={PLAN_CONTROL_WIDTH}
+                />
+              </div>
+              {review ? (
+                <p className="mt-1 text-[13px] text-muted">
                   {differing.length === 0 ? (
                     <>Every par matches {locationCode}’s defaults.</>
                   ) : (
@@ -1376,20 +1386,11 @@ export function PlanMatrix({
                       <span className="font-medium text-ink">
                         {differing.length} par{differing.length === 1 ? "" : "s"}
                       </span>{" "}
-                      differ{differing.length === 1 ? "s" : ""} from {locationCode}’s defaults
-                      {review ? " — checking" : ""}.
+                      differ{differing.length === 1 ? "s" : ""} from {locationCode}’s defaults.
                     </>
                   )}
                 </p>
               ) : null}
-              <Switch
-                className="mt-3"
-                checked={suggesting}
-                onChange={toggleSuggesting}
-                title={`Suggest par changes from ${locationCode}’s recent schedules`}
-              >
-                Par Suggestions
-              </Switch>
               {/* A week at a time (Mark, 2026-12-30: "instead of a picklist,
                   can we use a stepper"). The number keeps one width, so the
                   arrows stay under the pointer from 9 to 10. */}
@@ -1790,7 +1791,7 @@ export function PlanMatrix({
                                 </span>
                               ) : null}
 
-                              {/* PAR SUGGESTIONS' offer, in the default
+                              {/* SUGGESTION MODE'S offer, in the default
                                   offer's place and dress; the days behind it
                                   are the hover. */}
                               {editable

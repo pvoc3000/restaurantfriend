@@ -1,8 +1,8 @@
 /**
- * PAR SUGGESTIONS — what the last weeks of premade schedules say a plan's pars
+ * SUGGESTION MODE — what the last weeks of premade schedules say a plan's pars
  * should have been (Mark, 2026-12-30).
  *
- * Par Check Mode compares a plan with the shop's DEFAULTS; this compares it
+ * Par Check compares a plan with the shop's DEFAULTS; this compares it
  * with what HAPPENED. Leftovers and early sell-outs count equally: a par comes
  * down when the donuts would still have covered the day, and goes up when they
  * ran out with hours of trading left.

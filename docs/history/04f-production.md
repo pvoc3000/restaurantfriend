@@ -2782,3 +2782,12 @@ on; counted history starts 2026-08-28 at DF01 and 2026-09-18 at DF02. Three
 weeks and up need 3 counted days, so AT THREE every one of a weekday's days
 must count, and it offers little more than two does. `ui/Steppers` gained
 `upDisabled` / `downDisabled` for the ends of a range.
+
+**One Mode menu replaces the two switches** (Mark, same day: "It's too cluttered
+with two separate controls"): **Normal · Par Check · Suggestion**, a field
+picker under Group by at the same width. `PlanMatrix` holds one `mode`, not a
+boolean each. "Par Suggestions" is called Suggestion on screen (Mark), and the
+command is Apply All Suggestions. How many pars differ from the defaults was a
+line on the page in every mode; it is now Par Check's hint in the menu, and a
+line only while Par Check is on. A duplicated or moved plan still opens in Par
+Check.
