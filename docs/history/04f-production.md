@@ -2774,3 +2774,11 @@ must agree, up or down; `MIN_AGREEING` is why half of two is not one day. The
 |---|---|---|---|
 | DF01 lower / raise / too few | 4 / 2 / 135 | 17 / 8 / 76 | 16 / 5 / 47 |
 | DF02 lower / raise / too few | 4 / 17 / 111 | 3 / 36 / 108 | 3 / 37 / 46 |
+
+**Then a stepper instead of the picker** (Mark: "allow for 2+ weeks"): Look back
+goes a week at a time from 2 to 12, still 4 to start. Twelve is about 2,930
+lines a shop (three pages, under a second), fetched once when the switch goes
+on; counted history starts 2026-08-28 at DF01 and 2026-09-18 at DF02. Three
+weeks and up need 3 counted days, so AT THREE every one of a weekday's days
+must count, and it offers little more than two does. `ui/Steppers` gained
+`upDisabled` / `downDisabled` for the ends of a range.

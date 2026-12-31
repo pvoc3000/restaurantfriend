@@ -17,12 +17,17 @@ export function Steppers({
   onUp,
   onDown,
   disabled,
+  upDisabled = false,
+  downDisabled = false,
   labelUp,
   labelDown,
 }: {
   onUp: () => void;
   onDown: () => void;
   disabled: boolean;
+  /** One arrow dimmed on its own, for a value at the end of a range. */
+  upDisabled?: boolean;
+  downDisabled?: boolean;
   labelUp: string;
   labelDown: string;
 }) {
@@ -30,13 +35,13 @@ export function Steppers({
     "flex h-3 w-4 items-center justify-center text-[11px] leading-none text-subtle transition-colors hover:text-ink disabled:opacity-30";
   return (
     <span className="flex shrink-0 flex-col">
-      <button type="button" onClick={onUp} disabled={disabled} aria-label={labelUp} className={cell}>
+      <button type="button" onClick={onUp} disabled={disabled || upDisabled} aria-label={labelUp} className={cell}>
         ▲
       </button>
       <button
         type="button"
         onClick={onDown}
-        disabled={disabled}
+        disabled={disabled || downDisabled}
         aria-label={labelDown}
         className={cell}
       >

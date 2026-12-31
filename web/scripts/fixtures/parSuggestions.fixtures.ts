@@ -11,7 +11,6 @@ import {
   type ParEvidence,
   type SuggestionLine,
   type SuggestionSlot,
-  type SuggestionWeeks,
 } from "../../src/lib/parSuggestions";
 import type { CalendarEntry } from "../../src/lib/blackoutDates";
 
@@ -58,7 +57,7 @@ function ask(
   lines: SuggestionLine[],
   slots: SuggestionSlot[] = [slot()],
   entries: CalendarEntry[] = [],
-  weeks: SuggestionWeeks = 4
+  weeks = 4
 ) {
   const evidence: ParEvidence = { lines, entries, closeByWeekday: CLOSES };
   return suggestPars(slots, evidence, SHOP, { today: "2026-12-30", weeks });
@@ -239,6 +238,13 @@ test("par suggestions: the window decides which days are read", () => {
   const old = six.slice(0, 3).map((d) => line(d, 18, 7));
   eq(ask(old, [slot()], [], 4).tooFew, 1);
   eq(parOf(ask(old, [slot()], [], 6)), 12);
+});
+
+test("par suggestions: three weeks and up need 3 counted days", () => {
+  const two = MON.slice(2).map((d) => line(d, 18, 7));
+  eq(ask(two, [slot()], [], 3).tooFew, 1);
+  eq(parOf(ask([line(MON[1], 18, 7), ...two], [slot()], [], 3)), 12);
+  eq(ask(two, [slot()], [], 12).tooFew, 1);
 });
 
 test("par suggestions: the window's first day is in, and today is not", () => {

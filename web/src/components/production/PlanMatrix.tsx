@@ -43,10 +43,10 @@ import {
   evidenceLine,
   suggestPars,
   DEFAULT_SUGGESTION_WEEKS,
-  SUGGESTION_WINDOWS,
+  LONGEST_SUGGESTION_WEEKS,
+  SHORTEST_SUGGESTION_WEEKS,
   type ParEvidence,
   type ParSuggestion,
-  type SuggestionWeeks,
 } from "@/lib/parSuggestions";
 import { fetchParEvidence } from "@/lib/parSuggestionQueries";
 import { alertDialog, confirmDialog, splitConfirmMessage } from "@/lib/confirm";
@@ -236,13 +236,13 @@ export function PlanMatrix({
    * other off, so a slot never shows two numbers to choose between.
    *
    * The schedules are fetched when the switch goes on, never with the page —
-   * about 1,500 lines that most visits to a plan do not want. `history`
+   * about 3,000 lines that most visits to a plan do not want. `history`
    * names the shop it was read for, so an answer that lands after the plan has
    * moved is not used for the new one.
    */
   const [suggesting, setSuggesting] = useState(false);
-  /** How far back the suggestions look (Mark, 2026-12-30: 2, 4 or 6 weeks). */
-  const [weeks, setWeeks] = useState<SuggestionWeeks>(DEFAULT_SUGGESTION_WEEKS);
+  /** How far back the suggestions look (Mark, 2026-12-30), 2 weeks or more. */
+  const [weeks, setWeeks] = useState(DEFAULT_SUGGESTION_WEEKS);
   const [history, setHistory] = useState<{
     locationId: string;
     evidence: ParEvidence | null;
@@ -323,10 +323,10 @@ export function PlanMatrix({
   }
 
   /** Another window is another question, so an earlier "no" does not answer it. */
-  function pickWeeks(next: string) {
-    const found = SUGGESTION_WINDOWS.find((w) => String(w) === next);
-    if (!found || found === weeks) return;
-    setWeeks(found);
+  function stepWeeks(by: 1 | -1) {
+    setWeeks((prev) =>
+      Math.min(LONGEST_SUGGESTION_WEEKS, Math.max(SHORTEST_SUGGESTION_WEEKS, prev + by))
+    );
     setDeclined(new Set());
   }
 
@@ -1390,22 +1390,25 @@ export function PlanMatrix({
               >
                 Par Suggestions
               </Switch>
-              {/* Group by's own dress and width, so the two line up. */}
+              {/* A week at a time (Mark, 2026-12-30: "instead of a picklist,
+                  can we use a stepper"). The number keeps one width, so the
+                  arrows stay under the pointer from 9 to 10. */}
               {suggesting ? (
                 <div className="my-1 flex items-center gap-2">
                   <span className="text-xs uppercase tracking-[0.12em] text-subtle">
                     Look back
                   </span>
-                  <PickList
-                    ariaLabel="How far back par suggestions look"
-                    variant="field"
-                    value={String(weeks)}
-                    onPick={pickWeeks}
-                    options={SUGGESTION_WINDOWS.map((w) => ({
-                      value: String(w),
-                      label: `${w} weeks`,
-                    }))}
-                    className={PLAN_CONTROL_WIDTH}
+                  <span className="text-[13px] tabular-nums" aria-live="polite">
+                    <span className="inline-block w-5 text-right">{weeks}</span> weeks
+                  </span>
+                  <Steppers
+                    disabled={false}
+                    onUp={() => stepWeeks(1)}
+                    onDown={() => stepWeeks(-1)}
+                    upDisabled={weeks >= LONGEST_SUGGESTION_WEEKS}
+                    downDisabled={weeks <= SHORTEST_SUGGESTION_WEEKS}
+                    labelUp="Look back one more week"
+                    labelDown="Look back one week less"
                   />
                 </div>
               ) : null}

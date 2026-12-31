@@ -19,7 +19,7 @@ const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
  * choosing another window re-reads nothing (`suggestPars` slices it).
  *
  * `today` comes from the server, in the org's timezone (`lib/today`). Paged
- * and ordered: six weeks of one shop is about 1,500 lines, and PostgREST
+ * and ordered: twelve weeks of one shop is about 3,000 lines, and PostgREST
  * stops at 1,000 without saying so.
  */
 export async function fetchParEvidence(

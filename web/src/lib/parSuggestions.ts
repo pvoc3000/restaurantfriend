@@ -21,18 +21,20 @@ import { isoWeekday } from "./payPeriods";
 import { historyDate } from "./productionHistory";
 import { daysBefore } from "./today";
 
-/** How far back to look, not counting today — the choices, and the default. */
-export const SUGGESTION_WINDOWS = [2, 4, 6] as const;
-export type SuggestionWeeks = (typeof SUGGESTION_WINDOWS)[number];
-export const DEFAULT_SUGGESTION_WEEKS: SuggestionWeeks = 4;
-/** What the screen fetches, once: every shorter window is a slice of it. */
-export const LONGEST_SUGGESTION_WEEKS = Math.max(...SUGGESTION_WINDOWS);
+/** How many whole weeks to look back, not counting today. */
+export const DEFAULT_SUGGESTION_WEEKS = 4;
+export const SHORTEST_SUGGESTION_WEEKS = 2;
+/**
+ * The most, and what the screen fetches, once: every shorter window is a slice
+ * of it. A season is about this long, and a par rarely stands for longer.
+ */
+export const LONGEST_SUGGESTION_WEEKS = 12;
 /**
  * Fewer counted days than this and there is no suggestion. TWO WEEKS HOLD ONLY
  * TWO of each weekday, so there both must count; three would switch it off.
  */
-export function minDaysFor(weeks: SuggestionWeeks): number {
-  return weeks === 2 ? 2 : 3;
+export function minDaysFor(weeks: number): number {
+  return weeks <= 2 ? 2 : 3;
 }
 /** …and never one day alone, which half of two would otherwise be. */
 export const MIN_AGREEING = 2;
@@ -231,7 +233,7 @@ export function suggestPars(
   slots: readonly SuggestionSlot[],
   evidence: ParEvidence,
   locationId: string,
-  window: { today: string; weeks: SuggestionWeeks }
+  window: { today: string; weeks: number }
 ): ParSuggestions {
   const from = daysBefore(window.today, window.weeks * 7);
   const minDays = minDaysFor(window.weeks);
