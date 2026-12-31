@@ -39,6 +39,14 @@ import {
 } from "@/lib/productionPlans";
 import { useSlotDrag, type SlotDragSource, type SlotDropTarget } from "@/lib/planSlotDrag";
 import { withSlot } from "@/lib/production";
+import {
+  evidenceLine,
+  suggestPars,
+  SUGGESTION_WEEKS,
+  type ParEvidence,
+  type ParSuggestion,
+} from "@/lib/parSuggestions";
+import { fetchParEvidence } from "@/lib/parSuggestionQueries";
 import { alertDialog, confirmDialog, splitConfirmMessage } from "@/lib/confirm";
 
 export type MatrixTray = { id: string; tray_number: string; band: string | null; sort: number | null };
@@ -107,6 +115,7 @@ export function PlanMatrix({
   kitchenByWeekday,
   kitchenOptions,
   reviewDefaults = false,
+  today,
   editable,
   heading,
 }: {
@@ -141,6 +150,8 @@ export function PlanMatrix({
    * two ways in.
    */
   reviewDefaults?: boolean;
+  /** Today in the org's timezone — Par Suggestions reads the weeks before it. */
+  today: string;
   editable: boolean;
   /** The record's title block — the left of the title row, whose right holds
    *  the Actions menu and Group by. Rendered by the server page. */
@@ -217,6 +228,25 @@ export function PlanMatrix({
    */
   const [review, setReview] = useState(reviewDefaults);
   /**
+   * PAR SUGGESTIONS: the other mode (Mark, 2026-12-30). Par Check asks "does
+   * this match the shop's defaults?"; this asks "did this par fit the last four
+   * weeks?" (`lib/parSuggestions`). ONE AT A TIME: turning either on turns the
+   * other off, so a slot never shows two numbers to choose between.
+   *
+   * The schedules are fetched when the switch goes on, never with the page —
+   * about a thousand lines that most visits to a plan do not want. `history`
+   * names the shop it was read for, so an answer that lands after the plan has
+   * moved is not used for the new one.
+   */
+  const [suggesting, setSuggesting] = useState(false);
+  const [history, setHistory] = useState<{
+    locationId: string;
+    evidence: ParEvidence | null;
+    error: string | null;
+  } | null>(null);
+  /** Suggestions answered "no". Not `dismissed`: that is about the defaults. */
+  const [declined, setDeclined] = useState<ReadonlySet<string>>(() => new Set());
+  /**
    * Moving the plan to another shop makes EVERY par suspect at once, so it
    * turns review on by itself. Adjusting state during render when a prop
    * changes is React's own documented pattern for this, and it is why the
@@ -226,6 +256,7 @@ export function PlanMatrix({
   if (locationId !== reviewedShop) {
     setReviewedShop(locationId);
     setReview(true);
+    setSuggesting(false);
   }
   /**
    * Slots a drag has landed on, each with the destination's own default par —
@@ -252,6 +283,46 @@ export function PlanMatrix({
    *  where the offer is DERIVED and so cannot be cleared by forgetting it. */
   const [dismissed, setDismissed] = useState<Record<string, true>>({});
 
+  /** Read off `slots`, which carries the steppers' overlay: a par taken or
+   *  stepped no longer matches the days made under the old one, so its offer
+   *  goes on the same frame, and comes back if the par is put back. */
+  const historyHere = history?.locationId === locationId ? history : null;
+  const evidence = historyHere?.evidence ?? null;
+  const suggestions = useMemo(
+    () => (suggesting && evidence ? suggestPars(slots, evidence, locationId) : null),
+    [suggesting, evidence, slots, locationId]
+  );
+  const openSuggestions = suggestions
+    ? [...suggestions.bySlot].filter(([rowId]) => !declined.has(rowId))
+    : [];
+  const raises = openSuggestions.filter(([, s]) => s.direction === "raise").length;
+  const lowers = openSuggestions.length - raises;
+
+  function toggleReview(on: boolean) {
+    setReview(on);
+    if (on) setSuggesting(false);
+  }
+
+  /** Read afresh every time it goes on: a night may have been counted since. */
+  function toggleSuggesting(on: boolean) {
+    setSuggesting(on);
+    if (!on) return;
+    setReview(false);
+    setDeclined(new Set());
+    setHistory(null);
+    void fetchParEvidence(createClient(), locationId, today)
+      .catch((e: unknown) => ({
+        evidence: null,
+        error: e instanceof Error ? e.message : "The schedules could not be read.",
+      }))
+      .then((read) => setHistory({ locationId, ...read }));
+  }
+
+  /** The par the schedules suggest for this slot, unless it was declined. */
+  function historySuggestionFor(rowId: string): ParSuggestion | null {
+    return declined.has(rowId) ? null : suggestions?.bySlot.get(rowId) ?? null;
+  }
+
   /** Stop offering for this slot, without changing its par. */
   function dismissLanded(rowId: string) {
     setDismissed((prev) => ({ ...prev, [rowId]: true }));
@@ -274,7 +345,9 @@ export function PlanMatrix({
    * it, which is why that set exists at all.
    */
   function suggestionFor(slot: TraySlot, weekday: number): number | null {
-    if (dismissed[slot.rowId]) return null;
+    // Par Suggestions has the slot's one offer while it is on; what a drag
+    // left behind waits, and is there again when the mode goes off.
+    if (suggesting || dismissed[slot.rowId]) return null;
     const explicit = landed[slot.rowId];
     if (explicit !== undefined) return explicit === slot.par ? null : explicit;
     return review ? defaultGap(slot, weekday) : null;
@@ -743,8 +816,13 @@ export function PlanMatrix({
     ) {
       return;
     }
+    writePars(differing);
+  }
+
+  /** Many slots' pars at once, one statement per distinct number. */
+  function writePars(changes: readonly { rowId: string; suggested: number }[]) {
     const groups = new Map<number, string[]>();
-    for (const d of differing) {
+    for (const d of changes) {
       groups.set(d.suggested, [...(groups.get(d.suggested) ?? []), d.rowId]);
     }
     run(async (supabase) => {
@@ -756,6 +834,23 @@ export function PlanMatrix({
       const bad = results.find((r) => r.error || !r.data?.length);
       return bad ? bad.error?.message ?? "Those pars could not be changed." : null;
     });
+  }
+
+  /** Every suggestion still open, across the whole plan — a search narrows
+   *  what is on screen, not what this covers, so the confirm counts them. */
+  async function applyAllSuggestions() {
+    if (!openSuggestions.length) return;
+    const count = openSuggestions.length;
+    if (
+      !(await confirmDialog({
+        title: `Change ${count} par${count === 1 ? "" : "s"} on this plan?`,
+        body: `${raises} raised and ${lowers} lowered, from the last ${SUGGESTION_WEEKS} weeks of ${locationCode}’s schedules. ${locationCode}’s defaults and schedules already generated do not change.`,
+        confirmLabel: "Change pars",
+      }))
+    ) {
+      return;
+    }
+    writePars(openSuggestions.map(([rowId, s]) => ({ rowId, suggested: s.par })));
   }
 
   /**
@@ -1182,6 +1277,12 @@ export function PlanMatrix({
           onSelect: updateAllDefaults,
           disabled: pending || !review || differing.length === 0,
         },
+        {
+          label: "Apply All Par Suggestions",
+          onSelect: () => void applyAllSuggestions(),
+          disabled: pending || openSuggestions.length === 0,
+          separatorBefore: true,
+        },
       ]
     : [];
 
@@ -1245,7 +1346,7 @@ export function PlanMatrix({
             <div className="mt-3 flex flex-col items-end gap-1">
               <Switch
                 checked={review}
-                onChange={setReview}
+                onChange={toggleReview}
                 title={`Offer ${locationCode}'s default beside every par that differs from it`}
               >
                 Par Check Mode
@@ -1268,6 +1369,42 @@ export function PlanMatrix({
                     </>
                   )}
                 </p>
+              ) : null}
+              <Switch
+                className="mt-3"
+                checked={suggesting}
+                onChange={toggleSuggesting}
+                title={`Suggest par changes from the last ${SUGGESTION_WEEKS} weeks of ${locationCode}’s schedules`}
+              >
+                Par Suggestions
+              </Switch>
+              {suggesting ? (
+                <div className="text-right text-[13px] text-muted" aria-live="polite">
+                  {!historyHere ? (
+                    <p>Reading {SUGGESTION_WEEKS} weeks of schedules…</p>
+                  ) : historyHere.error ? (
+                    <p className="text-accent">
+                      Could not read the schedules: {historyHere.error}
+                    </p>
+                  ) : (
+                    <>
+                      {openSuggestions.length === 0 ? (
+                        <p>No par needs changing.</p>
+                      ) : (
+                        <p>
+                          <span className="font-medium text-ink">
+                            {openSuggestions.length} par
+                            {openSuggestions.length === 1 ? "" : "s"}
+                          </span>{" "}
+                          could change: {lowers} lower, {raises} raise.
+                        </p>
+                      )}
+                      {suggestions && suggestions.tooFew > 0 ? (
+                        <p>{suggestions.tooFew} have too few counted days.</p>
+                      ) : null}
+                    </>
+                  )}
+                </div>
               ) : null}
             </div>
           ) : null}
@@ -1618,6 +1755,41 @@ export function PlanMatrix({
                                   </button>
                                 </span>
                               ) : null}
+
+                              {/* PAR SUGGESTIONS' offer, in the default
+                                  offer's place and dress; the days behind it
+                                  are the hover. */}
+                              {editable
+                                ? (() => {
+                                    const s = historySuggestionFor(slot.rowId);
+                                    if (!s) return null;
+                                    return (
+                                      <span className="mt-0.5 flex items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => writePar(slot.rowId, s.par)}
+                                          disabled={pending}
+                                          title={s.days.map(evidenceLine).join("\n")}
+                                          aria-label={`${s.direction === "raise" ? "Raise" : "Lower"} ${slot.name} on ${WEEKDAYS[i].long} from ${slotParLabel(slot.par)} to ${s.par}`}
+                                          className="whitespace-nowrap bg-mark-fill px-1 text-[11px] tabular-nums text-ink underline underline-offset-2 hover:bg-ink hover:text-white"
+                                        >
+                                          → {s.direction} to {s.par}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setDeclined((prev) => new Set(prev).add(slot.rowId))
+                                          }
+                                          title={`Keep ${slotParLabel(slot.par)} for ${slot.name}`}
+                                          aria-label={`Dismiss the suggested par for ${slot.name} on ${WEEKDAYS[i].long}`}
+                                          className="text-[10px] leading-none text-subtle hover:text-ink"
+                                        >
+                                          ✕
+                                        </button>
+                                      </span>
+                                    );
+                                  })()
+                                : null}
 
                               {/* THE REVERSE, on its own line: teach the shop
                                   this number instead of taking its one. Two

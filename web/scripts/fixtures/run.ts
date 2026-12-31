@@ -91,6 +91,7 @@ import "./productionElements.fixtures";
 import "./recipeIngredients.fixtures";
 import "./recipeLinks.fixtures";
 import "./productionHistory.fixtures";
+import "./parSuggestions.fixtures";
 import "./inquiry.fixtures";
 import "./inquiryOrder.fixtures";
 import "./deliveryFee.fixtures";

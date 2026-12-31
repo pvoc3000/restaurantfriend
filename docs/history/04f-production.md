@@ -2714,3 +2714,47 @@ is still together sequentially." Then: "follow grouping, then tray number."
 - `sort` follows the new numbers (unchanged `resortTrays`), so the printed
   packet and `production_day` read the plan in the grouped order too.
 - Fixture added (`npm run fixtures`, 2,657 passing). Not checked in a browser.
+
+### 2026-12-30 — Par Suggestions: a plan's pars against the last four weeks
+
+A second switch under Par Check Mode on the plan record (Mark: "analyzes the
+premade schedules from the last two weeks, and then make recommendations for
+par changes for each donut / tray / day"). Par Check compares with the shop's
+DEFAULTS; this compares with what happened. No migration. The rule is
+`lib/parSuggestions`; `lib/parSuggestionQueries` reads the schedules, and they are
+fetched only when the switch goes on.
+
+**Mark's answers:** leftovers and sell-outs count equally · four weeks, not two
+(two gives only two of each weekday) · the CHANGE is always a multiple of 6, so
+20 becomes 14 or 26 and never 18 · one mode at a time · apply each, plus Apply
+All · the number in the cell, the days on hover.
+
+**A day counts** only if its line is a plan line (not hand-added, not a special
+order), made and leftover are both filled in, something was made, no more was
+left than made, the plan's par that day equals the slot's par now, and the
+calendar neither closes the shop nor stops production. Fewer than 3 = no offer.
+
+**Lower** when 3 in 4 of the days had some unsold and would still have been
+covered by 6 fewer; as many 6s as that holds for, never below 6. **Raise** when
+at least half the days sold 3 or more past the par, or sold out 2+ hours before
+that weekday's close having sold at least the par.
+
+- **Nothing left with NO time recorded is a par that was about right** (Mark).
+  Over six weeks that was 409 lines at DF01 and 119 at DF02, so reading it as
+  unmet demand would have raised DF01 nearly everywhere. The consequence:
+  DF01's raises depend on closers writing the sold-out time down.
+- **An applied change goes quiet by itself.** The old days no longer match the
+  new par, so the slot has no evidence until 3 new days are counted, and a
+  suggestion cannot stack. Undoing the par brings the offer back.
+- **Square item sales were asked for and left out.** The app stores daily dollar
+  totals only, and a mixed dozen loses the flavor (203 says the same).
+- A donut on two trays one day is judged on its total, because a schedule has
+  one line per donut; the change goes to the larger tray. None do today.
+
+Measured on the live Winter 2027 plans: DF01 17 lower and 8 raise of 260, 76
+with too few days; DF02 3 lower and 36 raise of 259, 108 with too few. About
+980 lines a shop, just under PostgREST's 1,000, so the read is paged.
+
+Checked in the browser on a temporary inactive duplicate, since deleted: the
+two modes exclude each other, take / step back / dismiss, and Apply All with a
+search on and one offer dismissed changed exactly the other 24 (7 up, 17 down).

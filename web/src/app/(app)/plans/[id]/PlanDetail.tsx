@@ -19,6 +19,7 @@ import {
   type PlanSummary,
 } from "@/lib/productionPlans";
 import { canEditPage } from "@/lib/pageAccess";
+import { serverTimeZone, todayInTimeZone } from "@/lib/today";
 
 /**
  * One plan: what it is, and the tray × weekday matrix that IS the plan.
@@ -366,6 +367,7 @@ export async function PlanDetail({
           // Set by a duplicate: the new plan opens offering each shop's own
           // default beside every par that disagrees with it.
           reviewDefaults={rawParams[REVIEW_DEFAULTS_PARAM] === "review"}
+          today={todayInTimeZone(session.orgSettings.timezone ?? serverTimeZone())}
           editable={editable}
         />
     </div>
