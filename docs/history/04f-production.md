@@ -2800,4 +2800,5 @@ group. Choosing the ticked one turns it off; that is how you get back to normal,
 which has no row of its own. A menu item had been tried and dropped on
 2026-09-23 because it renamed itself and hid the state behind a click, so these
 keep their names, and the page names the mode under Group by while one is on.
-The count of differing pars shows only in Par Check Mode now.
+The count of differing pars shows only in Par Check Mode now. That text sits in a
+yellow box (Mark, same day), all in ink.

@@ -1366,19 +1366,22 @@ export function PlanMatrix({
               picker here), so the page has to say which one is on. Nothing at
               all in the normal one. Neither is ever disabled, even with
               nothing to offer (Mark, 2026-10-29: "There's no way for the user
-              to know there's nothing to check") — the line says so. */}
+              to know there's nothing to check") — the line says so.
+
+              IN A YELLOW BOX (Mark, same day), the calendar warning's dress, so
+              all its type is ink: grey on yellow is hard to read. */}
           {editable && mode !== "normal" ? (
-            <div className="mt-3 flex flex-col items-end gap-1">
-              <span className="text-xs uppercase tracking-[0.12em] text-ink">
+            <div className="mt-3 flex flex-col items-end gap-1 border border-ink bg-mark-fill px-3 py-2 text-ink">
+              <span className="text-xs uppercase tracking-[0.12em]">
                 {review ? "Par Check Mode" : "Suggestion Mode"}
               </span>
               {review ? (
-                <p className="text-[13px] text-muted">
+                <p className="text-[13px]">
                   {differing.length === 0 ? (
                     <>Every par matches {locationCode}’s defaults.</>
                   ) : (
                     <>
-                      <span className="font-medium text-ink">
+                      <span className="font-medium">
                         {differing.length} par{differing.length === 1 ? "" : "s"}
                       </span>{" "}
                       differ{differing.length === 1 ? "s" : ""} from {locationCode}’s defaults.
@@ -1391,7 +1394,7 @@ export function PlanMatrix({
                   arrows stay under the pointer from 9 to 10. */}
               {suggesting ? (
                 <div className="my-1 flex items-center gap-2">
-                  <span className="text-xs uppercase tracking-[0.12em] text-subtle">
+                  <span className="text-xs uppercase tracking-[0.12em]">
                     Look back
                   </span>
                   <span className="text-[13px] tabular-nums" aria-live="polite">
@@ -1409,7 +1412,7 @@ export function PlanMatrix({
                 </div>
               ) : null}
               {suggesting ? (
-                <div className="text-right text-[13px] text-muted" aria-live="polite">
+                <div className="text-right text-[13px]" aria-live="polite">
                   {!historyHere ? (
                     <p>Reading the schedules…</p>
                   ) : historyHere.error ? (
@@ -1422,7 +1425,7 @@ export function PlanMatrix({
                         <p>No par needs changing.</p>
                       ) : (
                         <p>
-                          <span className="font-medium text-ink">
+                          <span className="font-medium">
                             {openSuggestions.length} par
                             {openSuggestions.length === 1 ? "" : "s"}
                           </span>{" "}
