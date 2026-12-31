@@ -937,6 +937,7 @@ function MenusBlock() {
               })),
               { label: "Duplicate", onSelect: () => setLast("Duplicate"), separatorBefore: true },
               { label: "Flag…", onSelect: () => setLast("Flag") },
+              { label: "Par Check Mode", checked: true, onSelect: () => setLast("Par Check Mode"), separatorBefore: true },
               { label: "Schedule Production…", onSelect: () => setLast("Schedule"), separatorBefore: true },
               { label: "Cancel Order", danger: true, onSelect: () => setLast("Cancel Order"), separatorBefore: true },
               { label: "Delete", danger: true, onSelect: () => setLast("Delete") },

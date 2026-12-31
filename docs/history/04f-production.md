@@ -2791,3 +2791,13 @@ command is Apply All Suggestions. How many pars differ from the defaults was a
 line on the page in every mode; it is now Par Check's hint in the menu, and a
 line only while Par Check is on. A duplicated or moved plan still opens in Par
 Check.
+
+**Then the modes went into the Actions menu** (Mark, same day: "let's try
+putting the mode selection inside the action menu"), and the Mode picker came
+off the page. **Par Check Mode** and **Suggestion Mode** are ticked rows, each
+heading the commands that work only while it is on, with a rule above each
+group. Choosing the ticked one turns it off; that is how you get back to normal,
+which has no row of its own. A menu item had been tried and dropped on
+2026-09-23 because it renamed itself and hid the state behind a click, so these
+keep their names, and the page names the mode under Group by while one is on.
+The count of differing pars shows only in Par Check Mode now.

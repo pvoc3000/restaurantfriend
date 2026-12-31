@@ -14,6 +14,9 @@ export type ActionMenuItem = {
   /** Destructive: the accent colour. */
   danger?: boolean;
   disabled?: boolean;
+  /** A row that turns a MODE on and off: ✓ while it is on. Pass a boolean
+   *  either way, so a screen reader hears "not checked" too. */
+  checked?: boolean;
   /** A rule above this row, to group the commands. */
   separatorBefore?: boolean;
 };
@@ -238,7 +241,8 @@ export function ActionMenu({
                       rowRefs.current[i] = el;
                     }}
                     type="button"
-                    role="menuitem"
+                    role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+                    aria-checked={item.checked}
                     aria-haspopup={item.items ? "menu" : undefined}
                     aria-expanded={item.items ? sub === i : undefined}
                     disabled={item.disabled}
@@ -254,6 +258,7 @@ export function ActionMenu({
                     className={`${ROW} ${sub === i ? "bg-[#c0c0c0]" : ""} ${item.danger ? "text-accent" : ""}`}
                   >
                     <span className="flex-1">{item.label}</span>
+                    {item.checked ? <span aria-hidden>✓</span> : null}
                     {item.items ? (
                       <span aria-hidden className="text-[9px]">
                         ▶

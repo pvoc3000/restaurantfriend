@@ -229,7 +229,7 @@ export function PlanMatrix({
    * One mode with three doors, because they are the same question asked at
    * three moments (Mark, 2026-08-08, having moved a copied plan from DF01 to
    * DF02): a DUPLICATE arrives in it, MOVING the plan to another shop turns it
-   * on by itself, and the Mode menu turns it on whenever you like.
+   * on by itself, and the Actions menu turns it on whenever you like.
    *
    * A MODE rather than a permanent flag, which is the one option not taken. A
    * plan is supposed to diverge from the defaults — that is what a seasonal
@@ -311,10 +311,13 @@ export function PlanMatrix({
 
   /** The schedules are read afresh every time Suggestion mode is chosen: a
    *  night may have been counted since. */
-  function pickMode(next: ParMode) {
-    if (next === mode) return;
-    setMode(next);
-    if (next !== "suggest") return;
+  function toggleMode(which: Exclude<ParMode, "normal">) {
+    if (which === mode) {
+      setMode("normal");
+      return;
+    }
+    setMode(which);
+    if (which !== "suggest") return;
     setDeclined(new Set());
     setHistory(null);
     void fetchParEvidence(createClient(), locationId, today)
@@ -372,8 +375,8 @@ export function PlanMatrix({
    * This shop's default for the slot, when it disagrees with the par — the
    * FACT, independent of whether the screen is currently offering it.
    *
-   * Kept apart from `suggestionFor` so the Mode menu can say how many differ
-   * while Par Check is OFF. A count that only worked once you had already
+   * Kept apart from `suggestionFor` so the count of what differs does not
+   * depend on the mode. A count that only worked once you had already
    * turned the thing on would be no use for deciding whether to.
    */
   function defaultGap(slot: TraySlot, weekday: number): number | null {
@@ -1270,7 +1273,9 @@ export function PlanMatrix({
   }
 
   // The screen's commands, one Actions menu in the title row (Mark,
-  // 2026-09-12). Title Case, grouped build · check the pars against the shop.
+  // 2026-09-12). Title Case, grouped build · Par Check · Suggestion. Each MODE
+  // heads the group of commands that work only while it is on (Mark,
+  // 2026-12-30), ticked while it is; choosing it again turns it off.
   const commands: ActionMenuItem[] = editable
     ? [
         { label: "Add Tray…", onSelect: () => setNewTray(true) },
@@ -1280,10 +1285,15 @@ export function PlanMatrix({
           disabled: pending || trays.length === 0,
         },
         {
+          label: "Par Check Mode",
+          checked: review,
+          onSelect: () => toggleMode("check"),
+          separatorBefore: true,
+        },
+        {
           label: `Use ${locationCode} Defaults`,
           onSelect: takeAllSuggested,
           disabled: pending || !review || differing.length === 0,
-          separatorBefore: true,
         },
         {
           // The riskier direction — it writes the SHOP's catalog, which every
@@ -1293,10 +1303,15 @@ export function PlanMatrix({
           disabled: pending || !review || differing.length === 0,
         },
         {
+          label: "Suggestion Mode",
+          checked: suggesting,
+          onSelect: () => toggleMode("suggest"),
+          separatorBefore: true,
+        },
+        {
           label: "Apply All Suggestions",
           onSelect: () => void applyAllSuggestions(),
           disabled: pending || openSuggestions.length === 0,
-          separatorBefore: true,
         },
       ]
     : [];
@@ -1346,39 +1361,19 @@ export function PlanMatrix({
               />
             </div>
           ) : null}
-          {/* THE MODE, under Group by and in its dress (Mark, 2026-12-30), where
-              Par Check and Suggestion mode were a switch each. Set apart by
-              `mt-3`: the picker above arranges the rows, this one changes what
-              every slot says. No mode is ever disabled, even with nothing to
-              offer (Mark, 2026-10-29: "There's no way for the user to know
-              there's nothing to check") — the line under it says so.
-
-              HOW MANY PARS DIFFER FROM THE DEFAULTS is Par Check's hint in the
-              menu: it is the count you need to decide whether to choose it, so
-              it is stated before you do, without a line on the page. */}
-          {editable ? (
+          {/* WHAT THE MODE SAYS, and its name: it is turned on and off in the
+              Actions menu (Mark, 2026-12-30, after a switch each and then a
+              picker here), so the page has to say which one is on. Nothing at
+              all in the normal one. Neither is ever disabled, even with
+              nothing to offer (Mark, 2026-10-29: "There's no way for the user
+              to know there's nothing to check") — the line says so. */}
+          {editable && mode !== "normal" ? (
             <div className="mt-3 flex flex-col items-end gap-1">
-              <div className="flex items-center gap-2">
-                <span className="text-xs uppercase tracking-[0.12em] text-subtle">Mode</span>
-                <PickList
-                  ariaLabel="What each par offers"
-                  variant="field"
-                  value={mode}
-                  onPick={(next) => pickMode(next as ParMode)}
-                  options={[
-                    { value: "normal", label: "Normal" },
-                    {
-                      value: "check",
-                      label: "Par Check",
-                      hint: differing.length > 0 ? `${differing.length} differ` : undefined,
-                    },
-                    { value: "suggest", label: "Suggestion" },
-                  ]}
-                  className={PLAN_CONTROL_WIDTH}
-                />
-              </div>
+              <span className="text-xs uppercase tracking-[0.12em] text-ink">
+                {review ? "Par Check Mode" : "Suggestion Mode"}
+              </span>
               {review ? (
-                <p className="mt-1 text-[13px] text-muted">
+                <p className="text-[13px] text-muted">
                   {differing.length === 0 ? (
                     <>Every par matches {locationCode}’s defaults.</>
                   ) : (
