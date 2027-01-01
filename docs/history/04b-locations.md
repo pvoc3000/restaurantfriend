@@ -142,3 +142,9 @@
   employees, pay periods, documents, checklist templates); and production
   schedules, which name a selling shop and a kitchen and stay relevant
   switching between the two (Mark agreed to leave them).
+
+### 2026-12-31 — Leftover target on the Operations tab
+
+How many donuts a shop wants left at the end of a night, which a plan's
+Suggestion Mode balances to. The first key anybody edits in
+`locations.settings`. See 04f, 2026-12-30.

@@ -56,6 +56,13 @@ export const EARLY_MINUTES = 120;
 /** Left over per shop per night, all donuts together, when the shop's settings
  *  name no other (`locations.settings.leftover_target`). */
 export const DEFAULT_LEFTOVER_TARGET = 100;
+/** The target in a shop's `settings`, or the default. 0 is a real answer. */
+export function leftoverTargetOf(settings: unknown): number {
+  const set = (settings as { leftover_target?: unknown } | null | undefined)?.leftover_target;
+  return typeof set === "number" && Number.isFinite(set) && set >= 0
+    ? set
+    : DEFAULT_LEFTOVER_TARGET;
+}
 /**
  * "About" the target. Outside this, the balance may also move pars whose own
  * evidence is weaker; inside it, only the clear ones.

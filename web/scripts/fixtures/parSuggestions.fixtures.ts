@@ -7,6 +7,7 @@
 import { test, eq, no } from "./harness";
 import {
   evidenceLine,
+  leftoverTargetOf,
   suggestPars,
   type ParEvidence,
   type SuggestionLine,
@@ -368,6 +369,14 @@ test("par suggestions: too little known about a night and each donut is judged a
   const r = ask(lines, slots, [], 4, 100);
   eq(moves(r), ["s1 12"]);
   eq(r.nights.size, 0);
+});
+
+test("par suggestions: a shop's target is its setting, and 100 when it has none", () => {
+  eq(leftoverTargetOf({ leftover_target: 60 }), 60);
+  eq(leftoverTargetOf({ leftover_target: 0 }), 0);
+  for (const unset of [null, undefined, {}, { leftover_target: "60" }, { leftover_target: -5 }]) {
+    eq(leftoverTargetOf(unset), 100);
+  }
 });
 
 /* -- the hover ----------------------------------------------------------- */

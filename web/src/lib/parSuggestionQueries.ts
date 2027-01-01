@@ -4,8 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { fetchEntries } from "./calendarQueries";
 import {
-  DEFAULT_LEFTOVER_TARGET,
   LONGEST_SUGGESTION_WEEKS,
+  leftoverTargetOf,
   type ParEvidence,
   type SuggestionLine,
 } from "./parSuggestions";
@@ -72,13 +72,12 @@ export async function fetchParEvidence(
   ]);
   const error = read.error ?? calendar.error ?? shop.error?.message ?? null;
   if (error) return { evidence: null, error };
-  const target = (shop.data?.settings as { leftover_target?: unknown } | null)?.leftover_target;
   return {
     evidence: {
       lines: read.lines,
       entries: calendar.entries,
       closeByWeekday: (shop.data?.close_time_by_weekday ?? []) as (string | null)[],
-      leftoverTarget: typeof target === "number" ? target : DEFAULT_LEFTOVER_TARGET,
+      leftoverTarget: leftoverTargetOf(shop.data?.settings),
     },
     error: null,
   };

@@ -2,10 +2,18 @@
 
 import { InlineValue } from "@/components/catalog/InlineValue";
 import { BOXED_FIELDS } from "@/components/ui/fieldMetrics";
+import { leftoverTargetOf } from "@/lib/parSuggestions";
 import { PERCENT_SCALE, percentLabel, toPercent } from "@/lib/percent";
 
+/** Whole donuts, never fewer than none. */
+const DONUTS = {
+  toShown: (n: number) => n,
+  toStored: (n: number) => Math.max(0, Math.round(n)),
+};
+const perNight = (v: string | number) => `${v} a night`;
+
 /**
- * Tax rate, labor rate, register count.
+ * Tax rate, labor rate, register count, and the leftover target.
  *
  * A client component for one reason: `InlineValue`'s `format` is a FUNCTION,
  * and functions can't be handed from a server component to a client one. Every
@@ -18,12 +26,15 @@ export function OperationsFields({
   taxRate,
   laborRate,
   registerCount,
+  settings,
   editable,
 }: {
   locationId: string;
   taxRate: number | null;
   laborRate: number | null;
   registerCount: number | null;
+  /** The whole column: a key inside it is written by rewriting it all. */
+  settings: Record<string, unknown> | null;
   editable: boolean;
 }) {
   return (
@@ -89,6 +100,31 @@ export function OperationsFields({
           <span className={registerCount === null ? "text-faint" : ""}>
             {registerCount ?? "none"}
           </span>
+        )}
+      </dd>
+
+      {/* What a plan's Suggestion Mode balances each night to (Mark,
+          2026-12-31). Never blank: cleared, the default is what applies, so
+          the default is what it shows. */}
+      <dt className="text-subtle">Leftover target</dt>
+      <dd>
+        {editable ? (
+          <InlineValue
+            boxed={BOXED_FIELDS}
+            table="locations"
+            id={locationId}
+            column="settings"
+            jsonColumn="settings"
+            jsonPath={["leftover_target"]}
+            jsonDocument={settings}
+            value={leftoverTargetOf(settings)}
+            kind="number"
+            scale={DONUTS}
+            format={perNight}
+            ariaLabel="Leftover target"
+          />
+        ) : (
+          perNight(leftoverTargetOf(settings))
         )}
       </dd>
     </dl>

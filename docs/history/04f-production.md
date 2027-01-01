@@ -2830,8 +2830,12 @@ weekday, in `balanceNight`:
 - ✕ keeps that par and rebalances around it, so another cut may take its place.
 - With under half a weekday's donuts readable there is no forecast ("—") and
   each donut is judged alone, as before.
-- The target is `locations.settings.leftover_target`, 100 when unset. Nothing
-  on screen edits it yet.
+- The target is `locations.settings.leftover_target`, 100 when unset.
 
 The Total row shows what each night leaves now → with every suggestion taken,
 and the hover says when a change is for the night rather than the donut.
+
+**Each shop's target is editable since 2026-12-31** (Mark): Leftover target, on
+the location record's Operations tab, purchaser and up like its neighbors. A
+whole number, 0 allowed; clearing it removes the key and shows the 100 that
+then applies. Suggestion Mode reads it each time it is turned on.

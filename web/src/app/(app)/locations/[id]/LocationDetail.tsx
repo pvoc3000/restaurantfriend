@@ -383,6 +383,7 @@ export async function LocationDetail({
                 taxRate={location.tax_rate}
                 laborRate={location.labor_rate}
                 registerCount={location.register_count}
+                settings={location.settings}
                 editable={editable}
               />
             </section>
