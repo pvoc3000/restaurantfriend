@@ -2837,5 +2837,5 @@ and the hover says when a change is for the night rather than the donut.
 
 **Each shop's target is editable since 2026-12-31** (Mark): Leftover target, on
 the location record's Operations tab, purchaser and up like its neighbors. A
-whole number, 0 allowed; clearing it removes the key and shows the 100 that
-then applies. Suggestion Mode reads it each time it is turned on.
+whole number, 0 allowed; clearing it removes the key, and the
+placeholder is the 100 that then applies. Suggestion Mode reads it each time it is turned on.

@@ -2,7 +2,7 @@
 
 import { InlineValue } from "@/components/catalog/InlineValue";
 import { BOXED_FIELDS } from "@/components/ui/fieldMetrics";
-import { leftoverTargetOf } from "@/lib/parSuggestions";
+import { DEFAULT_LEFTOVER_TARGET, leftoverTargetOf } from "@/lib/parSuggestions";
 import { PERCENT_SCALE, percentLabel, toPercent } from "@/lib/percent";
 
 /** Whole donuts, never fewer than none. */
@@ -104,8 +104,9 @@ export function OperationsFields({
       </dd>
 
       {/* What a plan's Suggestion Mode balances each night to (Mark,
-          2026-12-31). Never blank: cleared, the default is what applies, so
-          the default is what it shows. */}
+          2026-12-31). Unset is a real state that FALLS BACK, so the
+          placeholder is the default that applies, as Public name's is the
+          name. */}
       <dt className="text-subtle">Leftover target</dt>
       <dd>
         {editable ? (
@@ -117,7 +118,8 @@ export function OperationsFields({
             jsonColumn="settings"
             jsonPath={["leftover_target"]}
             jsonDocument={settings}
-            value={leftoverTargetOf(settings)}
+            value={settings?.leftover_target == null ? null : leftoverTargetOf(settings)}
+            placeholder={perNight(DEFAULT_LEFTOVER_TARGET)}
             kind="number"
             scale={DONUTS}
             format={perNight}
